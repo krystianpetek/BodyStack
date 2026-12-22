@@ -60,8 +60,8 @@ function Progress({ done, total }: RecalculationProgress) {
 
   return (
     <div className={styles.progress}>
-      <label htmlFor={id}>{total === 0 ? t('month.starting') : t('month.progress', { done, total })}</label>
-      <progress id={id} max={total || undefined} value={total === 0 ? undefined : done} />
+      <p id={id}>{total === 0 ? t('month.starting') : t('month.progress', { done, total })}</p>
+      <progress aria-labelledby={id} max={total || undefined} value={total === 0 ? undefined : done} />
     </div>
   )
 }
