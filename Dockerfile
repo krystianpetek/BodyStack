@@ -14,8 +14,9 @@ COPY --from=client /src/dist wwwroot
 RUN dotnet publish --no-restore -c Release -p:SkipClient=true -o /app
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine
-# Days follow each account's time zone, so the app needs time zone data.
-RUN apk add --no-cache icu-libs tzdata
+# Days follow each account's time zone, so the app needs time zone data. The PostgreSQL driver looks for krb5-libs and
+# complains without it.
+RUN apk add --no-cache icu-libs krb5-libs tzdata
 ENV DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=false
 
 # A new volume mounted here takes over the owner, so the app can write its keys.

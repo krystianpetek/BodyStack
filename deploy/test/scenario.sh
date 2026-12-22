@@ -111,6 +111,7 @@ expect "no backup needed" "$(find ~/bodystack/backups -type f | wc -l)" 0
 headline "Creating an account"
 deploy "$first" create-account <<< "$email"$'\n'"$password"$'\n'"$password"
 expect "exit code" "$status" 0
+refuse "no confusing errors" "$output" "rror"
 deploy "$first" create-account <<< "$email"$'\n'"$password"$'\n'"$password"
 expect "the same email again" "$status" 1
 deploy "$first" create-account <<< "x@example.com"$'\n'"short"$'\n'"short"
