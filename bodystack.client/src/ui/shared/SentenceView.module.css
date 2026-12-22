@@ -1,0 +1,54 @@
+.wrapper {
+  container-type: inline-size;
+}
+
+.sentence {
+  margin: 22px 0 4px;
+  font-size: clamp(1.5rem, 6.3cqi, 2.6875rem);
+  font-weight: 600;
+  line-height: 1.36;
+  letter-spacing: -0.022em;
+  text-wrap: pretty;
+}
+
+.phrase {
+  display: inline;
+  padding: 0.02em 0.22em 0.06em;
+  border-radius: 0.16em;
+  line-height: 1.15;
+  font-weight: 600;
+}
+
+.phrase:hover,
+.phrase[aria-expanded='true'] {
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 5px;
+}
+
+.together {
+  white-space: nowrap;
+}
+
+.eaten {
+  background: var(--eaten);
+  color: var(--on-eaten);
+}
+
+.burned {
+  background: var(--resting);
+  color: var(--on-resting);
+}
+
+.sleep {
+  background: var(--workout);
+  color: var(--on-workout);
+}
+
+.details {
+  max-width: 430px;
+  margin-top: 18px;
+  padding: 14px 16px;
+  border-radius: 8px;
+  background: var(--details-background, var(--panel));
+}

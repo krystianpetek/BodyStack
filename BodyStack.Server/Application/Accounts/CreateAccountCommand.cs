@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Identity;
 namespace BodyStack.Server.Application.Accounts;
 
 /// <summary>
-/// Makes an account from the command line of the server. This is the only way to make one.
+/// Makes an account from the command line of the server. This is the only way to make one; the demo account makes itself.
 /// The password is typed in or piped through standard input, so it never ends up in the shell history or process list.
 /// </summary>
 public static class CreateAccountCommand

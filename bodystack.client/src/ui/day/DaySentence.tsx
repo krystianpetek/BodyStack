@@ -1,0 +1,79 @@
+import type { Burned, Connection, DayView, Eaten } from '../../api/contract'
+import { daySentence } from '../sentences/daySentence'
+import { Facts, type Fact } from '../shared/Facts'
+import { SentenceView } from '../shared/SentenceView'
+import { useTexts } from '../texts'
+import { burnedBlocks } from './dayBlocks'
+import { MissingLinks } from './MissingLinks'
+import { useDayNames } from './useDayNames'
+
+export function DaySentence({ day, connections }: { day: DayView; connections?: Connection[] }) {
+  const { language } = useTexts()
+
+  return (
+    <>
+      <SentenceView
+        sentence={daySentence(day, language, connections)}
+        details={{
+          eaten: day.eaten ? <EatenDetails eaten={day.eaten} /> : null,
+          burned: day.burned ? <BurnedDetails burned={day.burned} /> : null,
+          sleep: <SleepDetails day={day} />,
+        }}
+      />
+      <MissingLinks day={day} connections={connections} />
+    </>
+  )
+}
+
+function EatenDetails({ eaten }: { eaten: Eaten }) {
+  const { t, format } = useTexts()
+  const { mealName } = useDayNames()
+  const nutrients = ['protein', 'carbohydrate', 'fat', 'fiber', 'sugars', 'salt'] as const
+
+  return (
+    <Facts
+      facts={[
+        ...eaten.meals.map((meal): Fact => [mealName(meal), format.kcal(meal.kcal)]),
+        ...nutrients.map((name): Fact => [t(`details.${name}`), format.grams(eaten[name])]),
+      ]}
+    />
+  )
+}
+
+function BurnedDetails({ burned }: { burned: Burned }) {
+  const { t, format } = useTexts()
+  const { blockName } = useDayNames()
+
+  return (
+    <Facts
+      facts={burnedBlocks(burned)
+        .reverse()
+        .map(({ kcal, source }) => [
+          blockName(source),
+          source.kind === 'workout' && kcal === 0 ? t('day.noKcal') : format.kcal(kcal),
+        ])}
+    />
+  )
+}
+
+function SleepDetails({ day }: { day: DayView }) {
+  const { t, format } = useTexts()
+  const { sleep, recentNights } = day
+
+  return (
+    <Facts
+      facts={[
+        ...(sleep && sleep.napSeconds > 0
+          ? ([
+              [t('details.night'), format.duration(sleep.nightSeconds)],
+              [t('details.naps'), format.duration(sleep.napSeconds)],
+            ] satisfies Fact[])
+          : []),
+        ...recentNights.map((night): Fact => [
+          t('details.nightBefore', { date: format.dayAndMonth(night.date) }),
+          night.seconds === null ? t('details.noData') : format.duration(night.seconds),
+        ]),
+      ]}
+    />
+  )
+}

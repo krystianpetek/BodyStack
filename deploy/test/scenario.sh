@@ -123,16 +123,39 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=$HOST" -addext "sub
 sudo cp ~/test/cert.pem /usr/local/share/ca-certificates/test.crt
 sudo update-ca-certificates > /dev/null 2>&1
 echo "127.0.0.1 $HOST" | sudo tee -a /etc/hosts > /dev/null
-tunnel() { sudo python3 ~/test/tunnel.py ~/test/cert.pem ~/test/key.pem > /dev/null 2>&1 & sleep 2; }
-tunnel
+sudo nginx -c ~/test/tunnel.conf
 deploy "$first" status
 expect "public address" "$output" "https://$HOST działa"
 expect "sign-in through the tunnel" "$(sign_in)" "204 after 0 redirects"
 expect "signed in" "$(account)" "$email"
-for i in $(seq 12); do
-  answer=$(curl -s -o /dev/null -w '%{http_code}' -H "X-Forwarded-For: 198.51.100.$i" --json '{}' "https://$HOST/api/account/sign-in")
-done
-expect "made-up addresses do not dodge the rate limit" "$answer" 429
+expect "every cookie is Secure" "$(cut -f 4 ~/test/cookies | sort | uniq -c | grep -v '^ *[0-9]* $')" "$(grep -c "$HOST" ~/test/cookies) TRUE"
+attempt() { curl -s -o /dev/null -w '%{http_code}' --json '{}' "$@" "https://$HOST/api/account/sign-in"; }
+for i in $(seq 12); do answer=$(attempt -H "X-Forwarded-For: 198.51.100.$i"); done
+expect "made-up addresses do not dodge the sign-in limit" "$answer" 429
+other_address=$(hostname -i)
+answer=$(attempt --resolve "$HOST:443:$other_address" --interface "$other_address")
+refuse "a visitor from another address is not limited" "$answer" 429
+
+headline "The demo"
+demo() { curl -s -b ~/test/demo -c ~/test/demo "$@"; }
+demo_csrf() { awk '$6 == "XSRF-TOKEN" { print $7 }' ~/test/demo; }
+demo_post() { demo -H "X-XSRF-TOKEN: $(demo_csrf)" -X POST "$@"; }
+demo -o /dev/null "https://$HOST/api/account"
+expect "opens" "$(demo_post -o /dev/null -w '%{http_code}' "https://$HOST/api/demo")" 204
+expect "is the demo" "$(demo "https://$HOST/api/account")" '"isDemo":true'
+month=$(date -d "$(date +%Y-%m-15) -1 month" +%Y-%m)
+expect "has complete days" "$(demo "https://$HOST/api/months/$month")" '"state":"complete"'
+hub="https://$HOST/hubs/months"
+hub=$hub?id=$(demo_post "$hub/negotiate?negotiateVersion=1" | jq -r .connectionToken)
+timeout 40 curl -sN -b ~/test/demo -H 'Accept: text/event-stream' "$hub" > ~/test/progress &
+sleep 1
+demo_post -o /dev/null --data-binary $'{"protocol":"json","version":1}\x1e' "$hub"
+expect "recalculates" "$(demo_post -o /dev/null -w '%{http_code}' "https://$HOST/api/months/$month/recalculate")" 202
+days=$(date -d "$month-01 +1 month -1 day" +%-d)
+for _ in $(seq 30); do grep -q "\"done\":$days,\"total\":$days" ~/test/progress && break; sleep 1; done
+expect "live progress arrives through the tunnel" "$(cat ~/test/progress)" "\"done\":$days,\"total\":$days"
+expect "nothing else can be changed" \
+  "$(demo -o /dev/null -w '%{http_code}' -X DELETE -H "X-XSRF-TOKEN: $(demo_csrf)" "https://$HOST/api/connections/fitatu")" 403
 
 headline "Update without a change in the database"
 deploy same-schema < /dev/null
@@ -168,20 +191,13 @@ expect "still signed in" "$(account)" "$email"
 expect_connection
 
 headline "Update that breaks only the public address"
-sudo pkill -f tunnel.py; sudo sed -i 's/8013, timeout/8014, timeout/' ~/test/tunnel.py
-( until [[ $(running_version 2> /dev/null) == *migrated* ]]; do sleep 0.2; done; tunnel ) &
-sed 's/8014, timeout/8013, timeout/' ~/test/tunnel.py > ~/test/good.py
-sudo python3 ~/test/good.py ~/test/cert.pem ~/test/key.pem > /dev/null 2>&1 &
-sleep 2
-( until [[ $(running_version 2> /dev/null) == *migrated* ]]; do sleep 0.1; done; sudo pkill -f good.py ) &
+( until [[ $(running_version 2> /dev/null) == *migrated* ]]; do sleep 0.1; done; sudo nginx -c ~/test/tunnel.conf -s stop ) &
 deploy migrated < /dev/null
 expect "exit code" "$status" 1
 expect "reason" "$output" "działał przed zmianą wersji"
 expect "says so" "$output" "Działa z powrotem wersja same-schema"
 expect "went back" "$(running_version)" "bodystack-app:same-schema healthy"
-sudo pkill -f tunnel.py || true
-sudo sed -i 's/8014, timeout/8013, timeout/' ~/test/tunnel.py
-tunnel
+sudo nginx -c ~/test/tunnel.conf
 
 headline "An update that is killed halfway is repaired by the next run"
 "$releases/migrated/deploy.sh" < /dev/null > /dev/null 2>&1 &
@@ -225,6 +241,6 @@ expect "container" "$(neighbour)" "$neighbour_before"
 expect "volume" "$(sudo docker volume ls -q)" neighbour
 expect "network" "$(sudo docker network ls --format '{{.Name}}')" neighbour
 
-sudo pkill -f tunnel.py
+sudo nginx -c ~/test/tunnel.conf -s stop
 kill %?fitatu
 headline "ALL PASSED"

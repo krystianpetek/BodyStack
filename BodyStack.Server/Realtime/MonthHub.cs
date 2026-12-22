@@ -5,7 +5,8 @@ namespace BodyStack.Server.Realtime;
 
 /// <summary>Sends live progress of recalculating a month.</summary>
 /// <remarks>
-/// Clients can only listen. The server addresses messages to an account, which SignalR takes from the sign-in cookie.
+/// Clients can only listen. The server addresses messages to an account or to one visitor of the demo, which
+/// <see cref="ListenerIdProvider"/> takes from the sign-in cookie.
 /// </remarks>
 [Authorize]
 public sealed class MonthHub : Hub<IMonthClient>

@@ -2,7 +2,7 @@
 # that runs the test.
 FROM ubuntu:24.04
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        ca-certificates curl docker-compose-v2 docker.io iproute2 openssl python3 sudo \
+        ca-certificates curl docker-compose-v2 docker.io iproute2 jq nginx-light openssl python3 sudo \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --create-home --shell /bin/bash owner \
     && echo 'owner ALL=(ALL:ALL) NOPASSWD: ALL' > /etc/sudoers.d/owner \

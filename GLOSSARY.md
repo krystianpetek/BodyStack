@@ -8,6 +8,10 @@ Brings a person's meals from Fitatu and their activity, workouts and sleep from 
 A public view of BodyStack that anyone can open without signing in. It shows only made-up data, never a real person's.
 _Avoid_: Trial, guest account, sandbox
 
+**Visitor**:
+Someone looking at the **Demo**. All visitors share one **Account**, but each follows only the recalculations they started.
+_Avoid_: Guest, anonymous user, demo user
+
 **Account**:
 A person's identity in BodyStack. Everything BodyStack knows about someone belongs to exactly one account.
 _Avoid_: Fitatu user, session, login

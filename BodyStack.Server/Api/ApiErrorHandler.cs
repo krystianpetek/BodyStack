@@ -1,3 +1,4 @@
+using System.Globalization;
 using BodyStack.Server.Domain.Exceptions;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Diagnostics;
@@ -17,6 +18,8 @@ public sealed class ApiErrorHandler(IProblemDetailsService problemDetails, ILogg
             ConnectionUnavailableException ex => (StatusCodes.Status409Conflict, ex.ErrorCode),
             MonthExportIncompleteException ex => (StatusCodes.Status409Conflict, ex.ErrorCode),
             ConnectionRejectedException ex => (StatusCodes.Status400BadRequest, ex.ErrorCode),
+            DemoReadOnlyException ex => (StatusCodes.Status403Forbidden, ex.ErrorCode),
+            DemoLimitException ex => (StatusCodes.Status429TooManyRequests, ex.ErrorCode),
             DomainException ex => (StatusCodes.Status502BadGateway, ex.ErrorCode),
             AntiforgeryValidationException => (StatusCodes.Status400BadRequest, "invalid_csrf_token"),
             BadHttpRequestException { StatusCode: StatusCodes.Status401Unauthorized } => (StatusCodes.Status401Unauthorized, "not_signed_in"),
@@ -37,6 +40,9 @@ public sealed class ApiErrorHandler(IProblemDetailsService problemDetails, ILogg
                 break;
             case MonthExportIncompleteException ex:
                 problem.Extensions["missingDays"] = ex.MissingDays;
+                break;
+            case DemoLimitException ex:
+                http.Response.Headers.RetryAfter = Math.Ceiling(ex.RetryAfter.TotalSeconds).ToString(CultureInfo.InvariantCulture);
                 break;
         }
 

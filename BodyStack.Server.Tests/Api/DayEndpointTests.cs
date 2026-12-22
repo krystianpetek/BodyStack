@@ -112,16 +112,39 @@ public sealed class DayEndpointTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Recalculating_without_service_marks_days_as_failed_and_keeps_going()
+    public async Task The_export_of_the_current_month_ends_today()
+    {
+        var keys = Directory.CreateTempSubdirectory("bodystack-test-keys");
+        await using (var api = new BodyStackApi(fixture.NewDatabase(), keys.FullName, new TestClock("2027-01-03 00:30:00 +01:00")))
+        {
+            var client = await api.SignInConnectedAccountAsync();
+            foreach (var date in new[] { "2027-01-01", "2027-01-02", "2027-01-03" })
+            {
+                await client.GetJsonAsync($"/api/days/{date}");
+            }
+
+            // Still 2 January in UTC, but the account's own day counts. The days to come need no meals first.
+            var csv = await client.Http.GetStringAsync("/api/months/2027-01/export.csv");
+
+            var dates = csv.Split('\n', StringSplitOptions.RemoveEmptyEntries).Skip(1).Select(line => line[..10]);
+            Assert.Equal(["2027-01-01", "2027-01-02", "2027-01-03"], dates);
+        }
+
+        keys.Delete(recursive: true);
+    }
+
+    [Fact]
+    public async Task Recalculating_without_service_tries_every_day_and_reports_none_as_ready()
     {
         var client = await _api.SignInConnectedAccountAsync();
         _api.FakeServices.TakeDown(client.Name);
 
-        await client.RecalculateAsync("2025-02");
+        await using var updates = await client.ListenAsync();
+        await client.SendAsync(HttpMethod.Post, "/api/months/2025-02/recalculate");
+        var last = await updates.WaitUntilFinishedAsync("2025-02");
 
-        var days = (await client.GetJsonAsync("/api/months/2025-02/meals")).GetProperty("days").EnumerateArray().ToList();
-        Assert.Equal(28, days.Count);
-        Assert.All(days, d => Assert.Equal("error", d.GetProperty("status").GetString()));
+        Assert.Equal((28, 28, null), (last.Done, last.Total, last.Error));
+        Assert.Empty(updates.DaysReady);
     }
 
     [Fact]

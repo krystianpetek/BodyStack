@@ -1,0 +1,75 @@
+.title {
+  margin: 32px 0 8px;
+  font-size: 1.5625rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.help {
+  max-width: 60ch;
+  margin-bottom: 22px;
+}
+
+.form {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+  max-width: 400px;
+}
+
+.form > :not(button) {
+  width: 100%;
+}
+
+.demo {
+  margin-top: 28px;
+}
+
+.services {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 28px 44px;
+}
+
+.service {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 2px solid var(--line);
+}
+
+.serviceHeading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 14px;
+  width: 100%;
+}
+
+.serviceHeading h2 {
+  font-size: 1.4375rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 600;
+}
+
+.service .form {
+  width: 100%;
+}
+
+@media (max-width: 640px) {
+  .services {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
