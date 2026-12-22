@@ -70,7 +70,13 @@ There is no registration. To make an account of your own, run this command, whic
 dotnet run --project BodyStack.Server -- create-account --email you@example.com
 ```
 
-`--time-zone` sets the account's time zone (`Europe/Warsaw` by default). Connecting a real Fitatu account also needs an API secret that is not in this repository:
+`--time-zone` sets the account's time zone (`Europe/Warsaw` by default). To change the password later, which also signs the account out everywhere within minutes:
+
+```bash
+dotnet run --project BodyStack.Server -- set-password --email you@example.com
+```
+
+Connecting a real Fitatu account also needs an API secret that is not in this repository:
 
 ```bash
 dotnet user-secrets set "Fitatu:ApiSecret" "<secret>" --project BodyStack.Server
@@ -104,7 +110,7 @@ Settings can come from environment variables, with `__` instead of `:`.
 | `DataProtection:KeysPath` | Folder for the keys that encrypt tokens and cookies. Required outside development, and it must survive a container rebuild ([ADR 0003](docs/adr/0003-data-protection-keys-live-outside-the-database.md)) |
 | `ReverseProxy:TrustedNetworks:0` | The network the reverse proxy connects from, such as `172.30.0.0/16` |
 
-When HTTPS ends at a proxy, the app learns the visitor's address and scheme from `X-Forwarded-For` and `X-Forwarded-Proto`. It trusts them only from the same machine or from a network listed above, and sign-in does not work behind a proxy that is not listed. List only the proxy's network and do not expose the app's own port, or anyone could make up an address and get around the sign-in limit.
+When HTTPS ends at a proxy, the app learns the visitor's address and scheme from `X-Forwarded-For` and `X-Forwarded-Proto`. It trusts them only from the same machine or from a network listed above, and sign-in does not work behind a proxy that is not listed. List only the proxy's network and do not expose the app's own port, or anyone could make up an address and get around the limits below.
 
 ## API
 
@@ -121,6 +127,20 @@ Everything except `/api/health`, signing in and opening the demo needs a signed-
 | `GET /api/days/{date}/export.csv`, `GET /api/months/{month}/export.csv` | Meals as CSV |
 | `GET /api/tracking/export`, `GET /api/tracking/export-weekly` | Daily and weekly summary, as JSON or with `?format=csv` |
 
-Requests that change something need the header `X-XSRF-TOKEN` with the value of the `XSRF-TOKEN` cookie, which `GET /api/account` sets.
+Requests that change something need the header `X-XSRF-TOKEN` with the value of the `XSRF-TOKEN` cookie, which `GET /api/account` sets. A request can carry at most 64 KB. Signing out ends the account's sessions in other browsers within minutes, except in the demo, which visitors share.
+
+### Limits
+
+A request over a limit gets the status 429 and a `Retry-After` header. An IPv6 address counts together with its whole /64 network.
+
+| What | Limit |
+| --- | --- |
+| Requests from one address | 20 a second, and 600 at once after a quiet moment |
+| Sign-in attempts from one address | 10 a minute, and 10 in 15 minutes for the same email |
+| Sign-in attempts for one email | Every address has 3 in 15 minutes of its own. After those, all addresses share 30. Wrong passwords from elsewhere never lock the account |
+| Exports running at once | 4 for an account, 2 of them from one address. Up to 8 more wait |
+| Days in a tracking export | 366. In the demo, only the months it covers |
+| Live connections from one address | 50 |
+| Recalculations in the demo | One at a time and 6 in 5 minutes for a visitor, 3 at a time and 30 in 5 minutes for an address |
 
 BodyStack is not affiliated with Fitatu or Suunto.

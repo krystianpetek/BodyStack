@@ -16,11 +16,14 @@ Expected failures are subclasses of `DomainException` (in `Domain/Exceptions`), 
 | 409 | `connection_missing` | The account is not connected to `service` |
 | 409 | `connection_expired` | `service` no longer accepts the account's tokens; connect again |
 | 409 | `month_incomplete` | The month cannot be exported until `missingDays` are fetched |
-| 429 | | Too many sign-in attempts |
+| 413 | `invalid_request` | The request is larger than 64 KB |
+| 429 | `too_many_requests` | This address asked for too much in a short time |
+| 429 | `too_many_attempts` | Too many sign-in attempts. Says nothing about whether the account exists |
+| 429 | `exports_busy` | Too many exports are waiting already |
 | 429 | `recalculation_running` | Demo: this visitor's previous recalculation is still running |
 | 429 | `recalculation_limit` | Demo: this visitor started too many recalculations in a short time |
-| 429 | `demo_busy` | Demo: all visitors together started too many recalculations |
+| 429 | `demo_busy` | Demo: one address, or all visitors together, started too many recalculations |
 | 500 | `unexpected` | Anything else; see the log |
 | 502 | `service_unavailable` | The service is down or answers nonsense |
 
-The three demo limits also send a `Retry-After` header in seconds.
+Every 429 also sends a `Retry-After` header in seconds.
