@@ -282,7 +282,9 @@ function Import({ chosenFile, request, onChooseFile, onChange }: WeightsSectionP
   return (
     <div className={`${styles.paragraphs} ${styles.file}`}>
       <h3>{t('weights.fileTitle')}</h3>
-      <p>{t('weights.fileHelp')}</p>
+      <p>
+        {t('weights.fileHelp')} <span className={styles.example}>{t('weights.fileExample')}</span>. {t('weights.fileNext')}
+      </p>
       <label className={styles.fileField}>
         {t('weights.chooseFile')}
         <input

@@ -13,7 +13,7 @@ export function NightsChart({ check }: { check: NightCheck }) {
   const inMinutes = check.effect === 'deepSleep' || check.effect === 'sleepLength'
   const scale = scaleOf(
     check.nights.map(night => night.value),
-    { inMinutes, maxTicks: 5 },
+    { inMinutes, maxTicks: inMinutes ? 5 : 8 },
   )
   const value = (amount: number) => effectValue(check.effect, amount, format, language)
   const groups = [
@@ -72,5 +72,6 @@ export function NightsChart({ check }: { check: NightCheck }) {
 /** Spreads the dots over the strip, so that they cover each other less. Always the same for the same night. */
 function heightOf(date: string): number {
   const day = parseDate(date).getTime() / 86_400_000
-  return 6 + ((day * 0.618034) % 1) * (stripHeight - 12)
+  const share = Math.abs(Math.sin(day * 12.9898) * 43758.5453) % 1
+  return 6 + share * (stripHeight - 12)
 }

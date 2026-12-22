@@ -7,6 +7,7 @@ import * as api from '../api/bodyStackApi'
 import { ApiError } from '../api/client'
 import type { Account } from '../api/contract'
 import { createMonthHub } from '../api/monthHub'
+import { nightChecks, watchChecks, weightPreview, weights } from '../ui/preview/checkFixtures'
 import { days, historyImports, months } from '../ui/preview/fixtures'
 import { stubSystemTheme } from '../ui/test/renderUi'
 import { createTexts } from '../ui/texts'
@@ -125,6 +126,87 @@ describe('App', () => {
     openApp(wrong)
 
     expect(await screen.findByRole('heading', { name: 'There is no such page' })).toBeInTheDocument()
+  })
+
+  describe('checking', () => {
+    beforeEach(() => {
+      vi.mocked(api.getNightCheck).mockImplementation(async question => ({ ...nightChecks.lowerHrv, ...question }))
+      vi.mocked(api.getWatchCheck).mockResolvedValue(watchChecks.tooMuch)
+      vi.mocked(api.getWeights).mockResolvedValue(weights)
+    })
+
+    it('gives every question an address', async () => {
+      openApp('/check')
+      expect(await screen.findByText(/HRV at night was/)).toBeInTheDocument()
+      expect(address()).toBe('/check/deficit/hrv')
+
+      fireEvent.change(screen.getByLabelText('What to check'), { target: { value: 'lateWorkout' } })
+
+      expect(await screen.findByText(/After a workout that ended past 19:00, HRV/)).toBeInTheDocument()
+      expect(address()).toBe('/check/late-workout/hrv')
+    })
+
+    it('opens a shared question in the demo', async () => {
+      vi.mocked(api.getAccount).mockResolvedValueOnce(null).mockResolvedValueOnce(null)
+      openApp('/check/nap/deep-sleep')
+      vi.mocked(api.getAccount).mockResolvedValue(demo)
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Open the demo' }))
+
+      expect(await screen.findByText(/After a day with a nap, deep sleep was/)).toBeInTheDocument()
+      expect(address()).toBe('/check/nap/deep-sleep')
+    })
+
+    it.each(['/check/moon/hrv', '/check/nap/mood', '/check/watch/5'])('has no page at %s', async wrong => {
+      openApp(wrong)
+
+      expect(await screen.findByRole('heading', { name: 'There is no such page' })).toBeInTheDocument()
+    })
+
+    it('works the watch out again after a weight was saved', async () => {
+      openApp('/check/watch')
+      fireEvent.change(await screen.findByLabelText('Weight in kg'), { target: { value: '73.4' } })
+      const before = vi.mocked(api.getWatchCheck).mock.calls.length
+
+      fireEvent.click(screen.getByRole('button', { name: 'Save weight' }))
+
+      expect(await screen.findByText(/^Saved 73\.40/)).toBeInTheDocument()
+      expect(api.saveWeight).toHaveBeenCalledWith({ date: '2026-12-22', kg: 73.4 })
+      await vi.waitFor(() => expect(vi.mocked(api.getWatchCheck).mock.calls.length).toBeGreaterThan(before))
+      expect(address()).toBe('/check/watch/12')
+    })
+
+    it('stores a file only after it was shown', async () => {
+      vi.mocked(api.previewWeights).mockResolvedValue(weightPreview)
+      openApp('/check/watch')
+      const file = new File(['2026-12-01;74'], 'weights.csv')
+
+      fireEvent.change(await screen.findByLabelText('Choose a CSV file'), { target: { files: [file] } })
+      const save = await screen.findByRole('button', { name: 'Save these weigh-ins' })
+      expect(api.importWeights).not.toHaveBeenCalled()
+      fireEvent.click(save)
+
+      expect(await screen.findByText('Weigh-ins saved from the file: 212.')).toBeInTheDocument()
+      expect(api.importWeights).toHaveBeenCalledWith(file)
+    })
+
+    it('does not send a file that is too large', async () => {
+      openApp('/check/watch')
+      const file = new File(['x'.repeat(256 * 1024 + 1)], 'weights.csv')
+
+      fireEvent.change(await screen.findByLabelText('Choose a CSV file'), { target: { files: [file] } })
+
+      expect(await screen.findByText('This file is too large')).toBeInTheDocument()
+      expect(api.previewWeights).not.toHaveBeenCalled()
+    })
+
+    it('keeps the weights within reach when the watch cannot be judged', async () => {
+      vi.mocked(api.getWatchCheck).mockRejectedValue(new ApiError({ code: 'connection_missing' }))
+      openApp('/check/watch')
+
+      expect(await screen.findByText('A connection is missing')).toBeInTheDocument()
+      expect(await screen.findByLabelText('Weight in kg')).toBeInTheDocument()
+    })
   })
 
   describe('recalculating', () => {

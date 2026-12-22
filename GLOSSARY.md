@@ -17,7 +17,7 @@ A person's identity in BodyStack. Everything BodyStack knows about someone belon
 _Avoid_: Fitatu user, session, login
 
 **Connection**:
-The link between an **Account** and one outside service it draws data from, such as Fitatu or Suunto. Signing in to BodyStack is not a connection.
+The link between an **Account** and one outside service it draws data from, such as Fitatu, Suunto or intervals.icu. Signing in to BodyStack is not a connection.
 _Avoid_: Integration login, integration session
 
 **Eaten**:
@@ -54,8 +54,16 @@ A short sleep outside the **Night**. It adds to the sleep of the **Day** on whic
 _Avoid_: Daytime sleep
 
 **Weight**:
-What a person weighed on a **Day**, entered by hand or from a file. There is at most one for a day.
+What a person weighed on a **Day**, entered by hand, read from a file or fetched from intervals.icu. A **Day** shows one: the person's own wins over a fetched one.
 _Avoid_: Body mass, measurement
+
+**Check**:
+A question to the person's own data, and its answer. Either whether nights after days of one kind differ from the others, or whether the watch agrees with food and **Weight**. It finds relations, never causes.
+_Avoid_: Insight, correlation, experiment
+
+**Hard workout**:
+A **Workout** with a load that only the hardest quarter of the person's own workouts of the last 12 months reaches.
+_Avoid_: Intense workout, key session
 
 **Balance**:
 **Eaten** minus **Burned** for a **Day**. A negative balance is a deficit, a positive one a surplus. An **Incomplete day** has no balance.
