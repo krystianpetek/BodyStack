@@ -1,0 +1,70 @@
+# Production. build-release.sh fills in __VERSION__ and __HOST__, and deploy.sh runs it.
+# For development use docker-compose.yml in the root of the repository.
+name: bodystack-prod
+
+services:
+  app:
+    image: bodystack-app:__VERSION__
+    pull_policy: never
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__Default: Host=db;Database=bodystack;Username=bodystack;Password=${POSTGRES_PASSWORD:?}
+      Fitatu__ApiSecret: ${FITATU_API_SECRET-}
+      AllowedHosts: __HOST__;localhost;127.0.0.1
+      # The tunnel runs on the host, so its requests come from this network's gateway and from nowhere else.
+      ReverseProxy__TrustedNetworks__0: 172.30.13.1/32
+    ports:
+      - 127.0.0.1:8013:8080
+    volumes:
+      - keys:/keys
+    # Docker's snap package cannot start containers with no-new-privileges, so that option is left out.
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 1g
+    cpus: 2
+    pids_limit: 256
+    restart: unless-stopped
+    logging: &logging
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+  db:
+    image: postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
+    environment:
+      POSTGRES_DB: bodystack
+      POSTGRES_USER: bodystack
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      # Over TCP, because during the first start PostgreSQL already answers on its socket before it is ready.
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, bodystack, -d, bodystack]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    mem_limit: 512m
+    cpus: 1
+    pids_limit: 256
+    stop_grace_period: 1m
+    restart: unless-stopped
+    logging: *logging
+
+volumes:
+  db:
+    name: bodystack-prod-db
+  keys:
+    name: bodystack-prod-keys
+
+networks:
+  default:
+    name: bodystack-prod
+    ipam:
+      config:
+        - subnet: 172.30.13.0/28
+          gateway: 172.30.13.1
