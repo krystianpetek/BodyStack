@@ -7,9 +7,9 @@ import {
   useQueryClient,
   type UseQueryResult,
 } from '@tanstack/react-query'
-import { getAccount, getConnections, getDay, getMonth } from '../api/bodyStackApi'
+import { getAccount, getConnections, getDay, getMonth, getNightCheck, getWatchCheck, getWeights } from '../api/bodyStackApi'
 import { ApiError, problemOf } from '../api/client'
-import type { Account } from '../api/contract'
+import type { Account, NightQuestion } from '../api/contract'
 import type { Loadable } from '../ui/shared/loadable'
 import { useTexts } from '../ui/texts'
 
@@ -73,6 +73,33 @@ export const monthKey = (month: string) => ['month', month]
 export function useMonth(month: string) {
   return useQuery({ queryKey: monthKey(month), queryFn: ({ signal }) => getMonth(month, signal) })
 }
+
+export function useNightCheck({ cause, effect }: NightQuestion) {
+  return useQuery({
+    queryKey: ['nightCheck', cause, effect],
+    queryFn: ({ signal }) => getNightCheck({ cause, effect }, signal),
+    // The last answer stays, greyed out, so the page does not jump while the next one is on its way.
+    placeholderData: previous => previous,
+  })
+}
+
+export const watchCheckKey = ['watchCheck']
+
+export function useWatchCheck(weeks: number) {
+  return useQuery({
+    queryKey: [...watchCheckKey, weeks],
+    queryFn: ({ signal }) => getWatchCheck(weeks, signal),
+    placeholderData: previous => previous,
+  })
+}
+
+export const weightsKey = ['weights']
+
+export function useWeights() {
+  return useQuery({ queryKey: weightsKey, queryFn: ({ signal }) => getWeights(signal) })
+}
+
+export const planKey = ['racePlan']
 
 export const connectionsKey = ['connections']
 

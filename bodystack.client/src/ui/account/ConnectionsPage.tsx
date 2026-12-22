@@ -22,6 +22,7 @@ interface Props {
   history: HistoryProps
   onConnectFitatu: (credentials: { username: string; password: string }) => void
   onConnectSuunto: (credentials: { token: string }) => void
+  onConnectIntervals: (credentials: { apiKey: string }) => void
   onDisconnect: (service: Service) => void
 }
 
@@ -31,6 +32,7 @@ export function ConnectionsPage({
   history,
   onConnectFitatu,
   onConnectSuunto,
+  onConnectIntervals,
   onDisconnect,
 }: Props) {
   const { t } = useTexts()
@@ -59,7 +61,16 @@ export function ConnectionsPage({
           <ServiceSection {...serviceProps('suunto', connections.data)} name="Suunto">
             {submitButton => <SuuntoForm onConnect={onConnectSuunto}>{submitButton}</SuuntoForm>}
           </ServiceSection>
-          {connections.data.some(({ status }) => status === 'connected') ? <HistorySection {...history} /> : null}
+          <ServiceSection
+            {...serviceProps('intervals', connections.data)}
+            name="intervals.icu"
+            note={t('connections.intervalsReads')}
+          >
+            {submitButton => <IntervalsForm onConnect={onConnectIntervals}>{submitButton}</IntervalsForm>}
+          </ServiceSection>
+          {connections.data.some(({ service, status }) => service !== 'intervals' && status === 'connected') ? (
+            <HistorySection {...history} />
+          ) : null}
         </div>
       ) : null}
     </>
@@ -69,6 +80,8 @@ export function ConnectionsPage({
 interface ServiceSectionProps {
   service: Service
   name: string
+  /** What the app reads there, and what it does with it. */
+  note?: string
   status: ConnectionStatus
   request: ConnectionRequest | null
   onDisconnect: () => void
@@ -76,7 +89,7 @@ interface ServiceSectionProps {
   children: (submitButton: ReactNode) => ReactNode
 }
 
-function ServiceSection({ service, name, status, request, onDisconnect, children }: ServiceSectionProps) {
+function ServiceSection({ service, name, note, status, request, onDisconnect, children }: ServiceSectionProps) {
   const { t } = useTexts()
   const isSending = request?.isSending ?? false
   const headingId = `connection-${service}`
@@ -91,6 +104,7 @@ function ServiceSection({ service, name, status, request, onDisconnect, children
         </p>
       </div>
       <p>{t(`connections.${service}.${status}`)}</p>
+      {note ? <p>{note}</p> : null}
       {request?.problem ? <ProblemMessage problem={request.problem} /> : null}
       {status === 'connected' ? (
         <BusyButton
@@ -148,6 +162,24 @@ function FitatuForm({ onConnect, children }: FormProps<{ username: string; passw
       <TextField
         {...field('password', t('connections.passwordRequired'))}
         label={t('connections.password')}
+        type="password"
+        autoComplete="off"
+      />
+      {children}
+    </form>
+  )
+}
+
+function IntervalsForm({ onConnect, children }: FormProps<{ apiKey: string }>) {
+  const { t } = useTexts()
+  const { submit, field } = useFormFields({ apiKey: '' }, onConnect)
+
+  return (
+    <form className={styles.form} onSubmit={submit} noValidate>
+      <TextField
+        {...field('apiKey', t('connections.apiKeyRequired'))}
+        label={t('connections.apiKey')}
+        hint={t('connections.apiKeyHint')}
         type="password"
         autoComplete="off"
       />

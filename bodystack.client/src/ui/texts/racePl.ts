@@ -36,7 +36,7 @@ export const racePl = {
   },
   weight: {
     title: 'Brakuje masy ciała',
-    help: 'Od niej zależy i zapas węglowodanów, i ich zużycie. Wpisz ją albo połącz Suunto.',
+    help: 'Od niej zależy i zapas węglowodanów, i ich zużycie. Wpisz ją albo połącz Suunto lub intervals.icu.',
     field: 'Masa ciała w kilogramach',
     wrong: 'Wpisz liczbę od 20 do 400.',
     save: 'Zapisz i policz',

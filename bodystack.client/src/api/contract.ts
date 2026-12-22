@@ -124,12 +124,110 @@ export interface Account {
   today: string
 }
 
-export type Service = 'fitatu' | 'suunto'
+export type Service = 'fitatu' | 'suunto' | 'intervals'
 export type ConnectionStatus = 'connected' | 'expired' | 'disconnected'
 
 export interface Connection {
   service: Service
   status: ConnectionStatus
+}
+
+export const checkCauses = ['deficit', 'lateWorkout', 'hardWorkout', 'longRun', 'nap'] as const
+export const checkEffects = ['hrv', 'lowestHeartRate', 'deepSleep', 'sleepLength'] as const
+export type CheckCause = (typeof checkCauses)[number]
+export type CheckEffect = (typeof checkEffects)[number]
+
+export interface NightQuestion {
+  cause: CheckCause
+  effect: CheckEffect
+}
+
+export type LeftOutReason =
+  | 'noNight'
+  | 'notMeasured'
+  | 'noMeals'
+  | 'mealsPending'
+  | 'noWatch'
+  | 'workoutNotMeasured'
+
+export interface NightGroup {
+  nights: number
+  average: number | null
+}
+
+/** Nights after days of one kind, compared with all others. Values are in ms, beats a minute or minutes. */
+export interface NightCheck extends NightQuestion {
+  from: string
+  to: string
+  answer: 'difference' | 'noDifference' | 'tooFewNights'
+  /** In each group. */
+  neededNights: number
+  /** How many questions there are to try. */
+  questions: number
+  after: NightGroup
+  others: NightGroup
+  /** The nights after minus the others. Null when there are too few nights. */
+  difference: number | null
+  /** How far `difference` can be off. */
+  margin: number | null
+  hardWorkout: { measure: 'trainingStressScore' | 'kilocalories'; atLeast: number; workouts: number } | null
+  leftOut: { reason: LeftOutReason; nights: number }[]
+  nights: { date: string; value: number; after: boolean }[]
+}
+
+/** In weeks. */
+export const watchPeriods = [3, 8, 12, 16]
+
+/** The burned energy from the watch against what food and weight imply. Shares are fractions: 0.06 is 6%. */
+export interface WatchCheck {
+  weeks: number
+  periods: number[]
+  from: string
+  to: string
+  answer: 'difference' | 'noDifference' | 'tooUncertain' | 'tooFewWeights' | 'tooFewDays'
+  days: number
+  completeDays: number
+  neededDays: number
+  neededWeights: number
+  watchKcal: number | null
+  bodyKcal: number | null
+  bodyMargin: number | null
+  excess: number | null
+  excessMargin: number | null
+  /** The straight line through the weights, on the first and the last morning. */
+  trendStart: number | null
+  trendEnd: number | null
+  weights: { date: string; kg: number }[]
+  line: WatchLinePoint[]
+  intervals: { status: ConnectionStatus; fetchedAt: string | null }
+}
+
+export interface WatchLinePoint {
+  date: string
+  byWatch: number
+  byCorrectedWatch: number | null
+  /** False when the day before had no balance, so an average day stands in for it. */
+  isKnown: boolean
+}
+
+export interface Weight {
+  date: string
+  kg: number
+  source: 'manual' | 'file' | 'intervals'
+}
+
+/** What a CSV file holds, before any of it is stored. */
+export interface WeightPreview {
+  count: number
+  from: string
+  to: string
+  lowestKg: number
+  highestKg: number
+  newest: { date: string; kg: number }[]
+  /** Days that already have a weight of the person's own. */
+  replaced: number
+  skipped: number
+  skippedLines: number[]
 }
 
 export interface RecalculationProgress {

@@ -1,4 +1,5 @@
 using BodyStack.Server.Application.Accounts;
+using BodyStack.Server.Application.Connections;
 using BodyStack.Server.Application.Races;
 using BodyStack.Server.Domain.Exceptions;
 using BodyStack.Server.Domain.Races;
@@ -28,15 +29,22 @@ public static class RaceEndpoints
         // Only calculates, so visitors of the demo can try out whatever they like.
         races.MapGet("/plan", async (
             Guid? race, int? seconds, int? carbohydrate, int? gels, int? gelGrams,
-            CurrentAccount current, RacePlanner planner, CancellationToken cancellationToken) =>
+            CurrentAccount current, IntervalsWeights intervals, RacePlanner planner, CancellationToken cancellationToken) =>
         {
             if (!new RacePlan(seconds ?? 3600, carbohydrate ?? 0, gels ?? 0, gelGrams ?? RacePlan.DefaultGelGrams).IsSensible)
             {
                 throw new BadHttpRequestException("The plan makes no sense.");
             }
 
-            return await planner.PlanAsync(
-                await current.GetAsync(), race, new TriedPlan(seconds, carbohydrate, gels, gelGrams), cancellationToken);
+            var account = await current.GetAsync();
+            var tried = new TriedPlan(seconds, carbohydrate, gels, gelGrams);
+            if (tried == new TriedPlan(null, null, null, null))
+            {
+                // Once when the plan is opened, and not for every move of a slider.
+                await intervals.RefreshWhenDueAsync(account, cancellationToken);
+            }
+
+            return await planner.PlanAsync(account, race, tried, cancellationToken);
         });
 
         // Reads the profile out of a file and keeps nothing. The body is read here and not by the framework, so that the

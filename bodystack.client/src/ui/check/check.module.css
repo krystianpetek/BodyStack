@@ -1,0 +1,584 @@
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  margin: 18px 0;
+}
+
+.heading h1 {
+  margin-right: auto;
+  font-size: clamp(1.0625rem, 5.4vw, 1.5625rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.parts,
+.periods {
+  display: flex;
+  flex-wrap: wrap;
+  width: fit-content;
+  padding: 3px;
+  border-radius: 20px;
+  background: var(--panel);
+}
+
+.periods {
+  margin-bottom: 18px;
+}
+
+.parts a,
+.periods a {
+  padding: 6px 13px;
+  border-radius: 99px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.parts a:hover,
+.periods a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.parts [aria-current],
+.periods [aria-current],
+.correction [aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--background);
+}
+
+.question {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin: 0 0 18px;
+  padding: 0;
+  border: 0;
+  font-weight: 600;
+}
+
+.question legend {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+
+.question select {
+  max-width: 100%;
+  padding: 9px 12px;
+  border: 2px solid var(--field-border);
+  border-radius: 8px;
+  background: var(--panel);
+  font-weight: 600;
+}
+
+/* The lists are drawn by the system, on its own background. */
+.question option {
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.together {
+  white-space: nowrap;
+}
+
+.result {
+  padding: 0.02em 0.22em 0.06em;
+  border-radius: 0.16em;
+  background: var(--eaten);
+  color: var(--on-eaten);
+}
+
+.help {
+  max-width: 75ch;
+  margin-top: 12px;
+}
+
+.sameSignal {
+  max-width: 75ch;
+  margin-top: 8px;
+  font-weight: 600;
+}
+
+.updating {
+  opacity: 0.45;
+}
+
+.skeleton {
+  height: 260px;
+  margin-top: 12px;
+  background: var(--line);
+}
+
+/* The nights */
+
+.nights {
+  margin: 26px 12px 0;
+}
+
+.group {
+  margin-bottom: 16px;
+}
+
+.groupName {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-inline: -12px;
+  font-weight: 600;
+}
+
+.strip {
+  position: relative;
+  padding-top: 24px;
+}
+
+.strip svg {
+  display: block;
+  overflow: visible;
+}
+
+.dotsAfter {
+  fill: var(--eaten);
+}
+
+.dotsOther {
+  fill: var(--movement);
+}
+
+.dotsAfter circle,
+.dotsOther circle {
+  fill-opacity: 0.72;
+}
+
+/* There are few of them, and red is close to the dark background. */
+.dotsAfter circle {
+  fill-opacity: 0.88;
+}
+
+.dotsAfter circle:hover,
+.dotsOther circle:hover {
+  fill-opacity: 1;
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+
+.average {
+  position: absolute;
+  top: 2px;
+  bottom: 0;
+  width: 4px;
+  background: var(--ink);
+  translate: -50% 0;
+  pointer-events: none;
+}
+
+.average span {
+  position: absolute;
+  top: 0;
+  left: 9px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.average .onTheLeft {
+  right: 9px;
+  left: auto;
+}
+
+.axis {
+  position: relative;
+  height: 28px;
+  border-top: 2px solid var(--line);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.axis span {
+  position: absolute;
+  top: 6px;
+  white-space: nowrap;
+  translate: -50% 0;
+}
+
+.axis span:first-child {
+  translate: -12px 0;
+}
+
+.axis span:last-child {
+  translate: calc(-100% + 12px) 0;
+}
+
+.keyAfter,
+.keyOther {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--eaten);
+}
+
+.keyOther {
+  background: var(--movement);
+}
+
+/* The weight and the watch */
+
+.correction {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 16px;
+}
+
+.correction button {
+  padding: 8px 16px;
+  border: 2px solid var(--field-border);
+  border-radius: 99px;
+  font-weight: 600;
+}
+
+.correction p {
+  flex: 1 1 260px;
+  max-width: 60ch;
+  font-size: 0.9375rem;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin-top: 20px;
+  font-weight: 600;
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.keyTrend,
+.keyWatch {
+  width: 22px;
+  height: 4px;
+  background: var(--eaten);
+}
+
+.keyWatch {
+  background: var(--resting);
+}
+
+.weightChart {
+  position: relative;
+  height: 300px;
+  margin: 20px 170px 34px 58px;
+}
+
+.gridLine {
+  position: absolute;
+  right: 0;
+  left: 0;
+  border-top: 1px solid var(--line);
+}
+
+.gridLine span {
+  position: absolute;
+  right: calc(100% + 10px);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+  translate: 0 -50%;
+}
+
+.plot {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+
+.plot svg {
+  overflow: visible;
+  pointer-events: none;
+}
+
+.trendLine,
+.watchLine {
+  fill: none;
+  stroke: var(--eaten);
+  stroke-width: 4;
+  stroke-linejoin: round;
+}
+
+.watchLine {
+  stroke: var(--resting);
+}
+
+.guessed {
+  stroke-dasharray: 3 5;
+}
+
+.lineLabel {
+  position: absolute;
+  left: calc(100% + 12px);
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  translate: 0 -50%;
+}
+
+.firstDay,
+.lastDay {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 0;
+  font-size: 0.875rem;
+}
+
+.lastDay {
+  right: 0;
+  left: auto;
+}
+
+.note {
+  font-size: 0.9375rem;
+}
+
+/* Tables and explanations */
+
+.table {
+  margin-top: 14px;
+}
+
+.table summary {
+  width: fit-content;
+  padding: 6px 0;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.scroll {
+  overflow: auto;
+  max-height: 360px;
+  margin-top: 6px;
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.scroll table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.scroll th,
+.scroll td {
+  padding: 7px 12px;
+  text-align: left;
+  font-weight: 400;
+}
+
+.scroll thead th {
+  position: sticky;
+  top: 0;
+  background: var(--panel);
+  font-weight: 600;
+}
+
+.scroll tbody tr {
+  border-top: 1px solid var(--line);
+}
+
+.explanation,
+.weights {
+  margin-top: 34px;
+  padding-top: 16px;
+  border-top: 2px solid var(--line);
+}
+
+.explanation h2,
+.weights h2 {
+  margin-bottom: 10px;
+  font-size: 1.4375rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.explanation h3,
+.weights h3 {
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 22px 44px;
+}
+
+.paragraphs {
+  display: grid;
+  gap: 10px;
+}
+
+/* Entering the weight */
+
+.weights .paragraphs {
+  justify-items: start;
+}
+
+.weights .intro {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  max-width: 75ch;
+  margin-bottom: 20px;
+}
+
+.entry {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 12px 16px;
+  width: 100%;
+  max-width: 400px;
+}
+
+.entry > button {
+  justify-self: start;
+}
+
+.entry input {
+  min-height: 48px;
+}
+
+.message {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 14px;
+  font-weight: 600;
+}
+
+.list {
+  width: 100%;
+}
+
+.list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0 16px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+
+.list li:first-child {
+  border-top: 0;
+}
+
+.list .source {
+  display: block;
+  font-size: 0.875rem;
+}
+
+.list .kg {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.list .buttons {
+  display: flex;
+  gap: 14px;
+}
+
+.file {
+  margin-top: 14px;
+}
+
+.example {
+  white-space: nowrap;
+}
+
+/* The label is the button, and the field itself takes the focus. */
+.fileField {
+  position: relative;
+  display: inline-block;
+  padding: 9px 16px;
+  border: 2px solid var(--field-border);
+  border-radius: 99px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.fileField:focus-within {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.fileField input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.preview {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 16px;
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.preview dl {
+  width: 100%;
+}
+
+.preview h4 {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-weight: 700;
+}
+
+@media (max-width: 640px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .question select {
+    flex: 1 1 200px;
+  }
+
+  .weightChart {
+    height: 250px;
+    margin-right: 6px;
+    margin-left: 50px;
+  }
+
+  .lineLabel {
+    display: none;
+  }
+}
+
+@media (min-width: 641px) {
+  .legend li:not(:first-child) {
+    display: none;
+  }
+}

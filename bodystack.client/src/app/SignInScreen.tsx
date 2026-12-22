@@ -20,7 +20,7 @@ export function SignInScreen() {
   const returnTo = (useLocation().state as SignInState | null)?.returnTo
   const { data: account } = useAccount()
   const fetchAccount = useFetchAccount()
-  const demo = useOpenDemo()
+  const demo = useOpenDemo(returnTo)
   usePageTitle(t('signIn.title'))
 
   const { mutate, isPending, error } = useMutation({

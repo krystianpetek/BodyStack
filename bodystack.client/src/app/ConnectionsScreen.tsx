@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Navigate } from 'react-router-dom'
-import { connectFitatu, connectSuunto, disconnect } from '../api/bodyStackApi'
+import { connectFitatu, connectIntervals, connectSuunto, disconnect } from '../api/bodyStackApi'
 import { problemOf } from '../api/client'
 import type { Service } from '../api/contract'
 import { ConnectionsPage } from '../ui/account/ConnectionsPage'
@@ -50,6 +50,9 @@ export function ConnectionsScreen() {
       }
       onConnectSuunto={credentials =>
         change.mutate({ service: 'suunto', apply: () => connectSuunto(credentials) })
+      }
+      onConnectIntervals={credentials =>
+        change.mutate({ service: 'intervals', apply: () => connectIntervals(credentials) })
       }
       onDisconnect={service => change.mutate({ service, apply: () => disconnect(service) })}
     />

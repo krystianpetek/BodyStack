@@ -1,5 +1,17 @@
 import { ApiError, getJson, request } from './client'
-import type { Account, Connection, DayView, HistoryImport, MonthView, Service } from './contract'
+import type {
+  Account,
+  Connection,
+  DayView,
+  HistoryImport,
+  MonthView,
+  NightCheck,
+  NightQuestion,
+  Service,
+  WatchCheck,
+  Weight,
+  WeightPreview,
+} from './contract'
 
 /** Null when nobody is signed in. Also brings the CSRF token that every change needs. */
 export async function getAccount(signal?: AbortSignal): Promise<Account | null> {
@@ -62,6 +74,14 @@ export async function connectSuunto(credentials: { token: string }) {
   await request('/api/connections/suunto', { method: 'PUT', body: credentials })
 }
 
+export async function connectIntervals(credentials: { apiKey: string }) {
+  await request('/api/connections/intervals', { method: 'PUT', body: credentials })
+}
+
+export async function refreshIntervals() {
+  await request('/api/connections/intervals/refresh', { method: 'POST' })
+}
+
 export function getHistoryImport(signal?: AbortSignal) {
   return getJson<HistoryImport>('/api/history-import', { signal })
 }
@@ -77,4 +97,39 @@ export async function stopHistoryImport() {
 
 export async function disconnect(service: Service) {
   await request(`/api/connections/${service}`, { method: 'DELETE' })
+}
+
+export function getNightCheck({ cause, effect }: NightQuestion, signal?: AbortSignal) {
+  return getJson<NightCheck>(`/api/checks/nights?cause=${cause}&effect=${effect}`, { signal })
+}
+
+export function getWatchCheck(weeks: number, signal?: AbortSignal) {
+  return getJson<WatchCheck>(`/api/checks/watch?weeks=${weeks}`, { signal })
+}
+
+/** The last year, oldest first. */
+export function getWeights(signal?: AbortSignal) {
+  return getJson<Weight[]>('/api/weights', { signal })
+}
+
+export async function saveWeight({ date, kg }: { date: string; kg: number }) {
+  await request(`/api/weights/${date}`, { method: 'PUT', body: { kg } })
+}
+
+export async function deleteWeight(date: string) {
+  await request(`/api/weights/${date}`, { method: 'DELETE' })
+}
+
+/** Only reads the file. Nothing is stored. */
+export function previewWeights(file: Blob) {
+  return getJson<WeightPreview>('/api/weights/import/preview', { method: 'POST', body: asCsv(file) })
+}
+
+export async function importWeights(file: Blob) {
+  await request('/api/weights/import', { method: 'POST', body: asCsv(file) })
+}
+
+/** Systems disagree about the type of a CSV file, and some give none. */
+function asCsv(file: Blob) {
+  return new Blob([file], { type: 'text/csv' })
 }

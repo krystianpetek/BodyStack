@@ -46,8 +46,9 @@ async function send(path: string, { method = 'GET', body, headers, signal }: Req
     return await fetch(path, {
       method,
       signal,
-      body: body === undefined ? undefined : body instanceof Blob ? body : JSON.stringify(body),
+      body: body === undefined || body instanceof Blob ? body : JSON.stringify(body),
       headers: {
+        // A file brings its own type.
         ...(body === undefined || body instanceof Blob ? {} : { 'Content-Type': 'application/json' }),
         ...(method === 'GET' ? {} : { 'X-XSRF-TOKEN': readCookie('XSRF-TOKEN') }),
         ...headers,
@@ -60,7 +61,11 @@ async function send(path: string, { method = 'GET', body, headers, signal }: Req
 }
 
 /** For the answers that come without a code of their own. */
-const codesByStatus: Record<number, string> = { 401: 'not_signed_in', 429: 'too_many_requests' }
+const codesByStatus: Record<number, string> = { 
+  401: 'not_signed_in',
+  413: 'file_too_large',
+  429: 'too_many_requests',
+}
 
 async function readProblem(response: Response): Promise<Problem> {
   const body = (await response.json().catch(() => null)) as Partial<Problem> | null

@@ -10,6 +10,7 @@ function routeOf(state: string): string {
   if (state.startsWith('month')) return '/months'
   if (state.startsWith('year')) return '/years'
   if (state.startsWith('race')) return '/races'
+  if (state.startsWith('check') || state.startsWith('watch')) return '/check'
   if (state.startsWith('connections')) return '/connections'
   return '/'
 }

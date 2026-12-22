@@ -20,34 +20,16 @@ import type { MonthActionsProps } from '../month/MonthActions'
 import { MonthPage } from '../month/MonthPage'
 import { AppShell } from '../shared/AppShell'
 import type { Loadable } from '../shared/loadable'
+import { checkStates } from './checkStates'
 import { days, historyImports, months } from './fixtures'
-
-const ignore = () => {}
-const demo: Account = { email: 'demo@example.com', isDemo: true, today: '2026-12-22' }
-const person: Account = { email: 'ola@example.com', isDemo: false, today: '2026-12-22' }
-
-function ready<T>(data: T): Loadable<T> {
-  return { status: 'ready', data }
-}
-
-function failed(code: string): Loadable<never> {
-  return { status: 'failed', problem: { code }, onRetry: ignore }
-}
-
-function inApp(content: ReactElement, account: Account | null = demo) {
-  return (
-    <AppShell account={account} onSignOut={ignore}>
-      {content}
-    </AppShell>
-  )
-}
+import { demo, failed, ignore, inApp, person, ready } from './inApp'
 
 /** What the navigation will look like with every screen that is planned. */
 const allEntries: NavigationEntry[] = [
   { to: paths.days, name: 'day' },
   { to: paths.months, name: 'month' },
   { to: paths.years, name: 'year' },
-  { to: '/check', name: 'check' },
+  { to: paths.check, name: 'check' },
   { to: paths.races, name: 'race' },
 ]
 
@@ -59,10 +41,15 @@ function navigationState(account: Account) {
   )
 }
 
-function connections(fitatu: ConnectionStatus, suunto: ConnectionStatus): Connection[] {
+function connections(
+  fitatu: ConnectionStatus,
+  suunto: ConnectionStatus,
+  intervals: ConnectionStatus = 'disconnected',
+): Connection[] {
   return [
     { service: 'fitatu', status: fitatu },
     { service: 'suunto', status: suunto },
+    { service: 'intervals', status: intervals },
   ]
 }
 
@@ -126,6 +113,7 @@ function connectionsState(
       history={{ history: ready(history), isSending: false, problem: null, onStart: ignore, onStop: ignore }}
       onConnectFitatu={ignore}
       onConnectSuunto={ignore}
+      onConnectIntervals={ignore}
       onDisconnect={ignore}
     />,
     person,
@@ -202,6 +190,8 @@ export const states: Record<string, ReactElement> = {
   'month-loading': monthWithout({ status: 'loading' }),
   'month-unknown-error': monthWithout(failed('something_new')),
 
+  ...checkStates,
+
   'navigation-demo': navigationState(demo),
   'navigation-own-account': navigationState(person),
 
@@ -214,7 +204,7 @@ export const states: Record<string, ReactElement> = {
   ...raceStates,
   ...yearStates,
 
-  'connections-connected': connectionsState(ready(connections('connected', 'connected'))),
+  'connections-connected': connectionsState(ready(connections('connected', 'connected', 'connected'))),
   'connections-disconnected': connectionsState(ready(connections('disconnected', 'disconnected'))),
   'connections-expired': connectionsState(ready(connections('connected', 'expired'))),
   'connections-connecting': connectionsState(ready(connections('disconnected', 'connected')), {

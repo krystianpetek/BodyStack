@@ -118,3 +118,17 @@ test('prints the year on one page, and saves it as a picture', async ({ page }) 
   expect((await download).suggestedFilename()).toMatch(/^bodystack-[\d-]+\.png$/)
   await expectNothingCutOff(page)
 })
+
+test('leads back to a shared link after the demo is opened', async ({ page }) => {
+  for (const [address, heading] of [
+    ['/races', 'Mountain half marathon'],
+    ['/years', 'Last 12 months'],
+  ]) {
+    await page.context().clearCookies()
+    await page.goto(address)
+    await expect(page).toHaveURL('/sign-in')
+    await page.getByRole('button', { name: 'Open the demo' }).click()
+    await expect(page.getByRole('heading', { name: heading })).toBeVisible()
+    await expect(page).toHaveURL(address)
+  }
+})

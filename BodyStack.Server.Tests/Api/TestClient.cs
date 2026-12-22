@@ -81,6 +81,9 @@ public sealed class TestClient
     public async Task ConnectSuuntoAsync()
         => (await SendAsync(HttpMethod.Put, "/api/connections/suunto", new { token = Name })).EnsureSuccessStatusCode();
 
+    public async Task ConnectIntervalsAsync()
+        => (await SendAsync(HttpMethod.Put, "/api/connections/intervals", new { apiKey = Name })).EnsureSuccessStatusCode();
+
     /// <returns>The status per service, such as "connected".</returns>
     public async Task<(string? Fitatu, string? Suunto)> GetConnectionsAsync()
     {

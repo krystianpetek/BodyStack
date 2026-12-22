@@ -1,28 +1,14 @@
 import type { ReactElement } from 'react'
-import type { Account } from '../../api/contract'
 import type { Race, RacePlanView } from '../../api/races'
 import type { YearView } from '../../api/year'
 import { NewRacePage } from '../race/NewRacePage'
 import { NoRace, RacePage, type Sending } from '../race/RacePage'
-import { AppShell } from '../shared/AppShell'
 import type { Loadable } from '../shared/loadable'
 import { YearPage } from '../year/YearPage'
+import { demo, failed, ignore, inApp, person, ready } from './inApp'
 import { racePlans, races, years } from './raceAndYearFixtures'
 
-const ignore = () => {}
 const idle: Sending = { isSending: false, problem: null }
-const person: Account = { email: 'ola@example.com', isDemo: false, today: '2026-12-22' }
-const demo: Account = { email: 'demo@example.com', isDemo: true, today: '2026-12-22' }
-
-const failed = (code: string) => ({ status: 'failed', problem: { code }, onRetry: ignore }) as const
-
-function inApp(content: ReactElement, account = person) {
-  return (
-    <AppShell account={account} onSignOut={ignore}>
-      {content}
-    </AppShell>
-  )
-}
 
 function race(
   view: Loadable<RacePlanView>,
@@ -51,10 +37,8 @@ function race(
 }
 
 function newRace(changes: Partial<Parameters<typeof NewRacePage>[0]> = {}) {
-  return inApp(<NewRacePage adding={idle} onAdd={ignore} route={null} reading={idle} onRead={ignore} {...changes} />)
+  return inApp(<NewRacePage adding={idle} onAdd={ignore} route={null} reading={idle} onRead={ignore} {...changes} />, person)
 }
-
-const ready = (data: RacePlanView) => ({ status: 'ready', data }) as const
 
 export const raceStates: Record<string, ReactElement> = {
   'race-runs-low': race(ready(racePlans.runsLow)),
@@ -69,7 +53,7 @@ export const raceStates: Record<string, ReactElement> = {
   'race-no-weight': race(ready(racePlans.noWeight)),
   'race-without-file': race(ready(racePlans.short), { race: races.withoutFile }),
   'race-demo': race(ready(racePlans.runsLow), { isDemo: true }),
-  'race-none': inApp(<NoRace />),
+  'race-none': inApp(<NoRace />, person),
   'race-loading': race({ status: 'loading' }),
   'race-error': race(failed('network_error')),
   'race-new': newRace(),

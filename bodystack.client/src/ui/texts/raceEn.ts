@@ -37,7 +37,7 @@ export const raceEn: typeof racePl = {
   },
   weight: {
     title: 'Your body mass is missing',
-    help: 'Both the carbohydrate store and how fast it is used depend on it. Enter it, or connect Suunto.',
+    help: 'Both the carbohydrate store and how fast it is used depend on it. Enter it, or connect Suunto or intervals.icu.',
     field: 'Body mass in kilograms',
     wrong: 'Enter a number from 20 to 400.',
     save: 'Save and work it out',

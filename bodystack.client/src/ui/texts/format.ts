@@ -15,6 +15,10 @@ export function createFormat(language: Language) {
   const number = (value: number, maximumFractionDigits = 0) =>
     new Intl.NumberFormat(locale, { maximumFractionDigits }).format(value)
 
+  /** Always with the same number of decimals, for values that are compared with each other. */
+  const fixed = (value: number, digits: number) =>
+    new Intl.NumberFormat(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value)
+
   const signed = (value: number) => {
     const sign = value < 0 ? minus : value > 0 ? '+' : ''
     return sign + number(Math.abs(value))
@@ -22,6 +26,8 @@ export function createFormat(language: Language) {
 
   return {
     number,
+    fixed,
+    kilograms: (value: number, digits = 1) => `${fixed(value, digits)}${space}kg`,
     signed,
     kcal: (value: number) => `${number(value)}${space}kcal`,
     signedKcal: (value: number) => `${signed(value)}${space}kcal`,
@@ -33,7 +39,6 @@ export function createFormat(language: Language) {
       meters < 1000 ? `${number(meters)}${space}m` : `${number(meters / 1000, 1)}${space}km`,
 
     kilometers: (value: number) => `${number(value, 1)}${space}km`,
-    kilograms: (value: number) => `${number(value, 1)}${space}kg`,
 
     /** "2:05" for hours and minutes at the finish. */
     finishTime: (seconds: number) => {
@@ -57,10 +62,18 @@ export function createFormat(language: Language) {
     wait: (seconds: number) =>
       seconds <= 60 ? `${seconds}${space}s` : `${Math.ceil(seconds / 60)}${space}min`,
 
+    /** "22 grudnia, 14:05", in the time zone of the browser. */
+    moment: (value: string) =>
+      new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(
+        new Date(value),
+      ),
+
     /** "poniedziałek, 21 grudnia" */
     fullDay: (value: string) => date(value, { weekday: 'long', day: 'numeric', month: 'long' }),
     /** "21 grudnia 2026" */
     fullDate: (value: string) => date(value, { day: 'numeric', month: 'long', year: 'numeric' }),
+    /** "21.12.2026" */
+    shortDate: (value: string) => date(value, { day: '2-digit', month: '2-digit', year: 'numeric' }),
     /** "21 grudnia" */
     dayAndMonth: (value: string) => date(value, { day: 'numeric', month: 'long' }),
     /** "za 3 dni", "jutro" */

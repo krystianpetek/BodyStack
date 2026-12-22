@@ -1,5 +1,8 @@
 export const repositoryUrl = 'https://github.com/krystianpetek/BodyStack'
 
+import type { NightQuestion } from '../api/contract'
+import { slugOf } from './checkAddress'
+
 export const paths = {
   home: '/',
   signIn: '/sign-in',
@@ -15,4 +18,8 @@ export const paths = {
   races: '/races',
   newRace: '/races/new',
   race: (id: string) => `/races/${id}`,
+  check: '/check',
+  question: ({ cause, effect }: NightQuestion) => `/check/${slugOf(cause)}/${slugOf(effect)}`,
+  watch: '/check/watch',
+  watchPeriod: (weeks: number) => `/check/watch/${weeks}`,
 }

@@ -1,4 +1,5 @@
 import { Route, Routes } from 'react-router-dom'
+import { CheckScreen } from './CheckScreen'
 import { ConnectionsScreen } from './ConnectionsScreen'
 import { DayScreen } from './DayScreen'
 import { LandingScreen } from './LandingScreen'
@@ -8,6 +9,7 @@ import { paths } from './paths'
 import { NewRaceScreen, RaceScreen } from './RaceScreen'
 import { SignedInLayout } from './SignedInLayout'
 import { SignInScreen } from './SignInScreen'
+import { WatchScreen } from './WatchScreen'
 import { YearScreen } from './YearScreen'
 
 export function App() {
@@ -25,6 +27,10 @@ export function App() {
         <Route path={paths.races} element={<RaceScreen />} />
         <Route path={paths.newRace} element={<NewRaceScreen />} />
         <Route path={paths.race(':race')} element={<RaceScreen />} />
+        <Route path={paths.check} element={<CheckScreen />} />
+        <Route path="/check/:cause/:effect" element={<CheckScreen />} />
+        <Route path={paths.watch} element={<WatchScreen />} />
+        <Route path="/check/watch/:weeks" element={<WatchScreen />} />
         <Route path={paths.connections} element={<ConnectionsScreen />} />
         <Route path="*" element={<NotFound />} />
       </Route>

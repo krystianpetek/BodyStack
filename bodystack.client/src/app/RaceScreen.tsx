@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
+import { saveWeight } from '../api/bodyStackApi'
 import { ApiError, problemOf } from '../api/client'
 import {
   addRace,
@@ -10,7 +11,6 @@ import {
   maxGpxBytes,
   readGpx,
   saveRacePlan,
-  saveWeight,
   type Race,
   type RacePlan,
 } from '../api/races'
@@ -20,12 +20,11 @@ import { ProblemMessage } from '../ui/shared/ProblemMessage'
 import { useTexts } from '../ui/texts'
 import { NotFound } from './NotFound'
 import { paths } from './paths'
-import { toLoadable } from './queries'
+import { planKey, toLoadable, watchCheckKey, weightsKey } from './queries'
 import { usePageTitle } from './usePageTitle'
 import { useSignedInAccount } from './useSignedInAccount'
 
 const racesKey = ['races']
-const planKey = ['racePlan']
 
 /** While a slider moves, the server is asked at most this often. */
 const waitMilliseconds = 120
@@ -71,8 +70,12 @@ function PlannedRace({ race, races }: { race: Race; races: Race[] }) {
     onSuccess: () => client.invalidateQueries({ queryKey: planKey }),
   })
   const weighing = useMutation({
-    mutationFn: (kilograms: number) => saveWeight(today, kilograms),
-    onSuccess: () => client.invalidateQueries({ queryKey: planKey }),
+    mutationFn: (kilograms: number) => saveWeight({ date: today, kg: kilograms }),
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: planKey })
+      void client.invalidateQueries({ queryKey: weightsKey })
+      void client.invalidateQueries({ queryKey: watchCheckKey })
+    },
   })
   const deleting = useMutation({
     mutationFn: () => deleteRace(race.id),

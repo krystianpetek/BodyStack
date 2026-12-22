@@ -60,7 +60,7 @@ body {
   list-style: none;
 }
 
-:where(.bodystack) :where(button, input) {
+:where(.bodystack) :where(button, input, select) {
   font: inherit;
   letter-spacing: inherit;
   color: inherit;
@@ -78,7 +78,7 @@ body {
   color: inherit;
 }
 
-:where(.bodystack) :where(a, button, input, [tabindex]):focus-visible {
+:where(.bodystack) :where(a, button, input, select, summary, [tabindex]):focus-visible {
   outline: 3px solid var(--ink);
   outline-offset: 3px;
 }

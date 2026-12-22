@@ -127,7 +127,3 @@ export async function saveRacePlan(raceId: string, plan: RacePlan) {
 export async function deleteRace(raceId: string) {
   await request(`/api/races/${raceId}`, { method: 'DELETE' })
 }
-
-export async function saveWeight(date: string, kg: number) {
-  await request(`/api/weights/${date}`, { method: 'PUT', body: { kg } })
-}
