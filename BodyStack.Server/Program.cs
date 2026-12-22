@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -6,6 +7,7 @@ using BodyStack.Server.Api;
 using BodyStack.Server.Application.Accounts;
 using BodyStack.Server.Application.Connections;
 using BodyStack.Server.Application.Days;
+using BodyStack.Server.Application.Demo;
 using BodyStack.Server.Application.Tracking;
 using BodyStack.Server.Domain.Accounts;
 using BodyStack.Server.Infrastructure.Background;
@@ -19,6 +21,8 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Localization;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -33,6 +37,7 @@ AddDatabase(builder);
 AddAccounts(builder);
 AddConnections(builder);
 AddDays(builder);
+AddDemo(builder);
 AddApi(builder);
 
 var app = builder.Build();
@@ -47,10 +52,18 @@ if (args is [CreateAccountCommand.Name, .. var options])
     return await CreateAccountCommand.RunAsync(app.Services, options);
 }
 
+// The demo has to be complete for its very first visitor.
+using (var scope = app.Services.CreateScope())
+{
+    await scope.ServiceProvider.GetRequiredService<DemoAccount>().EnsureCreatedAsync(CancellationToken.None);
+    await app.Services.GetRequiredService<DemoMeals>().BringUpToDateAsync(CancellationToken.None);
+}
+
 app.UseForwardedHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseHttpsRedirection();
+app.UseRequestLocalization();
 app.UseAuthentication();
 app.UseRateLimiter();
 app.UseAuthorization();
@@ -65,9 +78,10 @@ if (app.Environment.IsDevelopment())
 
 app.MapHub<MonthHub>(MonthHub.Path, hub => hub.CloseOnAuthenticationExpiration = true);
 
-var api = app.MapGroup("/api").RequireCsrfToken();
+var api = app.MapGroup("/api").RequireCsrfToken().ProtectDemo();
 api.MapGet("/health", () => new { status = "ok" }).AllowAnonymous();
 api.MapAccountEndpoints();
+api.MapDemoEndpoints();
 api.MapConnectionEndpoints();
 api.MapDayEndpoints();
 api.MapTrackingEndpoints();
@@ -202,7 +216,7 @@ static void AddConnections(WebApplicationBuilder builder)
     builder.Services.AddMemoryCache();
     builder.Services.AddSingleton<AccountLocks>();
     builder.Services.AddSingleton<ConnectionTokenProtector>();
-    builder.Services.AddScoped<IServiceClientFactory, LiveServiceClientFactory>();
+    builder.Services.AddScoped<IServiceClientFactory, ServiceClientFactory>();
     builder.Services.AddScoped<ConnectionStore>();
     builder.Services.AddScoped<FitatuMeals>();
     builder.Services.AddScoped<SuuntoWatch>();
@@ -215,7 +229,27 @@ static void AddDays(WebApplicationBuilder builder)
     builder.Services.AddScoped<GenerateDailyTrackingExportUseCase>();
     builder.Services.AddScoped<GenerateWeeklyTrackingExportUseCase>();
     builder.Services.AddSingleton<MonthRecalculationQueue>();
+    builder.Services.AddSingleton<MonthRecalculator>();
     builder.Services.AddHostedService<MonthRecalculationWorker>();
+}
+
+static void AddDemo(WebApplicationBuilder builder)
+{
+    builder.Services.AddScoped<DemoAccount>();
+    builder.Services.AddSingleton<DemoMeals>();
+    builder.Services.AddSingleton<DemoRecalculationQueue>();
+    builder.Services.AddHostedService<DemoRecalculationWorker>();
+    builder.Services.Configure<SecurityStampValidatorOptions>(options =>
+        options.OnRefreshingPrincipal = DemoVisitor.KeepWhenRefreshing);
+
+    // Names of the demo's food follow the Accept-Language header. Numbers and dates never do.
+    builder.Services.Configure<RequestLocalizationOptions>(options =>
+    {
+        options.DefaultRequestCulture = new RequestCulture(CultureInfo.InvariantCulture, new CultureInfo("en"));
+        options.SupportedCultures = [CultureInfo.InvariantCulture];
+        options.SupportedUICultures = [new CultureInfo("en"), new CultureInfo("pl")];
+        options.RequestCultureProviders = [new AcceptLanguageHeaderRequestCultureProvider()];
+    });
 }
 
 static void AddApi(WebApplicationBuilder builder)
@@ -225,5 +259,6 @@ static void AddApi(WebApplicationBuilder builder)
     builder.Services.AddProblemDetails();
     builder.Services.AddExceptionHandler<ApiErrorHandler>();
     builder.Services.AddSignalR();
+    builder.Services.AddSingleton<IUserIdProvider, ListenerIdProvider>();
     builder.Services.AddOpenApi();
 }

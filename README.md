@@ -92,6 +92,15 @@ Ustawienia można podać w zmiennych środowiskowych, z `__` zamiast `:`.
 
 Gdy HTTPS kończy się na proxy (np. Cloudflare Tunnel), aplikacja dostaje zwykłe HTTP, a adres i protokół odwiedzającego poznaje z nagłówków `X-Forwarded-For` i `X-Forwarded-Proto`. Ufa im tylko wtedy, gdy przychodzą z tego samego komputera albo z sieci wpisanej w `ReverseProxy:TrustedNetworks`. Bez tego ustawienia logowanie za proxy nie zadziała. Wpisz tylko sieć proxy i nie wystawiaj portu aplikacji na zewnątrz, bo inaczej każdy mógłby podać zmyślony adres i ominąć limit prób logowania.
 
+## Demo
+
+`POST /api/demo` loguje odwiedzającego na wspólne konto demo, bez hasła. Konto powstaje samo przy starcie aplikacji. Demo przechodzi przez ten sam kod co prawdziwe konta: wymyślone są tylko odpowiedzi Fitatu i Suunto (`BodyStack.Server/Integrations/Demo`), a parsowanie, obliczenia, baza, zadania w tle i SignalR są prawdziwe ([ADR 0001](docs/adr/0001-demo-runs-through-the-backend.md), [ADR 0002](docs/adr/0002-the-demo-is-an-ordinary-account.md)).
+
+- Dane obejmują bieżący miesiąc i trzy poprzednie. Zależą tylko od daty, więc są takie same po restarcie i dla każdego odwiedzającego.
+- W każdym miesiącu jeden dzień nie ma posiłków, a jeden danych z zegarka. Taki brak pojawia się dopiero, gdy dzień ma co najmniej trzy dni.
+- Odwiedzający może przeliczyć miesiąc, ale niczego nie zmieni: reszta żądań zmieniających dane kończy się kodem `demo_read_only`.
+- Nazwy jedzenia są po polsku albo angielsku, zależnie od nagłówka `Accept-Language`.
+
 ## Widoki
 
 - `/` – landing page (publiczny)
@@ -100,11 +109,12 @@ Gdy HTTPS kończy się na proxy (np. Cloudflare Tunnel), aplikacja dostaje zwyk�
 
 ## API
 
-Wszystko poza `/api/health` i logowaniem wymaga zalogowania. Kody błędów opisuje [EXCEPTIONS.md](BodyStack.Server/docs/EXCEPTIONS.md).
+Wszystko poza `/api/health`, logowaniem i otwarciem demo wymaga zalogowania. Kody błędów opisuje [EXCEPTIONS.md](BodyStack.Server/docs/EXCEPTIONS.md).
 
 | Endpoint | Opis |
 | --- | --- |
 | `GET /api/account`, `POST /api/account/sign-in`, `POST /api/account/sign-out` | Konto i logowanie |
+| `POST /api/demo` | Otwiera demo |
 | `GET /api/connections`, `PUT` i `DELETE /api/connections/{fitatu\|suunto}` | Połączenia konta |
 | `GET /api/days/{data}` | Jeden dzień: zjedzone, spalone, sen, bilans |
 | `GET /api/months/{miesiąc}` | Miesiąc dzień po dniu, ze średnimi |

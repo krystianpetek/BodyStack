@@ -1,9 +1,12 @@
+using System.Security.Claims;
 using BodyStack.Server.Application.Accounts;
 using BodyStack.Server.Application.Connections;
 using BodyStack.Server.Application.Days;
+using BodyStack.Server.Application.Demo;
 using BodyStack.Server.Domain.Accounts;
 using BodyStack.Server.Domain.Exceptions;
 using BodyStack.Server.Domain.Meals;
+using BodyStack.Server.Realtime;
 
 namespace BodyStack.Server.Api;
 
@@ -36,9 +39,11 @@ public static class DayEndpoints
 
         api.MapPost("/months/{month}/recalculate", async (
             RouteMonth month,
+            ClaimsPrincipal user,
             CurrentAccount current,
             ConnectionStore connections,
             MonthRecalculationQueue queue,
+            DemoRecalculationQueue demoQueue,
             CancellationToken cancellationToken) =>
         {
             var account = await current.GetAsync();
@@ -46,9 +51,18 @@ public static class DayEndpoints
             // Say so right away when there is nothing to recalculate from.
             await connections.GetCredentialsAsync(account.Id, ConnectionService.Fitatu, cancellationToken);
 
-            queue.Enqueue(new MonthRecalculation(account.Id, month.Value));
+            var job = new MonthRecalculation(account.Id, month.Value, ListenerIdProvider.GetListenerId(user)!);
+            if (account.IsDemo)
+            {
+                demoQueue.Enqueue(job);
+            }
+            else
+            {
+                queue.Enqueue(job);
+            }
+
             return Results.Accepted();
-        });
+        }).AllowInDemo();
 
         api.MapGet("/months/{month}/export.csv", async (
             RouteMonth month, CurrentAccount current, FitatuMeals fitatu, CancellationToken cancellationToken) =>
