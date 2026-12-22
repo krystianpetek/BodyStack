@@ -1,3 +1,6 @@
+import { racePl } from './racePl'
+import { yearPl } from './yearPl'
+
 /** Polish interface texts. Sentences about a day or a month live in `sentences`. */
 export const pl = {
   nav: {
@@ -387,6 +390,8 @@ export const pl = {
       none: 'brak',
     },
   },
+  race: racePl,
+  year: yearPl,
   notFound: {
     title: 'Nie ma takiej strony',
     help: 'Adres jest niepełny albo strona została przeniesiona.',
@@ -470,6 +475,30 @@ export const pl = {
       title: 'Ten miesiąc nie jest jeszcze przeliczony',
       help: 'Najpierw przelicz miesiąc, a potem pobierz CSV.',
       missingDays: 'Dni do przeliczenia: {{days}}.',
+    },
+    gpx_unreadable: {
+      title: 'Tego pliku nie da się odczytać',
+      help: 'To nie jest poprawny plik GPX. Pobierz go jeszcze raz albo wpisz dystans i podejścia.',
+    },
+    gpx_without_heights: {
+      title: 'W tym pliku nie ma wysokości',
+      help: 'Bez niej nie da się narysować profilu. Użyj innego pliku albo wpisz dystans i podejścia.',
+    },
+    gpx_wrong_length: {
+      title: 'Ta trasa ma złą długość',
+      help: 'Bieg może mieć od 1 do 200 km. Sprawdź, czy to właściwy plik.',
+    },
+    gpx_too_large: {
+      title: 'Ten plik jest za duży',
+      help: 'Plik GPX może mieć najwyżej 10 MB i 200 000 punktów. Użyj krótszego śladu albo wpisz dystans i podejścia.',
+    },
+    too_many_races: {
+      title: 'Masz już 30 biegów',
+      help: 'Usuń któryś ze starszych, a potem dodaj nowy.',
+    },
+    race_not_found: {
+      title: 'Nie ma takiego biegu',
+      help: 'Mógł zostać usunięty w innej karcie.',
     },
     openConnections: 'Otwórz połączenia',
   },

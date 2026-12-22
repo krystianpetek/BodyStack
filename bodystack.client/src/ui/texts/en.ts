@@ -1,4 +1,6 @@
 import type { Texts } from './pl'
+import { raceEn } from './raceEn'
+import { yearEn } from './yearEn'
 
 /** English interface texts. Sentences about a day or a month live in `sentences`. */
 export const en: Texts = {
@@ -389,6 +391,8 @@ export const en: Texts = {
       none: 'none',
     },
   },
+  race: raceEn,
+  year: yearEn,
   notFound: {
     title: 'There is no such page',
     help: 'The address is incomplete, or the page has moved.',
@@ -472,6 +476,30 @@ export const en: Texts = {
       title: 'This month has not been fully calculated',
       help: 'Recalculate the month first, then download the CSV.',
       missingDays: 'Days still to calculate: {{days}}.',
+    },
+    gpx_unreadable: {
+      title: 'This file cannot be read',
+      help: 'It is not a valid GPX file. Download it again, or type in the distance and ascent.',
+    },
+    gpx_without_heights: {
+      title: 'This file has no heights',
+      help: 'There is no profile to draw without them. Use another file, or type in the distance and ascent.',
+    },
+    gpx_wrong_length: {
+      title: 'This route has the wrong length',
+      help: 'A race can be 1 to 200 km long. Check that this is the right file.',
+    },
+    gpx_too_large: {
+      title: 'This file is too large',
+      help: 'A GPX file can have up to 10 MB and 200,000 points. Use a shorter track, or type in the distance and ascent.',
+    },
+    too_many_races: {
+      title: 'You already have 30 races',
+      help: 'Delete an older one, then add the new one.',
+    },
+    race_not_found: {
+      title: 'There is no such race',
+      help: 'It may have been deleted in another tab.',
     },
     openConnections: 'Open connections',
   },

@@ -21,6 +21,26 @@ public class GpxReaderTests
         Assert.Equal((500, 500), (route.Heights![0], route.Heights[^1]));
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(7)]
+    [InlineData(4096)]
+    public async Task A_file_that_arrives_in_pieces_reads_the_same(int pieceBytes)
+    {
+        var file = Gpx(Points(2_001, height: i => 500 + (i % 400)));
+
+        var route = await GpxReader.ReadAsync(new SlowStream(Encoding.UTF8.GetBytes(file), pieceBytes), CancellationToken.None);
+
+        Assert.Equal((await ReadAsync(file)).Heights, route.Heights);
+    }
+
+    /// <summary>Gives a few bytes at a time, like a slow connection.</summary>
+    private sealed class SlowStream(byte[] content, int pieceBytes) : MemoryStream(content)
+    {
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+            => base.ReadAsync(buffer[..Math.Min(buffer.Length, pieceBytes)], cancellationToken);
+    }
+
     [Fact]
     public async Task The_way_between_two_recordings_does_not_count()
     {

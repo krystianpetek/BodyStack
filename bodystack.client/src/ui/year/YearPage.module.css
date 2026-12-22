@@ -1,0 +1,142 @@
+.choice,
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.choice a,
+.filters button {
+  padding: 6px 14px;
+  border-radius: 99px;
+  background: var(--panel);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.choice a:hover,
+.filters button:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.choice [aria-current='page'],
+.filters [aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--background);
+}
+
+/* Stays in sight, so a day at the bottom of the year can be read where it is touched. */
+.reading {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  min-height: 7rem;
+  padding: 8px 0 10px;
+  background: var(--background);
+}
+
+.sentence {
+  max-width: 34em;
+  font-size: clamp(1.1875rem, 3.2vw, 1.75rem);
+  font-weight: 600;
+  line-height: 1.36;
+  letter-spacing: -0.02em;
+  text-wrap: pretty;
+}
+
+.hint {
+  margin-top: 4px;
+}
+
+.forTouch {
+  display: none;
+}
+
+@media (hover: none) {
+  .forTouch {
+    display: inline;
+  }
+
+  .forMouse {
+    display: none;
+  }
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 18px 0 8px;
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.legend span {
+  flex: none;
+  width: 11px;
+  height: 18px;
+}
+
+.eaten {
+  background: var(--eaten);
+}
+
+.burned {
+  background: var(--resting);
+}
+
+.longRun {
+  background: var(--workout);
+}
+
+.gap {
+  border: 1px dashed var(--ink);
+}
+
+.poster {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin-top: 28px;
+  padding-top: 14px;
+  border-top: 2px solid var(--line);
+}
+
+.poster h2,
+.empty h2 {
+  font-size: 1.4375rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.poster p {
+  max-width: 75ch;
+}
+
+.empty {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 24px 20px;
+  border: 2px dashed var(--ink);
+  background: var(--panel);
+}
+
+.skeleton {
+  height: 560px;
+  margin-top: 12px;
+  background: var(--line);
+}
+
+@media (max-width: 480px) {
+  .reading {
+    min-height: 8.5rem;
+  }
+}

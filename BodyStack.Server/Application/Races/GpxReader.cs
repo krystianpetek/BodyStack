@@ -40,7 +40,7 @@ public static class GpxReader
             using var reader = XmlReader.Create(new LimitedStream(file, MaxBytes), Settings);
             track = await ReadTrackAsync(reader, cancellationToken);
         }
-        catch (Exception exception) when (exception is XmlException or InvalidOperationException)
+        catch (XmlException)
         {
             // The message of the exception can quote the file, so it is dropped here.
             throw new GpxRefusedException(GpxRefusedException.Unreadable);
@@ -125,7 +125,7 @@ public static class GpxReader
                 if (reader.NodeType == XmlNodeType.Element && reader.Depth == depth + 1 && reader.LocalName == "ele" && !reader.IsEmptyElement)
                 {
                     await reader.ReadAsync();
-                    height = ReadNumber(reader.NodeType == XmlNodeType.Text ? reader.Value : null);
+                    height = ReadNumber(reader.NodeType == XmlNodeType.Text ? await reader.GetValueAsync() : null);
                 }
             }
         }
@@ -193,7 +193,8 @@ public static class GpxReader
         public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
             => ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
 
-        public override int Read(byte[] buffer, int offset, int count) => Count(inner.Read(buffer, offset, count));
+        // A request can only be read asynchronously. Refused here too, so that the tests notice.
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
 
         public override void Flush() => throw new NotSupportedException();
         public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();

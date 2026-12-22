@@ -1,0 +1,80 @@
+# How the race plan is worked out
+
+The race plan estimates how much carbohydrate a runner has along a route, and where it gets low. It is an estimate from published averages, **not medical advice**. The code is in `BodyStack.Server/Domain/Races`, and the tests check it against examples from the papers.
+
+## The steps
+
+1. **The route** is a list of heights at even distances, at most 401 of them. For a GPX file the heights are resampled every 10 m, cleaned with a median and averaged twice over about 100 m, because raw GPS heights add climbs that are not there. A rise counts as ascent once it is more than 2 m. Without a file, half of the route goes up and half down, evenly mixed.
+2. **Energy of a piece of the route** depends on its slope *i*, in J per kg and metre, above resting energy [1]:
+
+   `155.4 i⁵ − 30.4 i⁴ − 43.3 i³ + 46.3 i² + 19.5 i + 3.6`
+
+   It was measured on slopes from −0.45 to +0.45, and steeper ones count as the steepest measured. Resting energy of 1 kcal per kg and hour is added.
+3. **An even effort** is assumed, so the time on every piece goes with its energy.
+4. **Intensity** is the oxygen this takes (4.95 kcal per litre) as a share of the most the runner can use.
+5. **The share of carbohydrate** comes from the respiratory exchange ratio. A regression over 99 studies [2] predicts it from the carbohydrate and fat eaten, breakfast, carbohydrate taken on the way, time, intensity, sex, age and aerobic capacity. Two equations [3] turn the ratio into grams of carbohydrate (4.15 kcal/g) and fat (9.75 kcal/g) [4].
+6. **The store at the start** is the glycogen in the leg muscles and the liver:
+   - Muscle glycogen after 6, 8 and 10 g of carbohydrate per kg a day was 461, 506 and 636 mmol per kg of dry muscle [5]. BodyStack uses the straight line through them, never below 209, the level after emptying the muscles and eating little carbohydrate [6].
+   - 23% of muscle is dry [6], and leg muscle is 21.4% of body mass [7].
+   - The liver is 2.5% of body mass and holds 88 g in 1.8 kg [7].
+7. **Gels** are spread evenly over the distance. The body uses at most 1 g a minute from them [8], and the rest waits.
+
+The store counts as **low** when less than a tenth of it is left. This limit is BodyStack's own choice, not a published one.
+
+## What comes from the runner's own runs
+
+Runs of at least 3 km from the last year are used.
+
+| | With enough runs | With fewer |
+| --- | --- | --- |
+| Energy | From 8 runs that differ enough in ascent: kcal per kilometre and per metre of ascent, by least squares. From 5: the published energy, moved up or down by the median of the runs | The published energy |
+| Finish time | From 5 runs of at least 5 km. Each is turned into flat distance and scaled to the race with Riegel's formula, time × (distance ratio)^1.06 [9]. The suggestion goes from the best tenth of them to the median | No suggestion |
+| What ascent costs in time | From 8 runs that differ enough in ascent, by least squares. From 5: 1 m up takes as long as 8 m on the flat for men and 10 m for women [10] | |
+| Aerobic capacity | From 5 runs with a heart rate: share of heart rate reserve and of oxygen reserve go together [11], with a maximum heart rate of 208 − 0.7 × age [12] or higher if measured | A median for age and sex [13] |
+
+Runs "differ enough" when the error of the ascent's coefficient is at most 30% of it. The screen says which of these was used and for how many runs.
+
+The carbohydrate on the first plan is the average of the last four weeks, with at least 7 days of meals. Otherwise it is 5 g per kg.
+
+## The range
+
+Five things are uncertain. Each is moved up and down by one standard deviation alone, and the differences are added up as squares, as for independent errors.
+
+| Unknown | Standard deviation |
+| --- | --- |
+| Energy of the race | How far single runs are from the fit, at least 3%. Without a fit 7% [1] |
+| Respiratory exchange ratio | 0.036, from the error and the R² values in [2], so that differences between studies are included |
+| Aerobic capacity | 10%, BodyStack's own estimate |
+| Muscle glycogen | 101 mmol per kg of dry muscle [5] |
+| Leg muscle | 2.5% of body mass, from the range in [7] |
+
+So the real value should be inside the range about two times out of three, if the assumptions hold.
+
+## Assumptions and limits
+
+- The regression [2] comes from cycling, mostly from people aged 19 to 52. Runners may use a little more fat at the same effort. After 180 minutes the ratio is held still, because few studies went on for longer.
+- Below 6 g of carbohydrate per kg, the line for glycogen goes beyond what was measured.
+- Glycogen is taken to follow what was eaten on the one day before. The studies had two days.
+- Breakfast is taken to have 1 g of carbohydrate per kg.
+- Only running on a firm surface is modelled. Mud, snow, heat, height above the sea, poles and stops are not.
+- When age or sex is not known, 40 years and the middle between men and women are used.
+
+## Privacy
+
+A GPX file is read as it arrives and is never stored. Its positions are only used in memory to work out distances, and neither the database nor the log gets them. Only the distance and the heights are kept. The file may have 10 MB and 200,000 points, and document type definitions and external entities are refused.
+
+## Sources
+
+1. Minetti AE et al. Energy cost of walking and running at extreme uphill and downhill slopes. *J Appl Physiol* 2002;93:1039–1046. [doi:10.1152/japplphysiol.01177.2001](https://doi.org/10.1152/japplphysiol.01177.2001)
+2. Rothschild JA et al. Factors influencing substrate oxidation during submaximal cycling: a modelling analysis. *Sports Med* 2022;52:2775–2795, table 2, model II. [doi:10.1007/s40279-022-01727-7](https://doi.org/10.1007/s40279-022-01727-7)
+3. Jeukendrup AE, Wallis GA. Measurement of substrate oxidation during exercise by means of gas exchange measurements. *Int J Sports Med* 2005. [doi:10.1055/s-2004-830512](https://doi.org/10.1055/s-2004-830512). The coefficients were read in [4].
+4. González-Haro C. *Physiol Rep* 2019;7(8):e14053. [doi:10.14814/phy2.14053](https://doi.org/10.14814/phy2.14053)
+5. Jones et al. *Scand J Med Sci Sports* 2026;36:e70312. [doi:10.1111/sms.70312](https://doi.org/10.1111/sms.70312)
+6. Areta JL, Hopkins WG. Skeletal muscle glycogen content at rest and during endurance exercise in humans: a meta-analysis. *Sports Med* 2018. [doi:10.1007/s40279-018-0941-1](https://doi.org/10.1007/s40279-018-0941-1)
+7. Rapoport BI. Metabolic factors limiting performance in marathon runners. *PLoS Comput Biol* 2010;6(10):e1000960. [doi:10.1371/journal.pcbi.1000960](https://doi.org/10.1371/journal.pcbi.1000960)
+8. Jeukendrup A. A step towards personalized sports nutrition: carbohydrate intake during exercise. *Sports Med* 2014. [PMC4008807](https://pmc.ncbi.nlm.nih.gov/articles/PMC4008807/)
+9. Riegel PS. Athletic records and human endurance. *American Scientist* 1981.
+10. Scarf P. Route choice in mountain navigation, Naismith's rule, and the equivalence of distance and climb. *J Sports Sci* 2007. [doi:10.1080/02640410600874906](https://doi.org/10.1080/02640410600874906)
+11. Swain DP et al. Relationship between % heart rate reserve and % VO2 reserve in treadmill exercise. *Med Sci Sports Exerc* 1998. [doi:10.1097/00005768-199802000-00022](https://doi.org/10.1097/00005768-199802000-00022)
+12. Tanaka H et al. Age-predicted maximal heart rate revisited. *J Am Coll Cardiol* 2001. [doi:10.1016/S0735-1097(00)01054-8](https://doi.org/10.1016/S0735-1097(00)01054-8)
+13. Kaminsky LA et al. Reference standards for cardiorespiratory fitness measured with cardiopulmonary exercise testing. *Mayo Clin Proc* 2015. [doi:10.1016/j.mayocp.2015.07.026](https://doi.org/10.1016/j.mayocp.2015.07.026)

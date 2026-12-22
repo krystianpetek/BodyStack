@@ -32,6 +32,18 @@ export function createFormat(language: Language) {
     distance: (meters: number) =>
       meters < 1000 ? `${number(meters)}${space}m` : `${number(meters / 1000, 1)}${space}km`,
 
+    kilometers: (value: number) => `${number(value, 1)}${space}km`,
+    kilograms: (value: number) => `${number(value, 1)}${space}kg`,
+
+    /** "2:05" for hours and minutes at the finish. */
+    finishTime: (seconds: number) => {
+      const minutes = Math.round(seconds / 60)
+      return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`
+    },
+
+    /** "5:52" for minutes and seconds on a kilometre. */
+    pace: (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.round(seconds) % 60).padStart(2, '0')}`,
+
     duration: (seconds: number) => {
       const totalMinutes = Math.round(seconds / 60)
       const hours = Math.floor(totalMinutes / 60)
@@ -51,6 +63,10 @@ export function createFormat(language: Language) {
     fullDate: (value: string) => date(value, { day: 'numeric', month: 'long', year: 'numeric' }),
     /** "21 grudnia" */
     dayAndMonth: (value: string) => date(value, { day: 'numeric', month: 'long' }),
+    /** "za 3 dni", "jutro" */
+    daysAway: (days: number) => new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(days, 'day'),
+    /** "sty" */
+    shortMonth: (month: string) => date(`${month}-01`, { month: 'short' }).replace('.', ''),
     /** "pon." */
     shortWeekday: (value: string) => date(value, { weekday: 'short' }),
     /** "Grudzień 2026" */

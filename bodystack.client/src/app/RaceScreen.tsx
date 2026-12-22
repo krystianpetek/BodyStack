@@ -1,0 +1,168 @@
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useRef, useState } from 'react'
+import { Navigate, useNavigate, useParams } from 'react-router-dom'
+import { ApiError, problemOf } from '../api/client'
+import {
+  addRace,
+  deleteRace,
+  getRacePlan,
+  getRaces,
+  maxGpxBytes,
+  readGpx,
+  saveRacePlan,
+  saveWeight,
+  type Race,
+  type RacePlan,
+} from '../api/races'
+import { NewRacePage } from '../ui/race/NewRacePage'
+import { NoRace, RacePage, type Sending } from '../ui/race/RacePage'
+import { ProblemMessage } from '../ui/shared/ProblemMessage'
+import { useTexts } from '../ui/texts'
+import { NotFound } from './NotFound'
+import { paths } from './paths'
+import { toLoadable } from './queries'
+import { usePageTitle } from './usePageTitle'
+import { useSignedInAccount } from './useSignedInAccount'
+
+const racesKey = ['races']
+const planKey = ['racePlan']
+
+/** While a slider moves, the server is asked at most this often. */
+const waitMilliseconds = 120
+
+/** `/races` is always the next race, or the last one when all are over. */
+export function RaceScreen() {
+  const { t, language } = useTexts()
+  const { today } = useSignedInAccount()
+  const { race: id } = useParams()
+  const races = toLoadable(
+    useQuery({
+      queryKey: [...racesKey, language],
+      queryFn: ({ signal }) => getRaces(language, signal),
+      placeholderData: keepPreviousData,
+    }),
+  )
+  usePageTitle(t('race.title'))
+
+  if (races.status === 'loading') return <p role="status">{t('race.loading')}</p>
+  if (races.status === 'failed') return <ProblemMessage problem={races.problem} onRetry={races.onRetry} />
+
+  const race = id
+    ? races.data.find(one => one.id === id)
+    : (races.data.find(one => one.date >= today) ?? races.data.at(-1))
+  if (race) return <PlannedRace key={race.id} race={race} races={races.data} />
+  return id ? <NotFound /> : <NoRace />
+}
+
+function PlannedRace({ race, races }: { race: Race; races: Race[] }) {
+  const { isDemo, today } = useSignedInAccount()
+  const client = useQueryClient()
+  const navigate = useNavigate()
+  const [tried, setTried] = useState<Partial<RacePlan>>({})
+  const asked = useCalmed(tried)
+  const view = useQuery({
+    queryKey: [...planKey, race.id, asked],
+    queryFn: ({ signal }) => getRacePlan(race.id, asked, signal),
+    placeholderData: keepPreviousData,
+  })
+
+  const saving = useMutation({
+    mutationFn: (plan: RacePlan) => saveRacePlan(race.id, plan),
+    onSuccess: () => client.invalidateQueries({ queryKey: planKey }),
+  })
+  const weighing = useMutation({
+    mutationFn: (kilograms: number) => saveWeight(today, kilograms),
+    onSuccess: () => client.invalidateQueries({ queryKey: planKey }),
+  })
+  const deleting = useMutation({
+    mutationFn: () => deleteRace(race.id),
+    onSuccess: async () => {
+      await navigate(paths.races, { replace: true })
+      await client.invalidateQueries({ queryKey: racesKey })
+    },
+  })
+
+  return (
+    <RacePage
+      races={races}
+      race={race}
+      today={today}
+      isDemo={isDemo}
+      view={toLoadable(view)}
+      tried={tried}
+      onTry={changes => {
+        saving.reset()
+        setTried(current => ({ ...current, ...changes }))
+      }}
+      onChoose={id => void navigate(paths.race(id))}
+      saving={sending(saving)}
+      onSave={saving.mutate}
+      deleting={sending(deleting)}
+      onDelete={() => deleting.mutate()}
+      weighing={sending(weighing)}
+      onWeigh={weighing.mutate}
+    />
+  )
+}
+
+export function NewRaceScreen() {
+  const { t } = useTexts()
+  const { isDemo } = useSignedInAccount()
+  const client = useQueryClient()
+  const navigate = useNavigate()
+  usePageTitle(t('race.form.title'))
+
+  const reading = useMutation({
+    mutationFn: async (file: File) => {
+      // The server would refuse it too, but only after all of it was sent.
+      if (file.size > maxGpxBytes) throw new ApiError({ code: 'gpx_too_large' })
+      return readGpx(file)
+    },
+  })
+  const adding = useMutation({
+    mutationFn: addRace,
+    onSuccess: async ({ id }) => {
+      await client.invalidateQueries({ queryKey: racesKey })
+      await navigate(paths.race(id), { replace: true })
+    },
+  })
+
+  if (isDemo) return <Navigate to={paths.races} replace />
+  return (
+    <NewRacePage
+      adding={sending(adding)}
+      onAdd={adding.mutate}
+      route={reading.data ?? null}
+      reading={sending(reading)}
+      onRead={reading.mutate}
+    />
+  )
+}
+
+function sending({ isPending, error }: { isPending: boolean; error: Error | null }): Sending {
+  return { isSending: isPending, problem: error && problemOf(error) }
+}
+
+/** Follows a value that changes quickly, but not at every step. The last value always arrives. */
+function useCalmed<T>(value: T): T {
+  const [calmed, setCalmed] = useState(value)
+  const latest = useRef(value)
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+
+  useEffect(() => {
+    latest.current = value
+    timer.current ??= setTimeout(() => {
+      timer.current = undefined
+      setCalmed(latest.current)
+    }, waitMilliseconds)
+  }, [value])
+
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current)
+      timer.current = undefined
+    },
+    [],
+  )
+  return calmed
+}

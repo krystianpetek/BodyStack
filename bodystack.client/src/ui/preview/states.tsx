@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react'
+import { raceStates, yearStates } from './raceAndYearStates'
 import { ConnectionsPage, type ConnectionRequest } from '../account/ConnectionsPage'
 import { SignInPage } from '../account/SignInPage'
 import type {
@@ -45,9 +46,9 @@ function inApp(content: ReactElement, account: Account | null = demo) {
 const allEntries: NavigationEntry[] = [
   { to: paths.days, name: 'day' },
   { to: paths.months, name: 'month' },
-  { to: '/year', name: 'year' },
+  { to: paths.years, name: 'year' },
   { to: '/check', name: 'check' },
-  { to: '/race', name: 'race' },
+  { to: paths.races, name: 'race' },
 ]
 
 function navigationState(account: Account) {
@@ -209,6 +210,9 @@ export const states: Record<string, ReactElement> = {
   'sign-in-sending': signIn(true),
   'sign-in-rejected': signIn(false, { code: 'invalid_credentials' }),
   'sign-in-too-many': signIn(false, { code: 'too_many_attempts' }),
+
+  ...raceStates,
+  ...yearStates,
 
   'connections-connected': connectionsState(ready(connections('connected', 'connected'))),
   'connections-disconnected': connectionsState(ready(connections('disconnected', 'disconnected'))),
