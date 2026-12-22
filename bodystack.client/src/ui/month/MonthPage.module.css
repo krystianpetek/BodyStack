@@ -1,0 +1,33 @@
+.result {
+  margin-bottom: 8px;
+  font-size: 1.4375rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.explanation {
+  max-width: 75ch;
+  margin-bottom: 14px;
+}
+
+.waiting {
+  max-width: 75ch;
+  margin-bottom: 14px;
+  font-weight: 600;
+}
+
+.empty {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  padding: 28px 20px;
+  border: 2px dashed var(--ink);
+  background: var(--panel);
+}
+
+.skeleton {
+  height: 340px;
+  margin-top: 12px;
+  background: var(--line);
+}
