@@ -28,14 +28,22 @@ public static class BurnedCalculator
 
         var workoutTime = AssignWorkoutTime(period, workoutsInPeriod);
 
-        var resting = restingPerDay * (period.Length - Sum(workoutTime.Select(t => t.Time.Length))).TotalDays;
+        var restingBasis = new RestingBasis(restingPerDay, period.Length - Sum(workoutTime.Select(t => t.Time.Length)));
+        var resting = restingPerDay * restingBasis.Time.TotalDays;
 
-        var dailyMovement = samplesInPeriod.Sum(sample =>
+        var samples = samplesInPeriod.Select(sample =>
         {
             var insidePeriod = sample.Time.Intersect(period);
             var duringWorkouts = Sum(workoutTime.Select(t => t.Time.Intersect(insidePeriod).Length));
-            return sample.Kilocalories * ((insidePeriod.Length - duringWorkouts) / ActivitySample.Length);
-        });
+            return new BurnedSample(
+                insidePeriod,
+                sample.Kilocalories * (insidePeriod.Length / ActivitySample.Length),
+                sample.Kilocalories * (duringWorkouts / ActivitySample.Length));
+        }).ToList();
+
+        // Rounding the sum and what stays of it keeps the overlap whole, and daily movement as exact as it can be.
+        var inSamples = Round(samples.Sum(s => s.Kilocalories));
+        var dailyMovement = Round(samples.Sum(s => s.Kilocalories - s.DuringWorkouts));
 
         var burnedWorkouts = workoutsInPeriod
             .Select(workout => new BurnedWorkout(
@@ -43,7 +51,7 @@ public static class BurnedCalculator
                 Round(workoutTime.Where(t => t.Workout == workout).Sum(t => EnergyPerHour(workout) * t.Time.Length.TotalHours))))
             .ToList();
 
-        return new Burned(Round(resting), Round(dailyMovement), burnedWorkouts);
+        return new Burned(inSamples, inSamples - dailyMovement, Round(resting), burnedWorkouts, period, restingBasis, samples);
     }
 
     /// <summary>

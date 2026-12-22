@@ -8,6 +8,11 @@ namespace BodyStack.Server.Integrations.Suunto;
 public sealed class SuuntoParser(ILogger<SuuntoParser> logger)
 {
     private const double JoulesPerKilocalorie = 4184;
+    private const double SecondsPerMinute = 60;
+    private const double KelvinAtZeroCelsius = 273.15;
+
+    /// <summary>The largest offset .NET accepts.</summary>
+    private const double MaxOffsetMinutes = 14 * 60;
 
     public async Task<IReadOnlyList<ActivitySample>> ParseActivityAsync(Stream ndjson, CancellationToken cancellationToken)
     {
@@ -36,7 +41,7 @@ public sealed class SuuntoParser(ILogger<SuuntoParser> logger)
         {
             var isNap = data.TryGetProperty("isNap", out var nap) && nap.ValueKind == JsonValueKind.True;
             var key = (GetNumber(data, "sleepId") ?? timestamp.ToUnixTimeSeconds(), isNap);
-            var session = new SleepSession(timestamp, TimeSpan.FromSeconds(GetNumber(data, "duration") ?? 0), isNap);
+            var session = ParseSleep(timestamp, data, isNap);
 
             if (!sessions.TryGetValue(key, out var known) || session.Duration > known.Duration)
             {
@@ -84,6 +89,28 @@ public sealed class SuuntoParser(ILogger<SuuntoParser> logger)
             : throw new JsonException("The Suunto profile has no weight or height.");
     }
 
+    private static SleepSession ParseSleep(DateTimeOffset start, JsonElement data, bool isNap)
+    {
+        var (deep, light, rem) = (GetTime("deepSleepDuration"), GetTime("lightSleepDuration"), GetTime("remSleepDuration"));
+
+        // A sleep without any stage was not measured in stages. One stage of 0 beside others is a real 0.
+        var hasStages = deep > TimeSpan.Zero || light > TimeSpan.Zero || rem > TimeSpan.Zero;
+
+        return new SleepSession(start, GetTime("duration") ?? TimeSpan.Zero, isNap)
+        {
+            AverageHrv = PositiveOrNull(GetNumber(data, "avgHrv")),
+            LowestHeartRate = PositiveOrNull(GetNumber(data, "hrMin")) * SecondsPerMinute,
+            AverageHeartRate = PositiveOrNull(GetNumber(data, "hrAvg")) * SecondsPerMinute,
+            Deep = hasStages ? deep : null,
+            Light = hasStages ? light : null,
+            Rem = hasStages ? rem : null,
+            Awake = GetTime("wakeAfterSleepOnsetDuration"),
+            FallingAsleep = GetTime("sleepOnsetLatencyDuration"),
+        };
+
+        TimeSpan? GetTime(string name) => GetNumber(data, name) is >= 0 and var seconds ? TimeSpan.FromSeconds(seconds) : null;
+    }
+
     private static Workout ParseWorkout(JsonElement element)
     {
         var heartRate = element.TryGetProperty("hrdata", out var hrData) && hrData.ValueKind == JsonValueKind.Object
@@ -101,7 +128,32 @@ public sealed class SuuntoParser(ILogger<SuuntoParser> logger)
             DescentMeters: PositiveOrNull(GetNumber(element, "totalDescent")),
             AverageHeartRate: heartRate is { } average ? PositiveOrNull(GetNumber(average, "workoutAvgHR")) : null,
             MaxHeartRate: heartRate is { } max ? PositiveOrNull(GetNumber(max, "workoutMaxHR")) : null,
-            HeartRateZones: ParseHeartRateZones(element));
+            HeartRateZones: ParseHeartRateZones(element))
+        {
+            UtcOffset = GetNumber(element, "timeOffsetInMinutes") is { } minutes && Math.Abs(minutes) <= MaxOffsetMinutes
+                ? TimeSpan.FromMinutes(Math.Round(minutes))
+                : null,
+            TrainingStressScore = element.TryGetProperty("tss", out var tss) && tss.ValueKind == JsonValueKind.Object
+                ? PositiveOrNull(GetNumber(tss, "trainingStressScore"))
+                : null,
+            AverageTemperature = ParseTemperature(element),
+        };
+    }
+
+    private static double? ParseTemperature(JsonElement workout)
+    {
+        if (!workout.TryGetProperty("extensions", out var extensions) || extensions.ValueKind != JsonValueKind.Array)
+        {
+            return null;
+        }
+
+        // Suunto writes temperatures in kelvins in some places. No workout is hotter than 100 degrees Celsius.
+        return extensions.EnumerateArray()
+            .Where(extension => extension.ValueKind == JsonValueKind.Object)
+            .Select(extension => GetNumber(extension, "avgTemperature"))
+            .FirstOrDefault(value => value is not null) is { } temperature
+                ? temperature > 100 ? temperature - KelvinAtZeroCelsius : temperature
+                : null;
     }
 
     private static List<HeartRateZone> ParseHeartRateZones(JsonElement workout)

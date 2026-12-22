@@ -30,10 +30,14 @@ public sealed class DayEndpointTests(ApiFixture fixture)
         Assert.Equal(["name", "kcal"], Names(eaten.GetProperty("meals")[0].GetProperty("items")[0]));
 
         var burned = day.GetProperty("burned");
-        Assert.Equal(["kcal", "resting", "dailyMovement", "workouts"], Names(burned));
+        Assert.Equal(
+            ["kcal", "resting", "dailyMovement", "workouts", "inSamples", "inWorkouts", "countedTwice", "overlap",
+                "restingPerDay", "restingSeconds", "from", "to", "samples"],
+            Names(burned));
+        Assert.Equal(["at", "seconds", "kcal", "duringWorkouts"], Names(burned.GetProperty("samples")[0]));
         var workout = burned.GetProperty("workouts")[0];
         Assert.Equal(
-            ["id", "type", "startTime", "durationSeconds", "kcal", "distanceMeters", "ascentMeters", "avgHeartRate"],
+            ["id", "type", "startTime", "durationSeconds", "kcal", "wholeKcal", "distanceMeters", "ascentMeters", "avgHeartRate"],
             Names(workout));
         Assert.Equal("2025-05-12T10:00:00+02:00", workout.GetProperty("startTime").GetString());
         Assert.Equal(500, workout.GetProperty("kcal").GetInt32());
@@ -43,7 +47,12 @@ public sealed class DayEndpointTests(ApiFixture fixture)
         Assert.Equal(total, burned.GetProperty("kcal").GetInt32());
         Assert.Equal(energy - total, day.GetProperty("balance").GetInt32());
 
-        Assert.Equal(["seconds", "nightSeconds", "napSeconds"], Names(day.GetProperty("sleep")));
+        var sleep = day.GetProperty("sleep");
+        Assert.Equal(
+            ["seconds", "nightSeconds", "napSeconds", "minutes", "parts", "awakeOutsideMinutes", "sessions", "avgHrv", "lowestHeartRate"],
+            Names(sleep));
+        Assert.Equal(["kind", "minutes"], Names(sleep.GetProperty("parts")[0]));
+        Assert.Equal(["start", "end", "isNap"], Names(sleep.GetProperty("sessions")[0]));
         Assert.Equal(7, day.GetProperty("recentNights").GetArrayLength());
         Assert.Equal(["date", "seconds"], Names(day.GetProperty("recentNights")[0]));
     }

@@ -22,12 +22,11 @@ public enum MissingSide
 public sealed record Day(
     DateOnly Date,
     DayState State,
-    IReadOnlyList<Meal> Meals,
-    Nutrients? Eaten,
+    Eaten? Eaten,
     Burned? Burned,
     bool MealsPending)
 {
-    public int? EatenKilocalories => Eaten is null ? null : (int)Math.Round(Eaten.Energy, MidpointRounding.AwayFromZero);
+    public int? EatenKilocalories => Eaten?.Kilocalories;
 
     /// <summary>Sides without data. A future day misses nothing yet, and pending meals are not known to be missing.</summary>
     public IReadOnlyList<MissingSide> Missing { get; } = FindMissing(State, Eaten, Burned, MealsPending);
@@ -47,8 +46,7 @@ public sealed record Day(
         WatchData? watch)
     {
         var today = DayCalendar.DateOf(now, timeZone);
-        var entered = (meals ?? []).Where(meal => meal.Items.Count > 0).ToList();
-        var eaten = entered.Count > 0 ? Nutrients.Sum(entered.Select(meal => meal.GetTotals())) : null;
+        var eaten = EatenCalculator.Calculate(meals ?? []);
         var burned = date > today || watch is null ? null : CalculateBurned(date, now, timeZone, watch);
 
         var state = date > today ? DayState.Future
@@ -56,7 +54,7 @@ public sealed record Day(
             : eaten is null || burned is null ? DayState.Incomplete
             : DayState.Complete;
 
-        return new Day(date, state, entered, eaten, burned, mealsPending && state != DayState.Future);
+        return new Day(date, state, eaten, burned, mealsPending && state != DayState.Future);
     }
 
     private static Burned? CalculateBurned(DateOnly date, DateTimeOffset now, TimeZoneInfo timeZone, WatchData watch)
@@ -67,10 +65,10 @@ public sealed record Day(
         var profile = watch.Profile;
         var restingPerDay = BmrCalculator.CalculateBmr(profile.WeightKg, profile.HeightCm, profile.GetAge(date), profile.Gender);
 
-        return BurnedCalculator.Calculate(passed, restingPerDay, watch.Activity, watch.Workouts);
+        return BurnedCalculator.Calculate(passed, restingPerDay, watch.ActivityDuring(passed), watch.Workouts);
     }
 
-    private static List<MissingSide> FindMissing(DayState state, Nutrients? eaten, Burned? burned, bool mealsPending)
+    private static List<MissingSide> FindMissing(DayState state, Eaten? eaten, Burned? burned, bool mealsPending)
     {
         var missing = new List<MissingSide>();
         if (state == DayState.Future)

@@ -24,9 +24,20 @@ public sealed class FakeServices : IServiceClientFactory
 
     public int Refreshes => _refreshes;
 
+    /// <summary>Every day of meals somebody was asked for, in order.</summary>
+    public ConcurrentQueue<(string Name, DateOnly Date)> AskedDays { get; } = [];
+
+    /// <summary>The only day the watch recorded anything.</summary>
+    public DateOnly WatchDay { get; init; } = new(2025, 5, 12);
+
+    /// <summary>The first day on which a person entered meals. Left out, they always did.</summary>
+    public ConcurrentDictionary<string, DateOnly> FirstMeals { get; } = new();
+
     public void Reject(string token) => _rejected[token] = true;
 
     public void TakeDown(string name) => _down[name] = true;
+
+    public void BringBack(string name) => _down.TryRemove(name, out _);
 
     public static int EnergyOf(string name) => 1000 + (int)(name.Aggregate(17u, (hash, c) => (hash * 31) + c) % 5000);
 
@@ -67,13 +78,19 @@ public sealed class FakeServices : IServiceClientFactory
         {
             await Task.Yield();
             var name = services.Check(ConnectionService.Fitatu, accountId, token);
+            services.AskedDays.Enqueue((name, date));
+            if (services.FirstMeals.TryGetValue(name, out var first) && date < first)
+            {
+                return [];
+            }
+
             return [new Meal("breakfast", $"Breakfast of {name}", [new($"Porridge of {name}", new(EnergyOf(name), 10, 10, 10, 1, 1, 1))])];
         }
     }
 
     private sealed class Suunto(FakeServices services, Guid accountId) : ISuuntoClient
     {
-        private static readonly DateTimeOffset Morning = new(2025, 5, 12, 6, 0, 0, TimeSpan.Zero);
+        private DateTimeOffset Morning => new(services.WatchDay.ToDateTime(new TimeOnly(6, 0)), TimeSpan.Zero);
 
         public async Task<IReadOnlyList<ActivitySample>> GetActivityAsync(string token, CancellationToken cancellationToken)
         {

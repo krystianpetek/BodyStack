@@ -1,10 +1,7 @@
 using System.Text.Json;
 using BodyStack.Server.Domain.Days;
-using BodyStack.Server.Domain.Meals;
 using BodyStack.Server.Domain.Watch;
 using BodyStack.Server.Integrations.Demo;
-using BodyStack.Server.Integrations.Suunto;
-using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
 namespace BodyStack.Server.Tests.Integrations.Demo;
@@ -21,7 +18,7 @@ public sealed class DemoStoryTests
     ];
 
     [Fact]
-    public void The_story_always_covers_at_least_90_days_and_whole_months()
+    public void The_story_always_covers_at_least_a_year_and_whole_months()
     {
         var clock = new TestClock("2026-01-01 12:00:00 +01:00");
         for (var date = new DateOnly(2026, 1, 1); date.Year < 2030; date = date.AddDays(1))
@@ -31,7 +28,7 @@ public sealed class DemoStoryTests
 
             Assert.Equal(date, story.Today);
             Assert.Equal(1, story.FirstDay.Day);
-            Assert.True(story.Today.DayNumber - story.FirstDay.DayNumber + 1 >= 90, $"Too short on {date}");
+            Assert.True(story.Today.DayNumber - story.FirstDay.DayNumber + 1 >= 366, $"Too short on {date}");
         }
     }
 
@@ -63,7 +60,7 @@ public sealed class DemoStoryTests
         for (var date = new DateOnly(2027, 1, 1); date.Year < 2028; date = date.AddDays(1))
         {
             var story = new DemoStory(Warsaw, new TestClock($"{date:yyyy-MM-dd} 21:30:00 +00:00"));
-            var watched = story.GetSamples().Select(s => DayCalendar.DateOf(s.Start, Warsaw)).ToHashSet();
+            var watched = story.GetSamples(date.AddDays(-2), date).Select(s => DayCalendar.DateOf(s.Start, Warsaw)).ToHashSet();
             for (var age = 0; age < 3; age++)
             {
                 Assert.Contains(story.GetMeals(date.AddDays(-age)), meal => meal.Items.Count > 0);
@@ -78,18 +75,20 @@ public sealed class DemoStoryTests
     {
         var days = await ReadAsync(now);
 
-        foreach (var month in days.Where(day => day.State == DayState.Complete).GroupBy(day => day.Date.Month))
+        foreach (var month in days.Where(day => day.State == DayState.Complete).GroupBy(day => (day.Date.Year, day.Date.Month)))
         {
             foreach (var day in month)
             {
                 var burned = day.Burned!;
                 Assert.Equal(day.EatenKilocalories - burned.Resting - burned.DailyMovement - burned.Workouts.Sum(w => w.Kilocalories), day.Balance);
-                Assert.InRange(day.EatenKilocalories!.Value, 1900, 3800);
+                Assert.InRange(day.EatenKilocalories!.Value, 1500, 3800);
                 Assert.InRange(burned.Kilocalories, 1950, 4300);
-                Assert.InRange(day.Balance!.Value, -1100, 700);
+                Assert.InRange(day.Balance!.Value, -1300, 700);
             }
 
-            Assert.InRange(month.Sum(day => day.Balance!.Value), -2500, 1500);
+            
+            // The watch says too much, so there is a deficit even while the weight stays the same.
+            Assert.InRange(month.Average(day => day.Balance!.Value), -370, 50);
         }
 
         Assert.Contains(days, day => day.Balance > 100);
@@ -196,7 +195,7 @@ public sealed class DemoStoryTests
         Assert.All((await ReadWatchAsync("2026-12-22 16:00:00 +01:00")).Activity, s => Assert.True(s.Start.UtcDateTime <= new DateTime(2026, 12, 22, 15, 0, 1)));
 
         static bool IsToday(Workout workout) => DayCalendar.DateOf(workout.Start, Warsaw) == new DateOnly(2026, 12, 22);
-        static async Task<int> MealsAt(string time) => (await ReadAsync($"2026-12-22 {time} +01:00"))[^1].Meals.Count;
+        static async Task<int> MealsAt(string time) => (await ReadAsync($"2026-12-22 {time} +01:00"))[^1].Eaten?.Meals.Count ?? 0;
     }
 
     [Theory]
@@ -222,37 +221,14 @@ public sealed class DemoStoryTests
         var late = await ReadAsync("2027-02-10 08:00:00 +01:00");
 
         var both = late.Where(day => day.Date < new DateOnly(2026, 11, 20)).ToList();
-        Assert.Equal(19, both.Count);
+        Assert.Equal(292, both.Count);
         foreach (var day in both)
         {
             Assert.Equal(JsonSerializer.Serialize(early.Single(d => d.Date == day.Date)), JsonSerializer.Serialize(day));
         }
     }
 
-    private static async Task<WatchData> ReadWatchAsync(string now)
-    {
-        var client = new DemoSuuntoClient(new DemoStory(Warsaw, new TestClock(now)), new SuuntoParser(NullLogger<SuuntoParser>.Instance));
-        return new WatchData(
-            await client.GetActivityAsync("", default),
-            await client.GetWorkoutsAsync("", default),
-            await client.GetSleepAsync("", default),
-            await client.GetProfileAsync("", default));
-    }
+    private static Task<WatchData> ReadWatchAsync(string now) => DemoReader.ReadWatchAsync(now);
 
-    private static async Task<List<Day>> ReadAsync(string now)
-    {
-        var clock = new TestClock(now);
-        var story = new DemoStory(Warsaw, clock);
-        var client = new DemoFitatuClient(story);
-        var watch = await ReadWatchAsync(now);
-
-        var days = new List<Day>();
-        for (var date = story.FirstDay; date <= story.Today; date = date.AddDays(1))
-        {
-            IReadOnlyList<Meal> meals = await client.GetMealsAsync("", date, "", default);
-            days.Add(Day.Create(date, story.Now, Warsaw, meals, mealsPending: false, watch));
-        }
-
-        return days;
-    }
+    private static Task<IReadOnlyList<Day>> ReadAsync(string now) => DemoReader.ReadDaysAsync(now);
 }

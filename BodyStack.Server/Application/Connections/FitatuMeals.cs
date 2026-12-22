@@ -36,6 +36,10 @@ public sealed class FitatuMeals(
             .Where(d => d.AccountId == account.Id
                 && !db.Connections.Any(c => c.AccountId == account.Id && c.Service == Service && c.ExternalUserId == login.UserId))
             .ExecuteDeleteAsync(cancellationToken);
+        await db.HistoryImports
+            .Where(i => i.AccountId == account.Id
+                && !db.Connections.Any(c => c.AccountId == account.Id && c.Service == Service && c.ExternalUserId == login.UserId))
+            .ExecuteDeleteAsync(cancellationToken);
 
         await connections.SaveAsync(account.Id, Service, login.UserId, login.Token, login.RefreshToken, cancellationToken);
     }
@@ -46,6 +50,7 @@ public sealed class FitatuMeals(
         using var _ = await LockAsync(accountId, cancellationToken);
         await connections.RemoveAsync(accountId, Service, cancellationToken);
         await db.EatenDays.Where(d => d.AccountId == accountId).ExecuteDeleteAsync(cancellationToken);
+        await db.HistoryImports.Where(i => i.AccountId == accountId).ExecuteDeleteAsync(cancellationToken);
     }
 
     /// <summary>Fetches a day from Fitatu and stores it.</summary>
@@ -67,6 +72,34 @@ public sealed class FitatuMeals(
 
         await StoreAsync(account.Id, date, credentials, EatenDayStatus.Ready, meals, cancellationToken);
         return meals;
+    }
+
+    /// <summary>Fetches many days and stores them all at once. Only for the demo, whose meals are made up on the spot.</summary>
+    public async Task FetchDaysAsync(Account account, DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    {
+        var client = clients.CreateFitatuClient(account);
+        var credentials = await connections.GetCredentialsAsync(account.Id, Service, cancellationToken);
+
+        using var _ = await LockAsync(account.Id, cancellationToken);
+        var stored = await db.EatenDays
+            .Where(d => d.AccountId == account.Id && d.Date >= from && d.Date <= to)
+            .ToDictionaryAsync(d => d.Date, cancellationToken);
+
+        for (var date = from; date <= to; date = date.AddDays(1))
+        {
+            if (!stored.TryGetValue(date, out var day))
+            {
+                day = new EatenDay { AccountId = account.Id, Date = date };
+                db.EatenDays.Add(day);
+            }
+
+            day.Status = EatenDayStatus.Ready;
+            day.Meals = await client.GetMealsAsync(credentials.ExternalUserId!, date, credentials.Token, cancellationToken);
+            day.UpdatedAt = clock.GetUtcNow();
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        db.ChangeTracker.Clear();
     }
 
     /// <summary>Records that fetching a day is about to start or has failed. Meals fetched earlier are kept.</summary>

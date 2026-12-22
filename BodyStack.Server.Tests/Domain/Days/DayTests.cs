@@ -28,7 +28,7 @@ public sealed class DayTests
         Assert.Equal(1905, day.EatenKilocalories);
         Assert.Equal(1905 - 2520, day.Balance);
         Assert.Empty(day.Missing);
-        Assert.Equal(["breakfast", "dinner"], day.Meals.Select(m => m.Key));
+        Assert.Equal(["breakfast", "dinner"], day.Eaten!.Meals.Select(m => m.Key));
     }
 
     [Fact]

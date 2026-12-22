@@ -51,7 +51,7 @@ public static class DemoEndpoints
                     throw new DemoReadOnlyException();
                 }
 
-                await http.RequestServices.GetRequiredService<DemoMeals>().BringUpToDateAsync(http.RequestAborted);
+                await http.RequestServices.GetRequiredService<DemoData>().BringUpToDateAsync(http.RequestAborted);
             }
 
             return await next(context);

@@ -22,7 +22,7 @@ public sealed class BodyStackApi(string connectionString, string keysPath, TimeP
 {
     public const string Password = "a long test password";
 
-    public FakeServices FakeServices { get; } = new();
+    public FakeServices FakeServices { get; init; } = new();
 
     /// <summary>Uses the app's own choice of clients for every account, with <see cref="Network"/> in place of the internet.</summary>
     public bool UseOwnClients { get; init; }

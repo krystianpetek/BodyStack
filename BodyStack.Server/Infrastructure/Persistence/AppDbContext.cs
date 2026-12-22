@@ -1,6 +1,9 @@
 using System.Text.Json;
 using BodyStack.Server.Domain.Accounts;
+using BodyStack.Server.Domain.Imports;
 using BodyStack.Server.Domain.Meals;
+using BodyStack.Server.Domain.Watch;
+using BodyStack.Server.Domain.Weights;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
@@ -12,6 +15,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
 {
     public DbSet<Connection> Connections => Set<Connection>();
     public DbSet<EatenDay> EatenDays => Set<EatenDay>();
+    public DbSet<SleepRecord> Sleep => Set<SleepRecord>();
+    public DbSet<WorkoutRecord> Workouts => Set<WorkoutRecord>();
+    public DbSet<WeightRecord> Weights => Set<WeightRecord>();
+    public DbSet<HistoryImport> HistoryImports => Set<HistoryImport>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -45,6 +52,38 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
                         (a, b) => ReferenceEquals(a, b),
                         meals => meals.Count,
                         meals => meals));
+        });
+
+        modelBuilder.Entity<SleepRecord>(sleep =>
+        {
+            sleep.HasKey(x => new { x.AccountId, x.StartedAt, x.IsNap });
+            sleep.HasIndex(x => new { x.AccountId, x.Date });
+            sleep.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<WorkoutRecord>(workout =>
+        {
+            workout.HasKey(x => new { x.AccountId, x.Id });
+            workout.HasIndex(x => new { x.AccountId, x.Date });
+            workout.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
+            workout.Property(x => x.Type).HasMaxLength(32);
+            workout.Property(x => x.LocalStart).HasColumnType("timestamp without time zone");
+            workout.Property(x => x.LocalEnd).HasColumnType("timestamp without time zone");
+        });
+
+        modelBuilder.Entity<WeightRecord>(weight =>
+        {
+            weight.HasKey(x => new { x.AccountId, x.Date });
+            weight.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
+            weight.Property(x => x.Kilograms).HasPrecision(5, 2);
+        });
+
+        modelBuilder.Entity<HistoryImport>(import =>
+        {
+            import.HasKey(x => x.AccountId);
+            import.HasOne<Account>().WithOne().HasForeignKey<HistoryImport>(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
+            import.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
+            import.Property(x => x.ErrorCode).HasMaxLength(64);
         });
     }
 }

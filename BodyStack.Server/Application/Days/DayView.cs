@@ -1,5 +1,4 @@
 using BodyStack.Server.Domain.Days;
-using BodyStack.Server.Domain.Meals;
 using BodyStack.Server.Domain.Watch;
 
 namespace BodyStack.Server.Application.Days;
@@ -35,9 +34,9 @@ public sealed record DayView(
             day.State,
             day.Missing,
             day.State == DayState.Current ? TimeZoneInfo.ConvertTime(now, timeZone) : null,
-            day.Eaten is null ? null : EatenView.From(day.EatenKilocalories!.Value, day.Eaten, day.Meals),
-            day.Burned is null ? null : BurnedView.From(day.Burned, timeZone),
-            sleep is null ? null : new SleepView(sleep.Seconds, sleep.NightSeconds, sleep.NapSeconds),
+            day.Eaten is null ? null : EatenView.From(day.Eaten),
+            day.Burned is null ? null : BurnedView.Create(day.Burned, timeZone),
+            sleep is null ? null : SleepView.From(sleep, timeZone),
             recentNights,
             day.Balance);
     }
@@ -53,34 +52,53 @@ public sealed record EatenView(
     decimal Salt,
     IReadOnlyList<MealView> Meals)
 {
-    public static EatenView From(int kilocalories, Nutrients totals, IEnumerable<Meal> meals)
+    public static EatenView From(Eaten eaten)
         => new(
-            kilocalories,
-            Grams(totals.Protein),
-            Grams(totals.Fat),
-            Grams(totals.Carbohydrate),
-            Grams(totals.Fiber),
-            Grams(totals.Sugars),
-            Grams(totals.Salt),
-            meals.Select(meal => new MealView(
+            eaten.Kilocalories,
+            Grams(eaten.Nutrients.Protein),
+            Grams(eaten.Nutrients.Fat),
+            Grams(eaten.Nutrients.Carbohydrate),
+            Grams(eaten.Nutrients.Fiber),
+            Grams(eaten.Nutrients.Sugars),
+            Grams(eaten.Nutrients.Salt),
+            eaten.Meals.Select(meal => new MealView(
                 meal.Key,
                 meal.Name,
-                Kilocalories(meal.GetTotals().Energy),
-                meal.Items.Select(item => new MealItemView(item.Name, Kilocalories(item.Nutrients.Energy))).ToList()))
+                meal.Kilocalories,
+                meal.Items.Select(item => new MealItemView(item.Name, item.Kilocalories)).ToList()))
                 .ToList());
 
     private static decimal Grams(decimal value) => Math.Round(value, 1, MidpointRounding.AwayFromZero);
-
-    private static int Kilocalories(decimal value) => (int)Math.Round(value, MidpointRounding.AwayFromZero);
 }
 
+/// <param name="Kcal">The sum of the products, which are shared out in whole kcal so that everything adds up.</param>
 public sealed record MealView(string Key, string Name, int Kcal, IReadOnlyList<MealItemView> Items);
 
 public sealed record MealItemView(string Name, int Kcal);
 
-public sealed record BurnedView(int Kcal, int Resting, int DailyMovement, IReadOnlyList<BurnedWorkoutView> Workouts)
+/// <param name="Kcal">InSamples + InWorkouts - Overlap + Resting. DailyMovement is InSamples - Overlap.</param>
+/// <param name="InSamples">What the watch recorded every ten minutes, including the time of workouts.</param>
+/// <param name="CountedTwice">InSamples + InWorkouts, where the time of workouts still counts twice.</param>
+/// <param name="RestingPerDay">Resting energy for 24 hours, from weight, height and age.</param>
+/// <param name="RestingSeconds">The time outside workouts, for which resting energy counts.</param>
+/// <param name="From">When the day began.</param>
+/// <param name="To">When the day ended or, for the current day, the time until which it counts.</param>
+public sealed record BurnedView(
+    int Kcal,
+    int Resting,
+    int DailyMovement,
+    IReadOnlyList<BurnedWorkoutView> Workouts,
+    int InSamples,
+    int InWorkouts,
+    int CountedTwice,
+    int Overlap,
+    int RestingPerDay,
+    int RestingSeconds,
+    DateTimeOffset From,
+    DateTimeOffset To,
+    IReadOnlyList<BurnedSampleView> Samples)
 {
-    public static BurnedView From(Burned burned, TimeZoneInfo timeZone)
+    public static BurnedView Create(Burned burned, TimeZoneInfo timeZone)
         => new(
             burned.Kilocalories,
             burned.Resting,
@@ -91,9 +109,24 @@ public sealed record BurnedView(int Kcal, int Resting, int DailyMovement, IReadO
                 TimeZoneInfo.ConvertTime(w.Workout.Start, timeZone),
                 (int)Math.Round(w.Workout.Duration.TotalSeconds),
                 w.Kilocalories,
+                w.Workout.Kilocalories is { } whole ? (int)Math.Round(whole, MidpointRounding.AwayFromZero) : null,
                 w.Workout.DistanceMeters,
                 w.Workout.AscentMeters,
                 w.Workout.AverageHeartRate))
+                .ToList(),
+            burned.InSamples,
+            burned.InWorkouts,
+            burned.InSamples + burned.InWorkouts,
+            burned.Overlap,
+            (int)Math.Round(burned.RestingBasis.PerDay, MidpointRounding.AwayFromZero),
+            (int)Math.Round(burned.RestingBasis.Time.TotalSeconds),
+            TimeZoneInfo.ConvertTime(burned.Period.Start, timeZone),
+            TimeZoneInfo.ConvertTime(burned.Period.End, timeZone),
+            burned.Samples.Select(sample => new BurnedSampleView(
+                (int)(sample.Time.Start - burned.Period.Start).TotalSeconds,
+                (int)sample.Time.Length.TotalSeconds,
+                Math.Round(sample.Kilocalories, 1),
+                Math.Round(sample.DuringWorkouts, 1)))
                 .ToList());
 }
 
@@ -101,16 +134,59 @@ public sealed record BurnedView(int Kcal, int Resting, int DailyMovement, IReadO
 /// The part of the workout's energy that belongs to this day. Zero when the watch recorded no calories, in which case
 /// the energy is part of daily movement.
 /// </param>
+/// <param name="WholeKcal">
+/// The number on the watch. It is more than Kcal when the workout ran past midnight or overlapped with another one.
+/// </param>
 public sealed record BurnedWorkoutView(
     string Id,
     string Type,
     DateTimeOffset StartTime,
     int DurationSeconds,
     int Kcal,
+    int? WholeKcal,
     double? DistanceMeters,
     double? AscentMeters,
     double? AvgHeartRate);
 
-public sealed record SleepView(int Seconds, int NightSeconds, int NapSeconds);
+/// <summary>What the watch recorded in one interval, usually ten minutes long.</summary>
+/// <param name="At">Seconds since the day began.</param>
+/// <param name="DuringWorkouts">The part of Kcal that a workout already covers.</param>
+public sealed record BurnedSampleView(int At, int Seconds, double Kcal, double DuringWorkouts);
+
+/// <param name="Parts">Stages and naps in whole minutes. They add up to exactly Minutes.</param>
+/// <param name="AwakeOutsideMinutes">Time awake that Suunto did not count into the night, if any.</param>
+/// <param name="AvgHrv">In milliseconds. With several nights in one day, the values come from the longest.</param>
+public sealed record SleepView(
+    int Seconds,
+    int NightSeconds,
+    int NapSeconds,
+    int Minutes,
+    IReadOnlyList<SleepPart> Parts,
+    int? AwakeOutsideMinutes,
+    IReadOnlyList<SleepSessionView> Sessions,
+    double? AvgHrv,
+    double? LowestHeartRate)
+{
+    public static SleepView From(SleepTotals sleep, TimeZoneInfo timeZone)
+    {
+        var longest = sleep.Nights.MaxBy(night => night.Duration);
+        return new(
+            sleep.Seconds,
+            sleep.NightSeconds,
+            sleep.NapSeconds,
+            sleep.Minutes,
+            sleep.Parts,
+            sleep.AwakeOutside is { } awake ? (int)Math.Round(awake.TotalMinutes) : null,
+            sleep.Nights.Concat(sleep.Naps).Select(session => new SleepSessionView(
+                TimeZoneInfo.ConvertTime(session.Start, timeZone), TimeZoneInfo.ConvertTime(session.End, timeZone), session.IsNap))
+                .ToList(),
+            Rounded(longest?.AverageHrv),
+            Rounded(longest?.LowestHeartRate));
+
+        static double? Rounded(double? value) => value is { } number ? Math.Round(number) : null;
+    }
+}
+
+public sealed record SleepSessionView(DateTimeOffset Start, DateTimeOffset End, bool IsNap);
 
 public sealed record NightView(DateOnly Date, int? Seconds);

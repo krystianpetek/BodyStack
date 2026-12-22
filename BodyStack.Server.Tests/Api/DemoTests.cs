@@ -306,8 +306,8 @@ public sealed class DemoTests(ApiFixture fixture) : IDisposable
 
         foreach (var export in new[] { "export", "export-weekly" })
         {
-            Assert.Equal(HttpStatusCode.OK, await ExportAsync("2026-09-01", "2026-12-31"));
-            Assert.Equal(HttpStatusCode.BadRequest, await ExportAsync("2026-08-31", "2026-12-22"));
+            Assert.Equal(HttpStatusCode.OK, await ExportAsync("2025-12-31", "2026-12-31"));
+            Assert.Equal(HttpStatusCode.BadRequest, await ExportAsync("2025-11-30", "2026-11-22"));
             Assert.Equal(HttpStatusCode.BadRequest, await ExportAsync("2026-12-01", "2027-01-01"));
 
             async Task<HttpStatusCode> ExportAsync(string from, string to)
@@ -332,7 +332,7 @@ public sealed class DemoTests(ApiFixture fixture) : IDisposable
     /// <summary>Every month of the story can be opened and exported, and its numbers add up.</summary>
     private static async Task AssertCompleteAsync(TestClient visitor, DateOnly today)
     {
-        for (var age = 0; age <= 3; age++)
+        for (var age = 0; age <= 12; age++)
         {
             var name = new DateOnly(today.Year, today.Month, 1).AddMonths(-age).ToString("yyyy-MM");
             var month = await visitor.GetJsonAsync($"/api/months/{name}");

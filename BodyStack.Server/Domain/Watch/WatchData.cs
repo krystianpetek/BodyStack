@@ -33,13 +33,40 @@ public sealed record Workout(
     IReadOnlyList<HeartRateZone> HeartRateZones)
 {
     public TimeRange Time => new(Start, Start + Duration);
+
+    /// <summary>The offset from UTC where the workout took place. Null when Suunto did not say.</summary>
+    public TimeSpan? UtcOffset { get; init; }
+
+    public double? TrainingStressScore { get; init; }
+
+    /// <summary>In degrees Celsius, as felt by the watch.</summary>
+    public double? AverageTemperature { get; init; }
 }
 
 public sealed record HeartRateZone(int Zone, double LowerLimit, double Seconds);
 
+/// <remarks>Whatever the watch did not measure is null, never zero.</remarks>
 public sealed record SleepSession(DateTimeOffset Start, TimeSpan Duration, bool IsNap)
 {
     public DateTimeOffset End => Start + Duration;
+
+    /// <summary>Average heart rate variability in milliseconds.</summary>
+    public double? AverageHrv { get; init; }
+
+    /// <summary>In beats per minute.</summary>
+    public double? LowestHeartRate { get; init; }
+
+    /// <summary>In beats per minute.</summary>
+    public double? AverageHeartRate { get; init; }
+
+    public TimeSpan? Deep { get; init; }
+    public TimeSpan? Light { get; init; }
+    public TimeSpan? Rem { get; init; }
+
+    /// <summary>Time awake after falling asleep.</summary>
+    public TimeSpan? Awake { get; init; }
+
+    public TimeSpan? FallingAsleep { get; init; }
 }
 
 public sealed record BodyProfile(double WeightKg, double HeightCm, DateOnly BirthDate, string Gender)
@@ -52,8 +79,37 @@ public sealed record BodyProfile(double WeightKg, double HeightCm, DateOnly Birt
 }
 
 /// <summary>Everything drawn from an account's Suunto connection.</summary>
+/// <param name="Activity">In order of time.</param>
 public sealed record WatchData(
     IReadOnlyList<ActivitySample> Activity,
     IReadOnlyList<Workout> Workouts,
     IReadOnlyList<SleepSession> Sleep,
-    BodyProfile Profile);
+    BodyProfile Profile)
+{
+    /// <summary>The samples that overlap a period. Years of samples are searched once for every day, so not one by one.</summary>
+    public IReadOnlyList<ActivitySample> ActivityDuring(TimeRange period)
+    {
+        var from = FirstStartingAfter(period.Start - ActivitySample.Length);
+        var to = FirstStartingAfter(period.End - TimeSpan.FromTicks(1));
+        return Activity.Skip(from).Take(to - from).ToList();
+    }
+
+    /// <summary>The first moment the watch recorded anything. Null when it never did.</summary>
+    public DateTimeOffset? FirstMoment => Activity.Select(sample => sample.Start).Take(1)
+        .Concat(Workouts.Select(workout => workout.Start))
+        .Concat(Sleep.Select(sleep => sleep.End))
+        .Select(moment => (DateTimeOffset?)moment)
+        .Min();
+
+    private int FirstStartingAfter(DateTimeOffset moment)
+    {
+        var (low, high) = (0, Activity.Count);
+        while (low < high)
+        {
+            var middle = (low + high) / 2;
+            (low, high) = Activity[middle].Start > moment ? (low, middle) : (middle + 1, high);
+        }
+
+        return low;
+    }
+}

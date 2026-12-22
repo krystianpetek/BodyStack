@@ -18,7 +18,12 @@ public sealed class SeparationTests(ApiFixture fixture)
         "/api/months/{month}/export.csv",
         "/api/tracking/export",
         "/api/tracking/export-weekly",
+        "/api/weights/",
+        HistoryImport,
     ];
+
+    /// <summary>Says nothing personal until an import runs, so <see cref="HistoryImportTests"/> covers it.</summary>
+    private const string HistoryImport = "/api/history-import/";
 
     private const string Range = "?from=2025-05-12&to=2025-05-12";
 
@@ -41,7 +46,10 @@ public sealed class SeparationTests(ApiFixture fixture)
         Assert.NotEqual(FakeServices.EnergyOf(alice.Name), FakeServices.EnergyOf(bob.Name));
         await Task.WhenAll(alice.RecalculateAsync("2025-05"), bob.RecalculateAsync("2025-05"));
 
-        foreach (var pattern in Reads.Except(["/api/connections/"]))
+        await alice.SendAsync(HttpMethod.Put, "/api/weights/2025-05-12", new { kg = 61.5 });
+        await bob.SendAsync(HttpMethod.Put, "/api/weights/2025-05-12", new { kg = 82.5 });
+
+        foreach (var pattern in Reads.Except(["/api/connections/", HistoryImport]))
         {
             // Twice each and interleaved, so an answer cached for one account would show up for the other.
             var url = ApiEndpoint.FillIn(pattern) + (pattern.Contains('{') ? "" : Range);
