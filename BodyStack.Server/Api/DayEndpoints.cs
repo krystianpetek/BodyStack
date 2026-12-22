@@ -4,6 +4,7 @@ using BodyStack.Server.Application.Connections;
 using BodyStack.Server.Application.Days;
 using BodyStack.Server.Application.Demo;
 using BodyStack.Server.Domain.Accounts;
+using BodyStack.Server.Domain.Days;
 using BodyStack.Server.Domain.Exceptions;
 using BodyStack.Server.Domain.Meals;
 using BodyStack.Server.Realtime;
@@ -65,12 +66,14 @@ public static class DayEndpoints
         }).AllowInDemo();
 
         api.MapGet("/months/{month}/export.csv", async (
-            RouteMonth month, CurrentAccount current, FitatuMeals fitatu, CancellationToken cancellationToken) =>
+            RouteMonth month, CurrentAccount current, FitatuMeals fitatu, TimeProvider clock, CancellationToken cancellationToken) =>
         {
             var account = await current.GetAsync();
+            var today = DayCalendar.DateOf(clock.GetUtcNow(), account.GetTimeZone());
+            var days = month.Value.Days().Where(date => date <= today).ToList();
             var stored = await fitatu.GetStoredAsync(account.Id, month.Value.FirstDay, month.Value.LastDay, cancellationToken);
 
-            var missing = month.Value.Days()
+            var missing = days
                 .Where(date => stored.GetValueOrDefault(date) is not { Status: EatenDayStatus.Ready })
                 .ToList();
             if (missing.Count > 0)
@@ -78,7 +81,7 @@ public static class DayEndpoints
                 throw new MonthExportIncompleteException(month.Value, missing);
             }
 
-            var csv = MealsCsv.Build(month.Value.Days().Select(date => (date, stored[date].Meals!)));
+            var csv = MealsCsv.Build(days.Select(date => (date, stored[date].Meals!)));
             return Csv(csv, $"bodystack-meals-{month.Value}.csv");
         });
     }
