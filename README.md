@@ -40,6 +40,7 @@ bodystack.client/src/
   api/             requests, live updates and the shapes they carry
   app/             routes and data loading
   ui/              components that only get props, texts and sentence templates
+deploy/            the release package for the server, and its test
 ```
 
 Totals and balances are worked out on the server. The client only shows them.
@@ -98,6 +99,10 @@ npm run test:e2e                        # needs docker compose up -d
 ```
 
 GitHub Actions runs all of this for every pull request.
+
+## Deploy it
+
+`deploy/build-release.sh` makes a package with the finished image, and `deploy.sh` inside it installs, updates and goes back on the server. [Deployment](docs/DEPLOYMENT.md) explains how.
 
 ## Configuration
 

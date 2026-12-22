@@ -1,0 +1,10 @@
+# Only the two projects that go into the image.
+*
+!BodyStack.Server
+!bodystack.client
+**/bin
+**/obj
+**/node_modules
+**/dist
+BodyStack.Server/wwwroot
+**/appsettings.Development.json
