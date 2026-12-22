@@ -1,0 +1,311 @@
+/* A number that can be opened. The thin line says so before anybody points at it. */
+.number {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+.number:hover {
+  text-decoration-thickness: 3px;
+}
+
+.explanation {
+  container-type: inline-size;
+}
+
+.numbers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 22px;
+}
+
+.numbers ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.numbers a {
+  display: inline-block;
+  padding: 4px 0;
+  text-decoration: none;
+}
+
+.numbers a:hover {
+  text-decoration: underline;
+  text-underline-offset: 6px;
+}
+
+.numbers [aria-current] {
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 6px;
+}
+
+.numbers .back {
+  font-weight: 600;
+}
+
+.words {
+  display: grid;
+  margin: 20px 0 16px;
+}
+
+.words > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.words .room {
+  visibility: hidden;
+}
+
+.words h2 {
+  max-width: 34ch;
+  font-size: clamp(1.375rem, 5cqi, 1.9375rem);
+  font-weight: 600;
+  line-height: 1.32;
+  letter-spacing: -0.02em;
+  text-wrap: pretty;
+}
+
+.words h2:focus-visible {
+  outline-offset: 6px;
+}
+
+.words p {
+  max-width: 64ch;
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+}
+
+.words strong {
+  padding: 0.02em 0.22em 0.06em;
+  border-radius: 0.16em;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.eaten {
+  background: var(--eaten);
+  color: var(--on-eaten);
+}
+
+.burned,
+.resting {
+  background: var(--resting);
+  color: var(--on-resting);
+}
+
+.movement {
+  background: var(--movement);
+}
+
+.workout {
+  background: var(--workout);
+  color: var(--on-workout);
+}
+
+.open {
+  border: 2px solid var(--ink);
+  background: var(--panel);
+}
+
+.dashed {
+  border: 2px dashed var(--ink);
+}
+
+.bar {
+  display: flex;
+  gap: 6px;
+  height: 56px;
+}
+
+.bar > div {
+  display: flex;
+  flex-basis: 0;
+  gap: 1px;
+  min-width: 2px;
+}
+
+.bar i {
+  flex-basis: 0;
+  min-width: 1px;
+}
+
+.bar[data-whole='true'] {
+  gap: 0;
+}
+
+.balance {
+  display: grid;
+  gap: 6px;
+  height: 100px;
+}
+
+.balance i {
+  height: 47px;
+}
+
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 20px;
+}
+
+.steps button {
+  padding: 8px 15px;
+  border-radius: 99px;
+  background: var(--panel);
+  font-weight: 600;
+}
+
+.steps button:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.steps [aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--background);
+}
+
+.list {
+  max-width: 460px;
+  margin-top: 22px;
+}
+
+.list:has(.columns) {
+  max-width: none;
+}
+
+.list h3 {
+  margin-bottom: 4px;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.list > dl + h3 {
+  margin-top: 18px;
+}
+
+.columns {
+  columns: 2 300px;
+  column-gap: 44px;
+}
+
+.columns section {
+  margin-bottom: 18px;
+  break-inside: avoid;
+}
+
+.parts > div {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 2px 0;
+}
+
+.parts i {
+  width: 16px;
+  height: 16px;
+}
+
+.parts dd {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.source {
+  margin-top: 18px;
+}
+
+.labels p {
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+/* Holds the place of a label that is still to come. */
+.labels p[hidden] {
+  display: block;
+  visibility: hidden;
+}
+
+.labels {
+  display: grid;
+}
+
+.chart svg {
+  display: block;
+  width: 100%;
+  height: 215px;
+  overflow: visible;
+}
+
+.chart rect {
+  transition: opacity 0.25s;
+}
+
+.outside,
+.during {
+  fill: var(--movement);
+}
+
+.workoutBlock {
+  fill: var(--workout);
+}
+
+.restingBand {
+  fill: var(--resting);
+}
+
+.axis {
+  stroke: var(--ink);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.chart[data-step='samples'] .workoutBlock,
+.chart:not([data-step='result']) .restingBand,
+.chart[data-step='result'] .during {
+  opacity: 0;
+}
+
+.chart[data-step='overlap'] .during {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.ticks {
+  position: relative;
+  height: 24px;
+  margin-top: 4px;
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.ticks span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+
+.ticks span:first-child {
+  transform: none;
+}
+
+.ticks span:last-child {
+  transform: translateX(-100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chart rect {
+    transition: none;
+  }
+}

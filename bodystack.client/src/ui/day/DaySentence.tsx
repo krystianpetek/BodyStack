@@ -1,26 +1,65 @@
+import { useContext, type ReactNode } from 'react'
 import type { Burned, Connection, DayView, Eaten } from '../../api/contract'
 import { daySentence } from '../sentences/daySentence'
+import { CanExplain } from '../explain/CanExplain'
+import { NumberLink } from '../explain/NumberLink'
+import type { NumberName } from '../explain/numbers'
 import { Facts, type Fact } from '../shared/Facts'
 import { SentenceView } from '../shared/SentenceView'
 import { useTexts } from '../texts'
 import { burnedBlocks } from './dayBlocks'
+import styles from './DaySentence.module.css'
 import { MissingLinks } from './MissingLinks'
 import { useDayNames } from './useDayNames'
 
 export function DaySentence({ day, connections }: { day: DayView; connections?: Connection[] }) {
-  const { language } = useTexts()
+  const { t, language } = useTexts()
 
   return (
     <>
       <SentenceView
         sentence={daySentence(day, language, connections)}
         details={{
-          eaten: day.eaten ? <EatenDetails eaten={day.eaten} /> : null,
-          burned: day.burned ? <BurnedDetails burned={day.burned} /> : null,
-          sleep: <SleepDetails day={day} />,
+          eaten: day.eaten ? (
+            <Explained name="eaten">
+              <EatenDetails eaten={day.eaten} />
+            </Explained>
+          ) : null,
+          burned: day.burned ? (
+            <Explained name="burned">
+              <BurnedDetails burned={day.burned} />
+            </Explained>
+          ) : null,
+          sleep: day.sleep ? (
+            <Explained name="sleep">
+              <SleepDetails day={day} />
+            </Explained>
+          ) : (
+            <SleepDetails day={day} />
+          ),
         }}
       />
+      {day.balance !== null ? (
+        <p className={styles.balance}>
+          <NumberLink name="balance" isAmount={false}>{t('explain.whereFrom.balance')}</NumberLink>
+        </p>
+      ) : null}
       <MissingLinks day={day} connections={connections} />
+    </>
+  )
+}
+
+/** Details that end with a way to the full explanation. */
+function Explained({ name, children }: { name: NumberName; children: ReactNode }) {
+  const { t } = useTexts()
+  if (!useContext(CanExplain)) return children
+
+  return (
+    <>
+      {children}
+      <p className={styles.explained}>
+        <NumberLink name={name} isAmount={false}>{t(`explain.whereFrom.${name}`)}</NumberLink>
+      </p>
     </>
   )
 }

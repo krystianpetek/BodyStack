@@ -24,6 +24,7 @@ export function SentenceView({ sentence, details }: Props) {
                 type="button"
                 className={`${styles.phrase} ${styles[part.key]}`}
                 aria-expanded={open === part.key}
+                data-number={part.key}
                 aria-controls={detailsId}
                 onClick={() => setOpen(open === part.key ? null : part.key)}
               >

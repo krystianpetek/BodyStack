@@ -3,6 +3,9 @@ WORKDIR /src
 COPY bodystack.client/package.json bodystack.client/package-lock.json ./
 RUN npm ci
 COPY bodystack.client .
+# The page "Where this number comes from" links to the source of the very code that runs.
+ARG COMMIT=main
+ENV VITE_COMMIT=$COMMIT
 RUN npm run build
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0-alpine AS server

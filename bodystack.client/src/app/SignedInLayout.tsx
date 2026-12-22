@@ -10,7 +10,7 @@ import type { SignInState } from './SignInScreen'
 
 /** Lets only signed-in people and demo visitors through, and gives the screens their account. */
 export function SignedInLayout() {
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const { data: account, error, refetch } = useAccount()
   const signingOut = useMutation({
     mutationFn: signOut,
@@ -19,7 +19,7 @@ export function SignedInLayout() {
   })
 
   if (account === null) {
-    return <Navigate to={paths.signIn} replace state={{ returnTo: pathname } satisfies SignInState} />
+    return <Navigate to={paths.signIn} replace state={{ returnTo: pathname + search } satisfies SignInState} />
   }
   if (account === undefined) {
     return (

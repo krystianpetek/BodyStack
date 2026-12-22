@@ -126,11 +126,13 @@ Gdyby coś przestało działać, jedno polecenie cofa wszystko i usuwa zaporę w
 
 ### 7. Dodaj rekord DNS
 
-Odczytaj identyfikator tunelu z linii `tunnel:`:
+Odczytaj identyfikator tunelu z linii `credentials-file:`:
 
 ```bash
-sudo grep '^tunnel:' /etc/cloudflared/config.yml
+sudo grep '^credentials-file:' /etc/cloudflared/config.yml
 ```
+
+Linia kończy się nazwą pliku, na przykład `/etc/cloudflared/1a2b3c4d-1234-5678-9abc-1a2b3c4d5e6f.json`. Identyfikator to ta nazwa bez `.json`. Nie bierz go z linii `tunnel:`, bo tam może być nazwa tunelu, a z nią rekord DNS nie zadziała.
 
 W panelu Cloudflare wybierz swoją domenę, potem **DNS** → **Records** → **Add record**:
 

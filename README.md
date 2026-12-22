@@ -17,8 +17,10 @@ The same day can be read as a sentence, in English or Polish:
 ## What it does
 
 - **Counts every calorie once.** The watch reports a workout both on its own and as part of the whole day's movement. BodyStack removes the overlap.
+- **Explains its numbers.** Every main number of a day opens the steps that lead to it, down to the rule in the code and the test that guards it.
 - **Keeps gaps visible.** A day without meals or watch data gets no balance and stays out of the averages.
 - **Recalculates a month live.** The work runs in the background, and its progress appears as each day is done.
+- **Fetches the whole history.** One button goes back to the first day the services have, slowly and in the background. It can be stopped, and it survives a restart.
 - **Keeps accounts apart.** Everything is scoped to one account, including live updates, and tests check every endpoint for it.
 
 ## How it is built
@@ -45,12 +47,12 @@ deploy/            the release package for the server, and its test
 
 Totals and balances are worked out on the server. The client only shows them.
 
-The demo runs the same code as real accounts, down to the parsers and the database. Only the answers of Fitatu and Suunto are made up (`BodyStack.Server/Integrations/Demo`). It covers the current month and the three before it, and visitors can recalculate a month but change nothing.
+The demo runs the same code as real accounts, down to the parsers and the database. Only the answers of Fitatu and Suunto are made up (`BodyStack.Server/Integrations/Demo`). It covers the current month and the twelve before it, and visitors can recalculate a month but change nothing.
 
 More to read:
 
 - [Glossary](GLOSSARY.md): the words used in the code
-- [Decisions](docs/adr): [why the demo has a backend](docs/adr/0001-demo-runs-through-the-backend.md), [why it is an ordinary account](docs/adr/0002-the-demo-is-an-ordinary-account.md), [where the encryption keys live](docs/adr/0003-data-protection-keys-live-outside-the-database.md), [what workout calories include](docs/adr/0004-workout-calories-include-resting-energy.md)
+- [Decisions](docs/adr): [why the demo has a backend](docs/adr/0001-demo-runs-through-the-backend.md), [why it is an ordinary account](docs/adr/0002-the-demo-is-an-ordinary-account.md), [where the encryption keys live](docs/adr/0003-data-protection-keys-live-outside-the-database.md), [what workout calories include](docs/adr/0004-workout-calories-include-resting-energy.md), [what is kept from the watch](docs/adr/0005-nights-and-workouts-are-kept-without-routes.md)
 - [Errors](BodyStack.Server/docs/EXCEPTIONS.md) and [live updates](docs/SIGNALR-ISOLATION.md)
 
 ## Run it
@@ -113,6 +115,7 @@ Settings can come from environment variables, with `__` instead of `:`.
 | `ConnectionStrings:Default` | The PostgreSQL connection |
 | `Fitatu:ApiSecret` | The Fitatu API secret |
 | `DataProtection:KeysPath` | Folder for the keys that encrypt tokens and cookies. Required outside development, and it must survive a container rebuild ([ADR 0003](docs/adr/0003-data-protection-keys-live-outside-the-database.md)) |
+| `HistoryImport:PauseBetweenDays` | How long the import of the whole history waits between days, `00:00:01.5` by default |
 | `ReverseProxy:TrustedNetworks:0` | The network the reverse proxy connects from, such as `172.30.0.0/16` |
 
 When HTTPS ends at a proxy, the app learns the visitor's address and scheme from `X-Forwarded-For` and `X-Forwarded-Proto`. It trusts them only from the same machine or from a network listed above, and sign-in does not work behind a proxy that is not listed. List only the proxy's network and do not expose the app's own port, or anyone could make up an address and get around the limits below.
@@ -126,13 +129,16 @@ Everything except `/api/health`, signing in and opening the demo needs a signed-
 | `GET /api/account`, `POST /api/account/sign-in`, `POST /api/account/sign-out` | The account and signing in |
 | `POST /api/demo` | Opens the demo |
 | `GET /api/connections`, `PUT` and `DELETE /api/connections/{fitatu\|suunto}` | The account's connections |
-| `GET /api/days/{date}` | One day: eaten, burned, sleep and balance |
+| `GET /api/history-import`, `POST /api/history-import`, `POST /api/history-import/stop` | The import of the whole history: its progress, starting or resuming it, and stopping it |
+| `GET /api/days/{date}` | One day: eaten, burned, sleep and balance, with the steps that lead to each |
 | `GET /api/months/{month}` | A month day by day, with averages |
 | `POST /api/months/{month}/recalculate` | Fetches the month's meals again, with progress on `/hubs/months` |
+| `GET /api/weights?from=&to=`, `PUT` and `DELETE /api/weights/{date}` | Weights by day, in kg |
+| `POST /api/weights/import` | Weights from a CSV file with a date and a weight in every line. Answers how many were read, and which lines were not |
 | `GET /api/days/{date}/export.csv`, `GET /api/months/{month}/export.csv` | Meals as CSV |
 | `GET /api/tracking/export`, `GET /api/tracking/export-weekly` | Daily and weekly summary, as JSON or with `?format=csv` |
 
-Requests that change something need the header `X-XSRF-TOKEN` with the value of the `XSRF-TOKEN` cookie, which `GET /api/account` sets. A request can carry at most 64 KB. Signing out ends the account's sessions in other browsers within minutes, except in the demo, which visitors share.
+Requests that change something need the header `X-XSRF-TOKEN` with the value of the `XSRF-TOKEN` cookie, which `GET /api/account` sets. A request can carry at most 64 KB, and a CSV file with weights 256 KB. Signing out ends the account's sessions in other browsers within minutes, except in the demo, which visitors share.
 
 ### Limits
 

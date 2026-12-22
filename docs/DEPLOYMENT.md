@@ -15,7 +15,7 @@ deploy/build-release.sh 1.0.0 bodystack.example.com
 deploy/test/run.sh artifacts/bodystack-1.0.0
 ```
 
-The first command builds the image and puts the package in `artifacts/bodystack-1.0.0`. The version and the public host name are filled in there, so neither is in the repository. The second tries the package on a stand-in for the server, and takes about five minutes. It includes a restart of the whole server. With an earlier package as its second argument, it tries the update from that release instead, and going back to it.
+The first command builds the image and puts the package in `artifacts/bodystack-1.0.0`. The version and the public host name are filled in there, so neither is in the repository. The second tries the package on a stand-in for the server, and takes about five minutes. It includes a restart of the whole server. With an earlier package as its second argument, it tries the update from that release instead, and going back to it. GitHub Actions does that with the release that runs in production; change it in `ci.yml` after every deployment.
 
 | File | Purpose |
 | --- | --- |

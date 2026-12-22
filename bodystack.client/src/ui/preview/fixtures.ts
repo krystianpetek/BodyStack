@@ -1,4 +1,4 @@
-import type { Burned, DayView, Eaten, Meal, MonthDay, MonthView, Workout } from '../../api/contract'
+import type { Burned, DayView, Eaten, HistoryImport, Meal, MonthDay, MonthView, Sleep, Workout } from '../../api/contract'
 import { addDays } from '../shared/dates'
 
 /** Made-up data for the preview page and the tests. None of it comes from a real person. */
@@ -17,12 +17,14 @@ export function meal(key: string, kcal: number, items: Meal['items'] = [], name 
 }
 
 export function workout(changes: Partial<Workout> = {}): Workout {
+  const kcal = changes.kcal ?? 980
   return {
     id: 'run',
     type: 'running',
     startTime: '2026-12-21T17:10:00+01:00',
     durationSeconds: 4500,
-    kcal: 980,
+    kcal,
+    wholeKcal: kcal || null,
     distanceMeters: 14200,
     ascentMeters: 96,
     avgHeartRate: 151,
@@ -44,8 +46,91 @@ export function eaten(meals: Meal[]): Eaten {
 }
 
 export function burned(resting: number, dailyMovement: number, workouts: Workout[] = []): Burned {
-  const kcal = workouts.reduce((sum, workout) => sum + workout.kcal, resting + dailyMovement)
-  return { kcal, resting, dailyMovement, workouts }
+  const inWorkouts = workouts.reduce((sum, workout) => sum + workout.kcal, 0)
+  const overlap = Math.round(inWorkouts * 0.6)
+  const inSamples = dailyMovement + overlap
+  return {
+    kcal: resting + dailyMovement + inWorkouts,
+    resting,
+    dailyMovement,
+    workouts,
+    inSamples,
+    inWorkouts,
+    countedTwice: inSamples + inWorkouts,
+    overlap,
+    restingPerDay: 0,
+    restingSeconds: 0,
+    from: '',
+    to: '',
+    samples: [],
+  }
+}
+
+/** Places the energy of a day in time: movement from seven in the morning, and the overlap during workouts. */
+function inTime(burned: Burned, date: string, asOf: string | null): Burned {
+  const from = `${date}T00:00:00+01:00`
+  const to = asOf ?? `${addDays(date, 1)}T00:00:00+01:00`
+  const passed = (Date.parse(to) - Date.parse(from)) / 1000
+  // The same workout is used on several days, so give it the right date.
+  const workouts = burned.workouts.map(item => ({ ...item, startTime: date + item.startTime.slice(10) }))
+  const spans = workouts
+    .filter(({ kcal }) => kcal > 0)
+    .map(({ startTime, durationSeconds }) => {
+      const start = (Date.parse(startTime) - Date.parse(from)) / 1000
+      return [start, Math.min(passed, start + durationSeconds)]
+    })
+
+  const times = Array.from({ length: Math.ceil(passed / 600) }, (_, index) => {
+    const at = index * 600
+    const seconds = Math.min(600, passed - at)
+    const covered = spans.reduce((sum, [start, end]) => sum + Math.max(0, Math.min(at + seconds, end) - Math.max(at, start)), 0)
+    const during = Math.min(seconds, covered)
+    const isAwake = at >= Math.min(7 * 3600, passed / 2) && at < 23 * 3600
+    return { at, seconds, during, outside: isAwake ? (seconds - during) * (1 + ((index * 7) % 5)) : 0 }
+  })
+  const share = (part: number, whole: number, kcal: number) => (whole > 0 ? (part / whole) * kcal : 0)
+  const total = (name: 'during' | 'outside') => times.reduce((sum, time) => sum + time[name], 0)
+
+  const restingSeconds = passed - spans.reduce((sum, [start, end]) => sum + end - start, 0)
+  return {
+    ...burned,
+    workouts,
+    from,
+    to,
+    restingSeconds,
+    restingPerDay: Math.round((burned.resting * 86400) / restingSeconds),
+    samples: times.map(({ at, seconds, during, outside }) => {
+      const duringWorkouts = share(during, total('during'), burned.overlap)
+      return { at, seconds, duringWorkouts, kcal: duringWorkouts + share(outside, total('outside'), burned.dailyMovement) }
+    }),
+  }
+}
+
+export function sleep(nightMinutes: number, napMinutes = 0, changes: Partial<Sleep> = {}): Sleep {
+  const [deep, rem, awake] = [0.24, 0.21, 0.05].map(part => Math.round(nightMinutes * part))
+  const night: Sleep['parts'] = [
+    { kind: 'deep', minutes: deep },
+    { kind: 'light', minutes: nightMinutes - deep - rem - awake },
+    { kind: 'rem', minutes: rem },
+    { kind: 'awake', minutes: awake },
+  ]
+  return {
+    seconds: (nightMinutes + napMinutes) * 60,
+    nightSeconds: nightMinutes * 60,
+    napSeconds: napMinutes * 60,
+    minutes: nightMinutes + napMinutes,
+    parts: napMinutes > 0 ? [...night, { kind: 'nap', minutes: napMinutes }] : night,
+    awakeOutsideMinutes: null,
+    sessions: [
+      { start: '2026-12-20T22:50:00+01:00', end: '2026-12-21T06:30:00+01:00', isNap: false },
+      ...(napMinutes > 0
+        ? [{ start: '2026-12-21T14:00:00+01:00', end: '2026-12-21T14:30:00+01:00', isNap: true }]
+        : []),
+    ],
+    avgHrv: 61,
+    lowestHeartRate: 46,
+    ...changes,
+  }
 }
 
 const usualMeals = [
@@ -80,7 +165,7 @@ export function day(changes: Partial<DayView> = {}): DayView {
     asOf: null,
     eaten: eaten(usualMeals),
     burned: burned(1720, 610, [workout()]),
-    sleep: { seconds: 27600, nightSeconds: 27600, napSeconds: 0 },
+    sleep: sleep(460),
     recentNights: [26100, 25440, null, 24900, 26760, 29700, 27600].map((seconds, index) => ({
       date: addDays(date, index - 6),
       seconds,
@@ -88,21 +173,25 @@ export function day(changes: Partial<DayView> = {}): DayView {
     balance: null,
     ...changes,
   }
-  if (result.burned) {
-    // The same workout is used on several days, so give it the right date.
-    const workouts = result.burned.workouts.map(item => ({ ...item, startTime: date + item.startTime.slice(10) }))
-    result.burned = { ...result.burned, workouts }
-  }
+  if (result.burned) result.burned = inTime(result.burned, date, result.asOf)
   if (result.state === 'complete' && result.eaten && result.burned) {
     result.balance = result.eaten.kcal - result.burned.kcal
   }
   return result
 }
 
-const ride = workout({ id: 'ride', type: 'cycling', kcal: 640, distanceMeters: 31000, durationSeconds: 5400 })
+const ride = workout({
+  id: 'ride',
+  type: 'cycling',
+  startTime: '2026-12-21T08:20:00+01:00',
+  kcal: 640,
+  distanceMeters: 31000,
+  durationSeconds: 5400,
+})
 const gym = workout({
   id: 'gym',
   type: 'gym',
+  startTime: '2026-12-21T12:45:00+01:00',
   kcal: 210,
   distanceMeters: null,
   ascentMeters: null,
@@ -189,11 +278,11 @@ export const days = {
   workoutPastMidnight: day({
     date: '2026-12-12',
     burned: burned(1720, 720, [
-      workout({ type: 'hiking', kcal: 1100, startTime: '2026-12-12T21:30:00+01:00', durationSeconds: 16200 }),
+      workout({ type: 'hiking', kcal: 1100, wholeKcal: 1980, startTime: '2026-12-12T21:30:00+01:00', durationSeconds: 16200 }),
     ]),
   }),
   withoutSleep: day({ date: '2026-12-11', ...noNight }),
-  withNap: day({ date: '2026-12-10', sleep: { seconds: 28800, nightSeconds: 27000, napSeconds: 1800 } }),
+  withNap: day({ date: '2026-12-10', sleep: sleep(450, 30) }),
   extreme: day({
     date: '2026-12-05',
     eaten: eaten([
@@ -311,4 +400,28 @@ export const months = {
     balances: Array<null>(31).fill(null),
     pending: Array.from({ length: 31 }, (_, index) => index + 1),
   }),
+}
+
+export const historyImports = {
+  none: historyImport({ status: 'none' }),
+  running: historyImport({ status: 'running', month: '2026-03', daysDone: 12, daysTotal: 31, monthsDone: 9, monthsTotal: 38 }),
+  looking: historyImport({ status: 'running', month: '2023-09', daysDone: 4, daysTotal: 30, monthsDone: 39 }),
+  stopped: historyImport({ status: 'stopped', month: '2026-03', daysDone: 12, daysTotal: 31, monthsDone: 9, monthsTotal: 38 }),
+  failed: historyImport({ status: 'failed', month: '2026-03', daysDone: 12, daysTotal: 31, error: 'service_unavailable' }),
+  finished: historyImport({ status: 'finished', firstWatchDate: '2023-11-04', firstMealDate: '2025-02-17' }),
+}
+
+function historyImport(changes: Partial<HistoryImport>): HistoryImport {
+  return {
+    status: 'none',
+    month: null,
+    daysDone: 0,
+    daysTotal: 0,
+    monthsDone: 0,
+    monthsTotal: null,
+    firstWatchDate: null,
+    firstMealDate: null,
+    error: null,
+    ...changes,
+  }
 }

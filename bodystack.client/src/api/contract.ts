@@ -30,6 +30,8 @@ export interface Workout {
   durationSeconds: number
   /** Only the part that belongs to this day. 0 when the watch recorded no calories. */
   kcal: number
+  /** The number on the watch. More than `kcal` when the workout ran past midnight or overlapped with another one. */
+  wholeKcal: number | null
   distanceMeters: number | null
   ascentMeters: number | null
   avgHeartRate: number | null
@@ -40,6 +42,45 @@ export interface Burned {
   resting: number
   dailyMovement: number
   workouts: Workout[]
+  /** All movement in the samples, also during workouts. */
+  inSamples: number
+  inWorkouts: number
+  /** Samples and workouts simply added together. */
+  countedTwice: number
+  /** The part of the samples that workouts already cover. */
+  overlap: number
+  /** Resting energy for 24 hours, and the time outside workouts for which it counts. */
+  restingPerDay: number
+  restingSeconds: number
+  /** The time the numbers cover, which for the current day ends now. */
+  from: string
+  to: string
+  samples: BurnedSample[]
+}
+
+export interface BurnedSample {
+  /** Seconds since `from`. */
+  at: number
+  seconds: number
+  kcal: number
+  /** The part of `kcal` that a workout already covers. */
+  duringWorkouts: number
+}
+
+export type SleepPartKind = 'deep' | 'light' | 'rem' | 'awake' | 'unknown' | 'nap'
+
+export interface Sleep {
+  seconds: number
+  nightSeconds: number
+  napSeconds: number
+  /** `seconds` in whole minutes, which the parts add up to exactly. */
+  minutes: number
+  parts: { kind: SleepPartKind; minutes: number }[]
+  /** Time awake that Suunto did not count into the night. */
+  awakeOutsideMinutes: number | null
+  sessions: { start: string; end: string; isNap: boolean }[]
+  avgHrv: number | null
+  lowestHeartRate: number | null
 }
 
 export interface DayView {
@@ -50,7 +91,7 @@ export interface DayView {
   asOf: string | null
   eaten: Eaten | null
   burned: Burned | null
-  sleep: { seconds: number; nightSeconds: number; napSeconds: number } | null
+  sleep: Sleep | null
   /** Seven nights ending with this day, oldest first. */
   recentNights: { date: string; seconds: number | null }[]
   /** Set only for complete days. */
@@ -95,6 +136,23 @@ export interface RecalculationProgress {
   month: string
   done: number
   total: number
+  error: string | null
+}
+
+export type HistoryImportStatus = 'none' | 'running' | 'stopped' | 'failed' | 'finished'
+
+/** How far fetching the whole history is. It goes back in time, one day after another. */
+export interface HistoryImport {
+  status: HistoryImportStatus
+  /** The month being fetched. */
+  month: string | null
+  daysDone: number
+  daysTotal: number
+  monthsDone: number
+  /** Null when nobody knows how many are left. */
+  monthsTotal: number | null
+  firstWatchDate: string | null
+  firstMealDate: string | null
   error: string | null
 }
 
