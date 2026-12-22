@@ -8,9 +8,6 @@ using BodyStack.Server.Integrations.Fitatu;
 
 namespace BodyStack.Server.Application.Fitatu;
 
-/// <summary>
-/// Use case for retrieving a single day's data from Fitatu with streaming support
-/// </summary>
 public sealed class FitatuGetDayUseCase
 {
     private readonly IFitatuSessionRepository _sessions;
@@ -27,9 +24,6 @@ public sealed class FitatuGetDayUseCase
         _calculator = calculator;
     }
 
-    /// <summary>
-    /// Executes the use case and returns result as a reactive observable
-    /// </summary>
     public IObservable<DayComputedResult> Execute(DateOnly date, CancellationToken cancellationToken = default)
     {
         return Observable.Create<DayComputedResult>(async (observer, ct) =>
@@ -49,17 +43,30 @@ public sealed class FitatuGetDayUseCase
                     .Select(json => _calculator.Compute(json))
                     .Subscribe(
                         result => observer.OnNext(result),
-                        error => observer.OnError(error),
+                        error =>
+                        {
+                            if (error is UnauthorizedIntegrationException)
+                            {
+                                RefreshAndRetryAsync(session, date, observer, linkedCts.Token)
+                                    .ContinueWith(t =>
+                                    {
+                                        if (t.IsFaulted)
+                                            observer.OnError(t.Exception!.InnerException ?? t.Exception);
+                                    }, TaskContinuationOptions.ExecuteSynchronously);
+                            }
+                            else
+                            {
+                                observer.OnError(error);
+                            }
+                        },
                         () => observer.OnCompleted());
                 
-                // Wait for completion or cancellation
                 try
                 {
                     await Task.Delay(Timeout.Infinite, linkedCts.Token);
                 }
                 catch (OperationCanceledException)
                 {
-                    // Expected when cancelled or completed
                 }
             }
             catch (OperationCanceledException)
@@ -79,11 +86,62 @@ public sealed class FitatuGetDayUseCase
         });
     }
 
-    /// <summary>
-    /// Executes the use case asynchronously (legacy compatibility)
-    /// </summary>
+    private async Task RefreshAndRetryAsync(
+        FitatuSessionDto session,
+        DateOnly date,
+        IObserver<DayComputedResult> observer,
+        CancellationToken cancellationToken)
+    {
+        var loginResult = await _fitatuClient.RefreshTokenAsync(
+            session.FitatuUserId, session.RefreshToken, cancellationToken)
+            .FirstAsync().ToTask(cancellationToken);
+
+        await _sessions.UpsertAsync(
+            session.FitatuUserId, loginResult.Token, loginResult.RefreshToken, cancellationToken);
+
+        var refreshedSession = session with
+        {
+            Token = loginResult.Token,
+            RefreshToken = loginResult.RefreshToken
+        };
+
+        _fitatuClient.GetDietAndActivityPlanDayAsync(
+            refreshedSession.FitatuUserId, date, refreshedSession.Token, cancellationToken)
+            .Select(json => _calculator.Compute(json))
+            .Subscribe(
+                result => observer.OnNext(result),
+                error => observer.OnError(error),
+                () => observer.OnCompleted());
+    }
+
     public async Task<DayComputedResult> ExecuteAsync(DateOnly date, CancellationToken cancellationToken = default)
     {
-        return await Execute(date, cancellationToken).FirstAsync().ToTask(cancellationToken);
+        var session = await _sessions.GetLatestAsync(cancellationToken)
+            ?? throw new FitatuSessionNotFoundException(null);
+
+        try
+        {
+            return await FetchDayDataAsync(session.FitatuUserId, date, session.Token, cancellationToken);
+        }
+        catch (UnauthorizedIntegrationException)
+        {
+            var loginResult = await _fitatuClient.RefreshTokenAsync(
+                session.FitatuUserId, session.RefreshToken, cancellationToken)
+                .FirstAsync().ToTask(cancellationToken);
+
+            await _sessions.UpsertAsync(
+                session.FitatuUserId, loginResult.Token, loginResult.RefreshToken, cancellationToken);
+
+            return await FetchDayDataAsync(
+                session.FitatuUserId, date, loginResult.Token, cancellationToken);
+        }
+    }
+
+    private async Task<DayComputedResult> FetchDayDataAsync(
+        string userId, DateOnly date, string token, CancellationToken cancellationToken)
+    {
+        var json = await _fitatuClient.GetDietAndActivityPlanDayAsync(userId, date, token, cancellationToken)
+            .FirstAsync().ToTask(cancellationToken);
+        return _calculator.Compute(json);
     }
 }

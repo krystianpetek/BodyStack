@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.IO.Compression;
 using System.Reactive.Linq;
@@ -12,6 +13,7 @@ namespace BodyStack.Server.Application.Suunto;
 
 public sealed class SuuntoGetDailySleepSummaryUseCase
 {
+    private static readonly ConcurrentDictionary<string, SemaphoreSlim> _fileLocks = new();
     private readonly ISuuntoSleepExportClient _client;
     private readonly IMemoryCache _cache;
     private readonly ILogger<SuuntoGetDailySleepSummaryUseCase> _logger;
@@ -97,29 +99,41 @@ public sealed class SuuntoGetDailySleepSummaryUseCase
         var dataPath = Path.Combine(cacheDir, $"{cacheFilePrefix}-{tokenHash}.ndjson");
         var metaPath = Path.Combine(cacheDir, $"{cacheFilePrefix}-{tokenHash}.meta");
 
-        if (TryUseFileCache(metaPath, dataPath, ttl))
+        var semaphore = _fileLocks.GetOrAdd($"{cacheFilePrefix}-{tokenHash}", _ => new SemaphoreSlim(1, 1));
+        await semaphore.WaitAsync(cancellationToken);
+        try
         {
-            return File.OpenRead(dataPath);
+            if (TryUseFileCache(metaPath, dataPath, ttl))
+            {
+                return new FileStream(dataPath, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, FileOptions.SequentialScan);
+            }
+
+            using var resp = await fetch(sttAuthorization, cancellationToken);
+            if (!resp.IsSuccessStatusCode)
+            {
+                var body = await SafeReadBodyAsync(resp, cancellationToken);
+                throw new InvalidOperationException($"Suunto {cacheFilePrefix} export failed: {(int)resp.StatusCode} {resp.ReasonPhrase}. {body}");
+            }
+
+            await using var networkStream = await resp.Content.ReadAsStreamAsync(cancellationToken);
+            await using var decoded = await TryDecodeContentAsync(resp, networkStream, cancellationToken);
+
+            var tmpPath = dataPath + ".tmp";
+            await using (var fs = new FileStream(tmpPath, FileMode.Create, FileAccess.Write, FileShare.None, 4096, FileOptions.WriteThrough))
+            {
+                await decoded.CopyToAsync(fs, cancellationToken);
+            }
+
+            File.Move(tmpPath, dataPath, overwrite: true);
+
+            await File.WriteAllTextAsync(metaPath, DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture), cancellationToken);
+        }
+        finally
+        {
+            semaphore.Release();
         }
 
-        using var resp = await fetch(sttAuthorization, cancellationToken);
-        if (!resp.IsSuccessStatusCode)
-        {
-            var body = await SafeReadBodyAsync(resp, cancellationToken);
-            throw new InvalidOperationException($"Suunto {cacheFilePrefix} export failed: {(int)resp.StatusCode} {resp.ReasonPhrase}. {body}");
-        }
-
-        await using var networkStream = await resp.Content.ReadAsStreamAsync(cancellationToken);
-        await using var decoded = await TryDecodeContentAsync(resp, networkStream, cancellationToken);
-
-        await using (var fs = File.Create(dataPath))
-        {
-            await decoded.CopyToAsync(fs, cancellationToken);
-        }
-
-        await File.WriteAllTextAsync(metaPath, DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture), cancellationToken);
-
-        return File.OpenRead(dataPath);
+        return new FileStream(dataPath, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, FileOptions.SequentialScan);
     }
 
     private async Task<IReadOnlyList<SuuntoDailySleepSummary>> AggregateAsync(

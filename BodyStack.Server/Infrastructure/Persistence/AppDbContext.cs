@@ -1,4 +1,5 @@
 using BodyStack.Server.Infrastructure.Persistence.Entities;
+using BodyStack.Server.Domain.Telegram;
 using Microsoft.EntityFrameworkCore;
 
 namespace BodyStack.Server.Infrastructure.Persistence;
@@ -11,6 +12,7 @@ public sealed class AppDbContext : DbContext
 
     public DbSet<FitatuSession> FitatuSessions => Set<FitatuSession>();
     public DbSet<MonthDaySummary> MonthDaySummaries => Set<MonthDaySummary>();
+    public DbSet<TelegramSettings> TelegramSettings => Set<TelegramSettings>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -41,6 +43,17 @@ public sealed class AppDbContext : DbContext
             entity.Property(x => x.Sugars).HasPrecision(18, 2);
             entity.Property(x => x.Salt).HasPrecision(18, 2);
             entity.Property(x => x.Status).IsRequired();
+            entity.Property(x => x.UpdatedAt).IsRequired();
+        });
+
+        modelBuilder.Entity<TelegramSettings>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.HasIndex(x => x.UserId).IsUnique();
+            entity.Property(x => x.UserId).IsRequired();
+            entity.Property(x => x.ChatId).IsRequired();
+            entity.Property(x => x.NotificationsEnabled).IsRequired();
+            entity.Property(x => x.CreatedAt).IsRequired();
             entity.Property(x => x.UpdatedAt).IsRequired();
         });
     }

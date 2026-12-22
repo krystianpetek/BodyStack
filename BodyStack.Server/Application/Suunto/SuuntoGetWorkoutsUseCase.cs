@@ -35,32 +35,77 @@ public sealed class SuuntoGetWorkoutsUseCase
         CancellationToken cancellationToken = default)
     {
         var tokenHash = HashToken(sttAuthorization);
-        var cacheKey = $"suunto.workouts.{tokenHash}.{from?.ToString("yyyy-MM-dd") ?? "_"}.{to?.ToString("yyyy-MM-dd") ?? "_"}";
+        var cacheKey = $"suunto.workouts.all.{tokenHash}";
 
-        if (_cache.TryGetValue(cacheKey, out SuuntoWorkoutsResponse? cached) && cached is not null)
+        if (!_cache.TryGetValue(cacheKey, out IReadOnlyList<SuuntoWorkout>? allWorkouts) || allWorkouts is null)
+        {
+            var json = await _client.GetWorkoutsAsync(sttAuthorization, cancellationToken);
+            allWorkouts = ParseAllWorkouts(json);
+
+            _cache.Set(cacheKey, allWorkouts, new MemoryCacheEntryOptions
+            {
+                AbsoluteExpirationRelativeToNow = ttl
+            });
+
+            _logger.LogDebug("Fetched and cached {Count} workouts for {TokenHash}", allWorkouts.Count, tokenHash);
+        }
+        else
+        {
+            _logger.LogDebug("Returning cached workouts for {TokenHash}", tokenHash);
+        }
+
+        var filtered = FilterByDateRange(allWorkouts, from, to);
+
+        return new SuuntoWorkoutsResponse(
+            filtered,
+            filtered.Count,
+            filtered.Sum(w => w.Calories ?? 0));
+    }
+
+    public async Task<IReadOnlyList<SuuntoWorkout>> ExecuteAllAsync(
+        string sttAuthorization,
+        TimeSpan ttl,
+        CancellationToken cancellationToken = default)
+    {
+        var tokenHash = HashToken(sttAuthorization);
+        var cacheKey = $"suunto.workouts.all.{tokenHash}";
+
+        if (_cache.TryGetValue(cacheKey, out IReadOnlyList<SuuntoWorkout>? cached) && cached is not null)
         {
             _logger.LogDebug("Returning cached workouts for {TokenHash}", tokenHash);
             return cached;
         }
 
         var json = await _client.GetWorkoutsAsync(sttAuthorization, cancellationToken);
+        var workouts = ParseAllWorkouts(json);
 
-        var workouts = ParseWorkouts(json, from, to);
-
-        var response = new SuuntoWorkoutsResponse(
-            workouts,
-            workouts.Count,
-            workouts.Sum(w => w.Calories ?? 0));
-
-        _cache.Set(cacheKey, response, new MemoryCacheEntryOptions
+        _cache.Set(cacheKey, workouts, new MemoryCacheEntryOptions
         {
             AbsoluteExpirationRelativeToNow = ttl
         });
 
-        return response;
+        return workouts;
     }
 
-    private IReadOnlyList<SuuntoWorkout> ParseWorkouts(JsonDocument json, DateOnly? from, DateOnly? to)
+    internal static IReadOnlyList<SuuntoWorkout> FilterByDateRange(
+        IReadOnlyList<SuuntoWorkout> workouts, DateOnly? from, DateOnly? to)
+    {
+        if (from is null && to is null)
+            return workouts;
+
+        return workouts
+            .Where(w =>
+            {
+                var workoutDate = DateOnly.FromDateTime(w.StartTime.LocalDateTime.Date);
+                if (from.HasValue && workoutDate < from.Value) return false;
+                if (to.HasValue && workoutDate > to.Value) return false;
+                return true;
+            })
+            .OrderByDescending(w => w.StartTime)
+            .ToArray();
+    }
+
+    private IReadOnlyList<SuuntoWorkout> ParseAllWorkouts(JsonDocument json)
     {
         var workouts = new List<SuuntoWorkout>();
 
@@ -74,14 +119,7 @@ public sealed class SuuntoGetWorkoutsUseCase
         {
             try
             {
-                var workout = ParseWorkout(element);
-
-                // Filter by date if specified
-                var workoutDate = DateOnly.FromDateTime(workout.StartTime.LocalDateTime.Date);
-                if (from.HasValue && workoutDate < from.Value) continue;
-                if (to.HasValue && workoutDate > to.Value) continue;
-
-                workouts.Add(workout);
+                workouts.Add(ParseWorkout(element));
             }
             catch (Exception ex)
             {
@@ -167,7 +205,7 @@ public sealed class SuuntoGetWorkoutsUseCase
                     if (ext.TryGetProperty("maxTemperature", out var maxTempEl))
                         maxTemp = maxTempEl.GetDouble();
                     if (ext.TryGetProperty("feeling", out var feelEl) && feelEl.ValueKind != JsonValueKind.Null)
-                        feeling = feelEl.GetString();
+                        feeling = feelEl.ValueKind == JsonValueKind.String ? feelEl.GetString() : feelEl.GetDouble().ToString(CultureInfo.InvariantCulture);
                     break;
             }
         }

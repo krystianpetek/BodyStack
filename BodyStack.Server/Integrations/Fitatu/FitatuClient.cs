@@ -1,7 +1,9 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Reactive;
 using System.Reactive.Linq;
 using System.Text.Json;
+using BodyStack.Server.Domain.Exceptions;
 using Microsoft.Extensions.Options;
 using BodyStack.Server.Infrastructure.Http.Resilience;
 
@@ -81,10 +83,59 @@ public sealed class FitatuClient : IFitatuClient
                 request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
                 using var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, innerCt);
+
+                if (response.StatusCode == HttpStatusCode.Unauthorized)
+                {
+                    throw new UnauthorizedIntegrationException("Fitatu", 401);
+                }
+
                 response.EnsureSuccessStatusCode();
 
                 await using var responseStream = await response.Content.ReadAsStreamAsync(innerCt);
                 return await JsonDocument.ParseAsync(responseStream, cancellationToken: innerCt);
+            }, ct);
+        });
+    }
+
+    public IObservable<FitatuLoginResult> RefreshTokenAsync(
+        string userId,
+        string refreshToken,
+        CancellationToken cancellationToken = default)
+    {
+        return Observable.FromAsync(async ct =>
+        {
+            var policy = ResiliencePolicyFactory.CreateStreamingPolicy();
+            
+            return await policy.ExecuteAsync(async innerCt =>
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Post, "/api/token/refresh")
+                {
+                    Content = new FormUrlEncodedContent(
+                    [
+                        new KeyValuePair<string, string>("_user_id", userId),
+                        new KeyValuePair<string, string>("refresh_token", refreshToken),
+                    ])
+                };
+
+                request.Headers.TryAddWithoutValidation("api-key", _options.ApiKey);
+                request.Headers.TryAddWithoutValidation("api-secret", _options.ApiSecret ?? string.Empty);
+
+                using var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, innerCt);
+                response.EnsureSuccessStatusCode();
+
+                await using var responseStream = await response.Content.ReadAsStreamAsync(innerCt);
+                using var json = await JsonDocument.ParseAsync(responseStream, cancellationToken: innerCt);
+
+                var root = json.RootElement;
+                var authToken = root.TryGetProperty("token", out var tokenElement) ? tokenElement.GetString() : null;
+                var newRefreshToken = root.TryGetProperty("refresh_token", out var refreshTokenElement) ? refreshTokenElement.GetString() : null;
+
+                if (string.IsNullOrWhiteSpace(authToken) || string.IsNullOrWhiteSpace(newRefreshToken))
+                {
+                    throw new InvalidOperationException("Fitatu token refresh response did not contain token and refresh_token.");
+                }
+
+                return new FitatuLoginResult(authToken, newRefreshToken);
             }, ct);
         });
     }

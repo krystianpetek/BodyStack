@@ -10,6 +10,11 @@ using BodyStack.Server.Application.Suunto;
 using BodyStack.Server.Integrations.Suunto;
 using BodyStack.Server.Domain.Services;
 using BodyStack.Server.Security;
+using BodyStack.Server.Application.Telegram;
+using BodyStack.Server.Infrastructure.Integrations.TelegramBot;
+using BodyStack.Server.Api.Telegram;
+using BodyStack.Server.Application.Tracking;
+using BodyStack.Server.Integrations.Notion;
 
 namespace BodyStack.Server;
 
@@ -84,7 +89,39 @@ public class Program
         
         // Suunto User Profile
         builder.Services.AddHttpClient<ISuuntoUserClient, SuuntoUserClient>();
+
+        // Tracking (daily export + weekly export + Notion sync)
+        builder.Services.AddScoped<GenerateDailyTrackingExportUseCase>();
+        builder.Services.AddScoped<GenerateWeeklyTrackingExportUseCase>();
+        builder.Services.AddScoped<SyncDailyTrackingToNotionUseCase>();
+
+        // Notion
+        builder.Services.AddOptions<NotionOptions>()
+            .Bind(builder.Configuration.GetSection("Notion"))
+            .Validate(o => !string.IsNullOrWhiteSpace(o.ApiKey), "Notion:ApiKey is required")
+            .Validate(o => !string.IsNullOrWhiteSpace(o.DatabaseId), "Notion:DatabaseId is required")
+            .ValidateOnStart();
+        builder.Services.AddHttpClient<INotionClient, NotionClient>();
         builder.Services.AddScoped<SuuntoGetUserProfileUseCase>();
+
+        // Telegram
+        builder.Services.AddScoped<ITelegramSettingsRepository, TelegramSettingsRepository>();
+        builder.Services.AddScoped<GenerateDailyReportUseCase>();
+        
+        var telegramToken = builder.Configuration["Telegram:BotToken"];
+        if (!string.IsNullOrWhiteSpace(telegramToken))
+        {
+            builder.Services.AddSingleton<ITelegramMessagingClient>(sp =>
+            {
+                var options = new TelegramMessagingOptions { BotToken = telegramToken };
+                return new TelegramMessagingClient(options, sp.GetRequiredService<ILogger<TelegramMessagingClient>>());
+            });
+            builder.Services.AddHostedService<DailyReportScheduler>();
+        }
+        else
+        {
+            builder.Services.AddSingleton<ITelegramMessagingClient, NullTelegramMessagingClient>();
+        }
 
         // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
         builder.Services.AddOpenApi();
@@ -181,6 +218,10 @@ public class Program
                 {
                     return Results.Unauthorized();
                 }
+                catch (UnauthorizedIntegrationException)
+                {
+                    return Results.Unauthorized();
+                }
                 catch (Exception ex)
                 {
                     return Results.Problem(ex.Message);
@@ -199,6 +240,10 @@ public class Program
                     return Results.Accepted();
                 }
                 catch (FitatuSessionNotFoundException)
+                {
+                    return Results.Unauthorized();
+                }
+                catch (UnauthorizedIntegrationException)
                 {
                     return Results.Unauthorized();
                 }
@@ -273,6 +318,10 @@ public class Program
                 {
                     return Results.Unauthorized();
                 }
+                catch (UnauthorizedIntegrationException)
+                {
+                    return Results.Unauthorized();
+                }
             })
             .WithName("FitatuExportDayCsv");
 
@@ -291,6 +340,10 @@ public class Program
                     return Results.Conflict(new { error = ex.Message, missingDays = ex.MissingDays });
                 }
                 catch (FitatuSessionNotFoundException)
+                {
+                    return Results.Unauthorized();
+                }
+                catch (UnauthorizedIntegrationException)
                 {
                     return Results.Unauthorized();
                 }
@@ -541,6 +594,120 @@ public class Program
                 }
             })
             .WithName("SuuntoUserProfile");
+
+// Telegram endpoints
+        app.MapTelegramEndpoints();
+
+        // Tracking endpoints
+        app.MapGet("/api/tracking/export", async (
+                HttpRequest request,
+                string? from,
+                string? to,
+                string? format,
+                GenerateDailyTrackingExportUseCase useCase,
+                CancellationToken cancellationToken) =>
+            {
+                if (!request.Headers.TryGetValue("sttauthorization", out var authHeader) || string.IsNullOrWhiteSpace(authHeader.ToString()))
+                {
+                    return Results.Unauthorized();
+                }
+
+                var fromDate = string.IsNullOrWhiteSpace(from) ? DateOnly.FromDateTime(DateTimeOffset.UtcNow.Date.AddDays(-14)) : DateOnly.ParseExact(from, "yyyy-MM-dd");
+                var toDate = string.IsNullOrWhiteSpace(to) ? DateOnly.FromDateTime(DateTimeOffset.UtcNow.Date) : DateOnly.ParseExact(to, "yyyy-MM-dd");
+
+                try
+                {
+                    var entries = await useCase.ExecuteAsync(authHeader.ToString(), fromDate, toDate, cancellationToken);
+
+                    if (string.Equals(format, "csv", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var csv = DailyTrackingCsvBuilder.BuildCsv(entries);
+                        return Results.Text(csv, "text/csv");
+                    }
+
+                    var response = entries.Select(e => new Api.Tracking.DailyTrackingResponse(
+                        e.Date, e.Steps, e.Calories, e.Burned, e.SleepHours, e.Bodyweight, e.Note)).ToArray();
+                    return Results.Ok(response);
+                }
+                catch (Exception ex)
+                {
+                    return Results.Problem(ex.Message);
+                }
+            })
+            .WithName("TrackingExport");
+
+        app.MapGet("/api/tracking/export-weekly", async (
+                HttpRequest request,
+                string? from,
+                string? to,
+                string? format,
+                GenerateWeeklyTrackingExportUseCase useCase,
+                CancellationToken cancellationToken) =>
+            {
+                if (!request.Headers.TryGetValue("sttauthorization", out var authHeader) || string.IsNullOrWhiteSpace(authHeader.ToString()))
+                {
+                    return Results.Unauthorized();
+                }
+
+                // Default: last 8 full ISO weeks up to current week
+                var today = DateOnly.FromDateTime(DateTimeOffset.UtcNow.Date);
+                var defaultFrom = GenerateWeeklyTrackingExportUseCase.SnapToMonday(today.AddDays(-7 * 8));
+                var defaultTo = GenerateWeeklyTrackingExportUseCase.SnapToSunday(today);
+
+                var fromDate = string.IsNullOrWhiteSpace(from) ? defaultFrom : DateOnly.ParseExact(from, "yyyy-MM-dd");
+                var toDate = string.IsNullOrWhiteSpace(to) ? defaultTo : DateOnly.ParseExact(to, "yyyy-MM-dd");
+
+                try
+                {
+                    var entries = await useCase.ExecuteAsync(authHeader.ToString(), fromDate, toDate, cancellationToken);
+
+                    if (string.Equals(format, "csv", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var csv = WeeklyTrackingCsvBuilder.BuildCsv(entries);
+                        return Results.Text(csv, "text/csv");
+                    }
+
+                    var response = entries.Select(e => new Api.Tracking.WeeklyTrackingResponse(
+                        e.WeekStart, e.WeekEnd, e.IsoYear, e.IsoWeek, e.DaysWithData,
+                        e.TotalSteps, e.AvgSteps,
+                        e.TotalCaloriesEaten, e.AvgCaloriesEaten,
+                        e.TotalCaloriesBurned, e.AvgCaloriesBurned,
+                        e.TotalSleepHours, e.AvgSleepHours)).ToArray();
+                    return Results.Ok(response);
+                }
+                catch (Exception ex)
+                {
+                    return Results.Problem(ex.Message);
+                }
+            })
+            .WithName("TrackingWeeklyExport");
+
+        app.MapPost("/api/notion/sync", async (
+                HttpRequest request,
+                string? from,
+                string? to,
+                SyncDailyTrackingToNotionUseCase useCase,
+                CancellationToken cancellationToken) =>
+            {
+                if (!request.Headers.TryGetValue("sttauthorization", out var authHeader) || string.IsNullOrWhiteSpace(authHeader.ToString()))
+                {
+                    return Results.Unauthorized();
+                }
+
+                var fromDate = string.IsNullOrWhiteSpace(from) ? DateOnly.FromDateTime(DateTimeOffset.UtcNow.Date.AddDays(-14)) : DateOnly.ParseExact(from, "yyyy-MM-dd");
+                var toDate = string.IsNullOrWhiteSpace(to) ? DateOnly.FromDateTime(DateTimeOffset.UtcNow.Date) : DateOnly.ParseExact(to, "yyyy-MM-dd");
+
+                try
+                {
+                    var synced = await useCase.ExecuteAsync(authHeader.ToString(), fromDate, toDate, cancellationToken);
+                    return Results.Ok(new { synced });
+                }
+                catch (Exception ex)
+                {
+                    return Results.Problem(ex.Message);
+                }
+            })
+            .WithName("NotionSync");
 
         app.Run();
     }

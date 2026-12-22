@@ -10,6 +10,7 @@ import {
 import { useIntegrationsAuth } from '../../hooks/useIntegrationsAuth'
 import { SuuntoWorkoutList } from '../../components/suunto/SuuntoWorkoutList'
 import { DailySummaryWithWorkouts } from '../../components/suunto/DailySummaryWithWorkouts'
+import { TrackingExport } from '../../components/tracking/TrackingExport'
 
 export default function SuuntoPage() {
   const auth = useIntegrationsAuth()
@@ -206,6 +207,11 @@ export default function SuuntoPage() {
       <div className="mt-8">
         <h3 className="text-lg font-semibold mb-4">Workouts</h3>
         <SuuntoWorkoutList />
+      </div>
+
+      {/* Tracking Export */}
+      <div className="mt-8">
+        <TrackingExport />
       </div>
     </div>
   )

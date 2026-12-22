@@ -36,10 +36,26 @@ public interface IFitatuClient
     /// <param name="cancellationToken">Cancellation token to cancel the operation</param>
     /// <returns>Observable containing the JSON document with diet and activity data</returns>
     /// <exception cref="ArgumentException">Thrown when userId or token is empty</exception>
-    /// <exception cref="HttpRequestException">Thrown when HTTP request fails</exception>
+    /// <exception cref="UnauthorizedIntegrationException">Thrown when the auth token has expired (HTTP 401)</exception>
+    /// <exception cref="HttpRequestException">Thrown when HTTP request fails with a non-401 error</exception>
     IObservable<JsonDocument> GetDietAndActivityPlanDayAsync(
         string userId,
         DateOnly date,
         string token,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Refreshes an expired authentication token using a refresh token
+    /// </summary>
+    /// <param name="userId">Fitatu user ID</param>
+    /// <param name="refreshToken">The refresh token obtained during login</param>
+    /// <param name="cancellationToken">Cancellation token to cancel the operation</param>
+    /// <returns>Observable containing the login result with new token and refresh token</returns>
+    /// <exception cref="ArgumentException">Thrown when userId or refreshToken is empty</exception>
+    /// <exception cref="HttpRequestException">Thrown when HTTP request fails</exception>
+    /// <exception cref="InvalidOperationException">Thrown when refresh response is invalid</exception>
+    IObservable<FitatuLoginResult> RefreshTokenAsync(
+        string userId,
+        string refreshToken,
         CancellationToken cancellationToken = default);
 }

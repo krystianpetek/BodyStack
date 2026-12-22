@@ -121,7 +121,8 @@ public sealed class SuuntoGetDailyActivitySummaryUseCase
     {
         using var sr = new StreamReader(ndjsonStream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true, bufferSize: 64 * 1024, leaveOpen: true);
 
-        var map = new Dictionary<DateOnly, Accumulator>();
+        var rawByDate = new Dictionary<DateOnly, List<SuuntoActivityEntry>>();
+
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -144,35 +145,52 @@ public sealed class SuuntoGetDailyActivitySummaryUseCase
             if (from.HasValue && date < from.Value) continue;
             if (to.HasValue && date > to.Value) continue;
 
-            if (!map.TryGetValue(date, out var acc))
+            if (!rawByDate.TryGetValue(date, out var list))
             {
-                acc = new Accumulator();
-                map[date] = acc;
+                list = new List<SuuntoActivityEntry>();
+                rawByDate[date] = list;
             }
 
-            acc.Samples++;
+            list.Add(entry);
+        }
 
-            if (entry.EntryData.StepCount is int steps)
-            {
-                acc.Steps += steps;
-            }
+        var map = new Dictionary<DateOnly, Accumulator>();
 
-            if (entry.EntryData.EnergyConsumption is double energy)
-            {
-                // Convert joules to kcal (1 kcal = 4186 joules)
-                acc.Energy += energy / 4184.0;
-            }
+        foreach (var (date, entries) in rawByDate)
+        {
+            var deduped = entries
+                .GroupBy(e => e.Timestamp)
+                .Select(g => g.First())
+                .ToList();
 
-            if (entry.EntryData.Hr is double hr)
-            {
-                acc.HrSum += hr;
-                acc.HrCount++;
-            }
+            var acc = new Accumulator();
+            map[date] = acc;
 
-            if (entry.EntryData.Hrv is double hrv)
+            foreach (var entry in deduped)
             {
-                acc.HrvSum += hrv;
-                acc.HrvCount++;
+                acc.Samples++;
+
+                if (entry.EntryData.StepCount is int steps)
+                {
+                    acc.Steps += steps;
+                }
+
+                if (entry.EntryData.EnergyConsumption is double energy)
+                {
+                    acc.Energy += energy / 4184.0;
+                }
+
+                if (entry.EntryData.Hr is double hr)
+                {
+                    acc.HrSum += hr;
+                    acc.HrCount++;
+                }
+
+                if (entry.EntryData.Hrv is double hrv)
+                {
+                    acc.HrvSum += hrv;
+                    acc.HrvCount++;
+                }
             }
         }
 
