@@ -6,6 +6,8 @@
 set -euo pipefail
 umask 077
 
+# Always "return 0", never a bare "return": inside the EXIT trap, bash would return the status from before the trap.
+
 DOCKER=(sudo "--preserve-env=POSTGRES_PASSWORD,FITATU_API_SECRET" /snap/bin/docker)
 PROJECT=bodystack-prod
 LOCAL_URL=http://127.0.0.1:8013
@@ -67,7 +69,7 @@ sql() { in_database psql -U bodystack -X -q -t -A -v ON_ERROR_STOP=1 "$@" < /dev
 start_database() { compose "$1" up -d --wait --wait-timeout "$START_SECONDS" db; }
 
 start_version() {
-  compose "$1" up -d --wait --wait-timeout "$START_SECONDS" && return
+  compose "$1" up -d --wait --wait-timeout "$START_SECONDS" && return 0
   say "Wersja $1 nie uruchomiła się poprawnie. Ostatnie wpisy z jej dziennika:"
   local id
   if id=$(container app); then
@@ -87,7 +89,7 @@ check_local() {
   for _ in 1 2 3 4 5; do
     if [[ $(status_of /api/health) == 200 && $(status_of /) == 200 && $(status_of /api/account) == 401 ]]; then
       say "Aplikacja odpowiada poprawnie na serwerze."
-      return
+      return 0
     fi
     sleep 3
   done
@@ -102,7 +104,7 @@ check_public() {
   for _ in 1 2 3 4 5 6; do
     if works_publicly; then
       say "Adres https://$HOST działa."
-      return
+      return 0
     fi
     sleep 5
   done
@@ -133,9 +135,9 @@ unknown_migrations() {
 # Restores next to the working database and swaps them at the end, so a failed restore changes nothing.
 restore_database() {
   say "Przywracam bazę danych z kopii $1"
-  sql -d postgres -c 'DROP DATABASE IF EXISTS bodystack_restored' -c 'CREATE DATABASE bodystack_restored' || return 1
+  sql -d postgres -c 'SET client_min_messages = warning' -c 'DROP DATABASE IF EXISTS bodystack_restored' -c 'CREATE DATABASE bodystack_restored' || return 1
   in_database pg_restore -U bodystack --exit-on-error -d bodystack_restored < <(cat "$1") || return 1
-  sql -d postgres -c 'DROP DATABASE IF EXISTS bodystack_replaced' || return 1
+  sql -d postgres -c 'SET client_min_messages = warning' -c 'DROP DATABASE IF EXISTS bodystack_replaced' || return 1
   sql -d postgres --single-transaction \
     -c 'ALTER DATABASE bodystack RENAME TO bodystack_replaced' \
     -c 'ALTER DATABASE bodystack_restored RENAME TO bodystack' || return 1
@@ -364,7 +366,7 @@ rollback() {
   require_installed
   if [[ -z $PREVIOUS ]]; then
     say "Nie ma wcześniejszej wersji, do której można wrócić. Nic nie zmieniam, działa wersja $CURRENT."
-    return
+    return 0
   fi
   "${DOCKER[@]}" image inspect "bodystack-app:$PREVIOUS" > /dev/null 2>&1 || die "Brakuje obrazu wersji $PREVIOUS."
 
@@ -380,7 +382,7 @@ rollback() {
     say "Zniknie wszystko, co zapisano od tamtej chwili: nowe konta, połączenia i pobrane posiłki."
     say "Najpierw zrobię kopię obecnej bazy, więc te dane da się później odzyskać."
     read -rp "Wpisz TAK, żeby wrócić do wersji $PREVIOUS: " answer || true
-    [[ $answer == TAK ]] || { say "Nic nie zmieniam, działa wersja $CURRENT."; return; }
+    [[ $answer == TAK ]] || { say "Nic nie zmieniam, działa wersja $CURRENT."; return 0; }
   fi
 
   switch_to "$PREVIOUS" "$restore"

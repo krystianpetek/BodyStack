@@ -47,7 +47,7 @@ make_release() {
   local version=$1 target=$releases/$1
   sudo docker load -q -i ~/test/package/image.tar.gz > /dev/null
   # The app reaches the made-up Fitatu, which runs next to Docker, through the gateway of its network.
-  printf 'FROM bodystack-app:%s\nENV Fitatu__BaseUrl=http://172.30.13.1:9000\n%s\n' "$first" "$2" | sudo docker build -q -t "bodystack-app:$version" - > /dev/null
+  printf 'FROM bodystack-app:%s\nENV Fitatu__BaseUrl=http://172.30.13.1:9000\n%s\n' "$first" "$2" | sudo docker build -q -t "bodystack-app:$version" - > /dev/null 2>&1
   cp -R ~/test/package "$target"
   sudo docker save "bodystack-app:$version" | gzip -1 > "$target/image.tar.gz"
   sudo docker image rm "bodystack-app:$version" > /dev/null
@@ -152,6 +152,7 @@ expect_connection
 headline "Failing update"
 deploy broken < /dev/null
 expect "exit code" "$status" 1
+expect "says so" "$output" "Działa z powrotem wersja same-schema"
 expect "went back" "$(running_version)" "bodystack-app:same-schema healthy"
 expect "still signed in" "$(account)" "$email"
 
@@ -159,6 +160,7 @@ headline "Failing update that has already changed the database"
 deploy migrated-broken < /dev/null
 expect "exit code" "$status" 1
 expect "database restored" "$output" "Przywracam bazę danych"
+expect "says so" "$output" "Działa z powrotem wersja same-schema"
 expect "went back" "$(running_version)" "bodystack-app:same-schema healthy"
 expect "old table is back" "$(database "SELECT to_regclass('\"EatenDays\"')")" EatenDays
 expect "still signed in" "$(account)" "$email"
@@ -174,6 +176,7 @@ sleep 2
 deploy migrated < /dev/null
 expect "exit code" "$status" 1
 expect "reason" "$output" "działał przed zmianą wersji"
+expect "says so" "$output" "Działa z powrotem wersja same-schema"
 expect "went back" "$(running_version)" "bodystack-app:same-schema healthy"
 sudo pkill -f tunnel.py || true
 sudo sed -i 's/8014, timeout/8013, timeout/' ~/test/tunnel.py
@@ -184,7 +187,8 @@ headline "An update that is killed halfway is repaired by the next run"
 pid=$!
 until [[ $(running_version 2> /dev/null) == *migrated* ]]; do sleep 0.2; done
 kill -9 "$pid"; wait "$pid" 2> /dev/null || true
-sleep 1
+# Docker finishes the command it was given, and holds the lock until then.
+flock ~/bodystack/lock true
 deploy same-schema status
 expect "noticed" "$output" "została przerwana"
 expect "went back" "$(running_version)" "bodystack-app:same-schema healthy"

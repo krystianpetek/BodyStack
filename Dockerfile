@@ -26,6 +26,6 @@ WORKDIR /app
 COPY --from=server /app .
 USER $APP_UID
 EXPOSE 8080
-HEALTHCHECK --interval=10s --timeout=5s --start-period=60s --retries=3 \
+HEALTHCHECK --interval=10s --timeout=5s --start-period=60s --start-interval=2s --retries=3 \
     CMD ["wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/api/health"]
 ENTRYPOINT ["dotnet", "BodyStack.Server.dll"]

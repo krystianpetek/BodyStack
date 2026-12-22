@@ -8,7 +8,8 @@ here=$(cd "$(dirname "$0")" && pwd)
 package=$(cd "$1" && pwd)
 name=bodystack-deploy-test-$$
 
-docker build -q -t bodystack-deploy-test "$here" > /dev/null
+cd "$here"
+docker build -q -t bodystack-deploy-test . > /dev/null
 trap 'docker rm -fv "$name" > /dev/null' EXIT
 docker run -d --privileged --name "$name" bodystack-deploy-test > /dev/null
 until docker exec "$name" docker info > /dev/null 2>&1; do sleep 1; done
