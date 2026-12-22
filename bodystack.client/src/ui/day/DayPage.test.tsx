@@ -1,0 +1,118 @@
+import { fireEvent, screen, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { DayView } from '../contract'
+import { days } from '../preview/fixtures'
+import { renderUi } from '../test/renderUi'
+import { DayPage } from './DayPage'
+
+function renderDay(day: DayView, language: 'pl' | 'en' = 'pl') {
+  return renderUi(<DayPage date={day.date} day={{ status: 'ready', data: day }} />, language)
+}
+
+describe('DayPage', () => {
+  beforeEach(() => localStorage.clear())
+
+  it('starts with stacks and shows the balance in words', () => {
+    renderDay(days.deficit)
+
+    expect(screen.getByRole('button', { name: 'Stosy' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('Deficyt 670 kcal')).toBeInTheDocument()
+    expect(screen.getByText('670 mniej')).toBeInTheDocument()
+  })
+
+  it('opens and closes the items of a meal', () => {
+    renderDay(days.deficit)
+    const dinner = screen.getByRole('button', { name: /Obiad\s780 kcal/ })
+
+    fireEvent.click(dinner)
+    expect(dinner).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText('Makaron pełnoziarnisty')).toBeInTheDocument()
+
+    fireEvent.click(dinner)
+    expect(screen.queryByText('Makaron pełnoziarnisty')).not.toBeInTheDocument()
+  })
+
+  it('keeps blocks that are too small for a label reachable', () => {
+    renderDay(days.extreme)
+    const small = screen.getByRole('list', { name: 'Zbyt małe, by podpisać je w stosie' })
+
+    fireEvent.click(within(small).getByRole('button', { name: /Przekąska\s15 kcal/ }))
+
+    expect(screen.getByText('Mięta')).toBeInTheDocument()
+    expect(screen.getByText(/Oba stosy są niższe o 34%/)).toBeInTheDocument()
+  })
+
+  it('shows a workout without calories without calling it 0 kcal', () => {
+    renderDay(days.workoutWithoutKcal)
+
+    fireEvent.click(screen.getByRole('button', { name: /Pływanie\sbrak kcal/ }))
+
+    expect(screen.getByText('Zegarek nie zapisał kalorii tego treningu.')).toBeInTheDocument()
+    expect(screen.getByText('800 m')).toBeInTheDocument()
+  })
+
+  it('explains a workout that ran past midnight', () => {
+    renderDay(days.workoutPastMidnight)
+
+    fireEvent.click(screen.getByRole('button', { name: /Wędrówka/ }))
+
+    expect(screen.getByText(/Trening przeszedł przez północ/)).toBeInTheDocument()
+  })
+
+  it('does not compare the stacks while the day is not over', () => {
+    renderDay(days.current)
+
+    expect(screen.getByText('Dzień jeszcze trwa')).toBeInTheDocument()
+    expect(screen.queryByText(/mniej/)).not.toBeInTheDocument()
+  })
+
+  it('offers to reconnect when an expired connection is the reason for missing data', () => {
+    renderUi(
+      <DayPage
+        date={days.withoutWatch.date}
+        day={{ status: 'ready', data: days.withoutWatch }}
+        connections={[{ service: 'suunto', status: 'expired' }]}
+      />,
+    )
+
+    expect(screen.getByText('Połączenie z Suunto wygasło')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Połącz Suunto ponownie' })).toHaveAttribute('href', '/connections')
+  })
+
+  it('switches to a sentence, opens a phrase and remembers the choice', () => {
+    const { unmount } = renderDay(days.deficit)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Zdanie' }))
+    fireEvent.click(screen.getByRole('button', { name: /kcal zjedzone/ }))
+    expect(screen.getByText('Błonnik')).toBeInTheDocument()
+
+    unmount()
+    renderDay(days.surplus)
+    expect(screen.getByRole('button', { name: 'Zdanie' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('links to the days around it and stops at the last one', () => {
+    renderUi(
+      <DayPage date="2026-03-01" lastDate="2026-03-01" day={{ status: 'loading' }} />,
+    )
+
+    expect(screen.getByRole('link', { name: 'Poprzedni dzień' })).toHaveAttribute('href', '/days/2026-02-28')
+    expect(screen.getByRole('link', { name: 'Następny dzień' })).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByRole('status')).toHaveTextContent('Wczytywanie dnia…')
+  })
+
+  it('says what went wrong and lets the person try again', () => {
+    const onRetry = vi.fn()
+    renderUi(
+      <DayPage
+        date="2026-12-21"
+        day={{ status: 'failed', problem: { code: 'a_code_from_the_future' }, onRetry }}
+      />,
+      'en',
+    )
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Something went wrong')
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(onRetry).toHaveBeenCalledOnce()
+  })
+})

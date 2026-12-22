@@ -1,0 +1,77 @@
+import type { Connection, DayView } from '../contract'
+import { clockTime } from '../shared/dates'
+import { Facts, type Fact } from '../shared/Facts'
+import { useTexts } from '../texts'
+import { BlockDetails } from './BlockDetails'
+import type { Block } from './dayBlocks'
+import styles from './DaySummary.module.css'
+import { MissingLinks } from './MissingLinks'
+
+interface Props {
+  day: DayView
+  connections?: Connection[]
+  selected: Block | undefined
+  detailsId: string
+}
+
+/** The balance in words, details of the selected block, nutrients and sleep. */
+export function DaySummary({ day, connections, selected, detailsId }: Props) {
+  const { t, format } = useTexts()
+  const { eaten, sleep } = day
+
+  const facts: Fact[] = []
+  if (eaten) {
+    facts.push(
+      [t('details.protein'), format.grams(eaten.protein)],
+      [t('details.carbohydrate'), format.grams(eaten.carbohydrate)],
+      [t('details.fat'), format.grams(eaten.fat)],
+    )
+  }
+  if (sleep) facts.push([t('details.sleep'), format.duration(sleep.seconds)])
+  else if (day.burned) facts.push([t('details.sleep'), t('details.noData')])
+
+  return (
+    <div>
+      <DayResult day={day} />
+      <MissingLinks day={day} connections={connections} />
+      <div id={detailsId} aria-live="polite">
+        {selected ? <BlockDetails day={day} block={selected} /> : null}
+      </div>
+      {facts.length > 0 ? (
+        <div className={styles.section}>
+          <Facts facts={facts} />
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+function DayResult({ day }: { day: DayView }) {
+  const { t, format } = useTexts()
+
+  if (day.state === 'complete') {
+    const balance = day.balance ?? 0
+    const amount = format.kcal(Math.abs(balance))
+    const result = balance < 0 ? 'deficit' : balance > 0 ? 'surplus' : 'even'
+    return <p className={styles.result}>{t(`day.${result}`, { amount })}</p>
+  }
+
+  const asOf = day.asOf && t('day.asOf', { time: clockTime(day.asOf) })
+  const [title, help] = {
+    current: [t('day.current'), asOf && day.burned ? `${asOf} ${t('day.restingSoFar')}` : asOf],
+    future: [t('day.future'), t('day.futureHelp')],
+    incomplete: [t('day.noBalance'), t(`day.${missingKey(day)}`)],
+  }[day.state]
+
+  return (
+    <>
+      <p className={styles.result}>{title}</p>
+      {help ? <p>{help}</p> : null}
+    </>
+  )
+}
+
+function missingKey({ missing }: DayView) {
+  if (missing.length > 1) return 'missingBoth'
+  return missing[0] === 'meals' ? 'missingMeals' : 'missingWatch'
+}
