@@ -41,6 +41,22 @@ _Avoid_: Activity, NEAT
 A training session recorded in Suunto. Energy used while it lasts belongs to the workout, not to **Daily movement**.
 _Avoid_: Activity, exercise, training
 
+**Overlap**:
+The part of the watch's activity samples that covers the time of a **Workout**. It is taken away, so nothing counts twice.
+_Avoid_: Duplicate, correction
+
+**Night**:
+Sleep that the watch does not call a nap, split into stages when the watch gives them. It belongs to the **Day** the person wakes up.
+_Avoid_: Sleep session, sleep record
+
+**Nap**:
+A short sleep outside the **Night**. It adds to the sleep of the **Day** on which it ends.
+_Avoid_: Daytime sleep
+
+**Weight**:
+What a person weighed on a **Day**, entered by hand or from a file. There is at most one for a day.
+_Avoid_: Body mass, measurement
+
 **Balance**:
 **Eaten** minus **Burned** for a **Day**. A negative balance is a deficit, a positive one a surplus. An **Incomplete day** has no balance.
 _Avoid_: Net calories, difference
@@ -52,6 +68,14 @@ _Avoid_: Date entry, day summary
 **Incomplete day**:
 A past **Day** with no meals or no watch data. It is left out of averages.
 _Avoid_: Empty day, error day
+
+**History import**:
+Fetching everything the services have, from the newest day back to the first one. Recalculating a month is something else: it covers one month and is ready within a minute.
+_Avoid_: Sync, backfill
+
+**Explanation**:
+The steps that lead to a number of a **Day**. They come from the same calculation as the number, never from a second one.
+_Avoid_: Lineage, breakdown, audit
 
 **Current day**:
 Today, shown up to the present moment. It is unfinished rather than incomplete.

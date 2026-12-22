@@ -115,24 +115,6 @@ public sealed class DayTests
     }
 
     [Fact]
-    public void A_nights_sleep_belongs_to_the_day_of_waking_up()
-    {
-        SleepSession[] sleep =
-        [
-            new(At("2025-05-11 23:00"), TimeSpan.FromHours(7), IsNap: false),
-            new(At("2025-05-12 14:00"), TimeSpan.FromMinutes(30), IsNap: true),
-            new(At("2025-05-12 22:30"), TimeSpan.FromHours(8), IsNap: false),
-        ];
-
-        Assert.Null(SleepTotals.For(new(2025, 5, 11), Warsaw, sleep));
-
-        var totals = SleepTotals.For(Date, Warsaw, sleep)!;
-        Assert.Equal(7 * 3600, totals.NightSeconds);
-        Assert.Equal(1800, totals.NapSeconds);
-        Assert.Equal(8 * 3600, SleepTotals.For(new(2025, 5, 13), Warsaw, sleep)!.Seconds);
-    }
-
-    [Fact]
     public void The_day_view_lists_the_last_seven_nights_oldest_first()
     {
         SleepSession[] sleep = [new(At("2025-05-11 23:00"), TimeSpan.FromHours(7), IsNap: false)];

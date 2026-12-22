@@ -6,6 +6,7 @@ import { ProblemMessage } from '../shared/ProblemMessage'
 import { TextField } from '../shared/TextField'
 import { useTexts } from '../texts'
 import styles from './account.module.css'
+import { HistorySection, type HistoryProps } from './HistorySection'
 import { useFormFields } from './useFormFields'
 
 export interface ConnectionRequest {
@@ -18,6 +19,7 @@ interface Props {
   connections: Loadable<Connection[]>
   /** The latest attempt to connect or disconnect, if there was one. */
   request: ConnectionRequest | null
+  history: HistoryProps
   onConnectFitatu: (credentials: { username: string; password: string }) => void
   onConnectSuunto: (credentials: { token: string }) => void
   onConnectIntervals: (credentials: { apiKey: string }) => void
@@ -27,6 +29,7 @@ interface Props {
 export function ConnectionsPage({
   connections,
   request,
+  history,
   onConnectFitatu,
   onConnectSuunto,
   onConnectIntervals,
@@ -65,6 +68,9 @@ export function ConnectionsPage({
           >
             {submitButton => <IntervalsForm onConnect={onConnectIntervals}>{submitButton}</IntervalsForm>}
           </ServiceSection>
+          {connections.data.some(({ service, status }) => service !== 'intervals' && status === 'connected') ? (
+            <HistorySection {...history} />
+          ) : null}
         </div>
       ) : null}
     </>

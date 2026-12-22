@@ -3,6 +3,7 @@ import type {
   Account,
   Connection,
   DayView,
+  HistoryImport,
   MonthView,
   NightCheck,
   NightQuestion,
@@ -79,6 +80,19 @@ export async function connectIntervals(credentials: { apiKey: string }) {
 
 export async function refreshIntervals() {
   await request('/api/connections/intervals/refresh', { method: 'POST' })
+}
+
+export function getHistoryImport(signal?: AbortSignal) {
+  return getJson<HistoryImport>('/api/history-import', { signal })
+}
+
+/** Starts fetching the whole history, or goes on from where it stopped. */
+export async function startHistoryImport() {
+  await request('/api/history-import', { method: 'POST' })
+}
+
+export async function stopHistoryImport() {
+  await request('/api/history-import/stop', { method: 'POST' })
 }
 
 export async function disconnect(service: Service) {

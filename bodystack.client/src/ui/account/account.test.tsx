@@ -1,6 +1,7 @@
 import { fireEvent, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import type { ConnectionStatus } from '../../api/contract'
+import type { ConnectionStatus, HistoryImport } from '../../api/contract'
+import { historyImports } from '../preview/fixtures'
 import { renderUi } from '../test/renderUi'
 import { ConnectionsPage, type ConnectionRequest } from './ConnectionsPage'
 import { SignInPage } from './SignInPage'
@@ -59,8 +60,15 @@ describe('ConnectionsPage', () => {
     fitatu: ConnectionStatus,
     suunto: ConnectionStatus,
     request: ConnectionRequest | null = null,
+    history: HistoryImport = historyImports.none,
   ) {
-    const handlers = { onConnectFitatu: vi.fn(), onConnectSuunto: vi.fn(), onDisconnect: vi.fn() }
+    const historyHandlers = { onStart: vi.fn(), onStop: vi.fn() }
+    const handlers = {
+      onConnectFitatu: vi.fn(),
+      onConnectSuunto: vi.fn(),
+      onConnectIntervals: vi.fn(),
+      onDisconnect: vi.fn(),
+    }
     renderUi(
       <ConnectionsPage
         connections={{
@@ -71,10 +79,11 @@ describe('ConnectionsPage', () => {
           ],
         }}
         request={request}
+        history={{ history: { status: 'ready', data: history }, isSending: false, problem: null, ...historyHandlers }}
         {...handlers}
       />,
     )
-    return handlers
+    return { ...handlers, ...historyHandlers }
   }
 
   it('connects Fitatu with a username and password', () => {
@@ -97,6 +106,16 @@ describe('ConnectionsPage', () => {
     expect(onConnectSuunto).toHaveBeenCalledWith({ token: 'made-up-token' })
   })
 
+  it('says what it reads from intervals.icu before asking for the key', () => {
+    const { onConnectIntervals } = renderConnections('connected', 'connected')
+
+    expect(screen.getByText(/odczytuje i zapisuje u siebie tylko datę i wagę/)).toBeInTheDocument()
+    type('Klucz API intervals.icu', 'made-up-key')
+    fireEvent.click(screen.getByRole('button', { name: 'Połącz intervals.icu' }))
+
+    expect(onConnectIntervals).toHaveBeenCalledWith({ apiKey: 'made-up-key' })
+  })
+
   it('disconnects a connected service and hides its form', () => {
     const { onDisconnect } = renderConnections('connected', 'connected')
 
@@ -115,5 +134,52 @@ describe('ConnectionsPage', () => {
 
     expect(within(screen.getByRole('region', { name: 'Suunto' })).getByRole('alert')).toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: 'Fitatu' })).queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('fetches the whole history once something is connected', () => {
+    const { onStart } = renderConnections('connected', 'disconnected')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pobierz całą historię' }))
+
+    expect(onStart).toHaveBeenCalled()
+  })
+
+  it('does not offer the history without a connection', () => {
+    renderConnections('expired', 'disconnected')
+
+    expect(screen.queryByRole('heading', { name: 'Cała historia' })).not.toBeInTheDocument()
+  })
+
+  it('shows how far the history is and stops it', () => {
+    const { onStop } = renderConnections('connected', 'connected', null, historyImports.running)
+
+    expect(screen.getByText('Pobieranie: Marzec 2026')).toBeInTheDocument()
+    expect(screen.getByRole('progressbar', { name: 'Dni tego miesiąca: 12 z 31' })).toHaveValue(12)
+    expect(screen.getByRole('progressbar', { name: 'Miesiące: 9 z 38' })).toHaveValue(9)
+    fireEvent.click(screen.getByRole('button', { name: 'Zatrzymaj pobieranie' }))
+
+    expect(onStop).toHaveBeenCalled()
+  })
+
+  it('does not guess how many months are left', () => {
+    renderConnections('connected', 'connected', null, historyImports.looking)
+
+    expect(screen.getAllByRole('progressbar')).toHaveLength(1)
+    expect(screen.getByText(/Nie wiadomo jeszcze, ile ich jest/)).toBeInTheDocument()
+  })
+
+  it.each(['stopped', 'failed'] as const)('carries on with a history that has %s', name => {
+    const { onStart } = renderConnections('connected', 'connected', null, historyImports[name])
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pobieraj dalej' }))
+
+    expect(onStart).toHaveBeenCalled()
+  })
+
+  it('names the first days once the whole history is here', () => {
+    renderConnections('connected', 'connected', null, historyImports.finished)
+
+    expect(screen.getByText('4 listopada 2023')).toBeInTheDocument()
+    expect(screen.getByText('17 lutego 2025')).toBeInTheDocument()
   })
 })

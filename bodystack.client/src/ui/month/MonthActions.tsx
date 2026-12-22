@@ -1,7 +1,7 @@
-import { useId } from 'react'
 import type { Problem, RecalculationProgress } from '../../api/contract'
 import { BusyButton } from '../shared/BusyButton'
 import { ProblemMessage } from '../shared/ProblemMessage'
+import { Progress } from '../shared/Progress'
 import shared from '../shared/shared.module.css'
 import { useTexts } from '../texts'
 import styles from './MonthActions.module.css'
@@ -39,7 +39,13 @@ export function MonthActions({
           {t('month.downloadCsv')}
         </button>
       </div>
-      {isBusy ? <Progress {...recalculation} /> : null}
+      {isBusy ? (
+        <Progress {...recalculation}>
+          {recalculation.total === 0
+            ? t('month.starting')
+            : t('month.progress', { done: recalculation.done, total: recalculation.total })}
+        </Progress>
+      ) : null}
       <p role="status" hidden={!isFinished}>
         {isFinished ? t('month.recalculated') : null}
       </p>
@@ -50,18 +56,6 @@ export function MonthActions({
           onRetry={csvProblem.code === 'month_incomplete' ? undefined : onDownloadCsv}
         />
       ) : null}
-    </div>
-  )
-}
-
-function Progress({ done, total }: RecalculationProgress) {
-  const { t } = useTexts()
-  const id = useId()
-
-  return (
-    <div className={styles.progress}>
-      <p id={id}>{total === 0 ? t('month.starting') : t('month.progress', { done, total })}</p>
-      <progress aria-labelledby={id} max={total || undefined} value={total === 0 ? undefined : done} />
     </div>
   )
 }

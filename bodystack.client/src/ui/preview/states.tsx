@@ -1,36 +1,27 @@
 import type { ReactElement } from 'react'
 import { ConnectionsPage, type ConnectionRequest } from '../account/ConnectionsPage'
 import { SignInPage } from '../account/SignInPage'
-import type { Account, Connection, ConnectionStatus, DayView, MonthView, Problem } from '../../api/contract'
+import type {
+  Account,
+  Connection,
+  ConnectionStatus,
+  DayView,
+  HistoryImport,
+  MonthView,
+  Problem,
+} from '../../api/contract'
 import type { NavigationEntry } from '../../app/navigation'
 import { paths } from '../../app/paths'
 import { DayPage } from '../day/DayPage'
+import type { NumberName } from '../explain/numbers'
 import { LandingPage } from '../landing/LandingPage'
 import type { MonthActionsProps } from '../month/MonthActions'
 import { MonthPage } from '../month/MonthPage'
 import { AppShell } from '../shared/AppShell'
 import type { Loadable } from '../shared/loadable'
-import { days, months } from './fixtures'
-
-const ignore = () => {}
-const demo: Account = { email: 'demo@example.com', isDemo: true, today: '2026-12-22' }
-const person: Account = { email: 'ola@example.com', isDemo: false, today: '2026-12-22' }
-
-function ready<T>(data: T): Loadable<T> {
-  return { status: 'ready', data }
-}
-
-function failed(code: string): Loadable<never> {
-  return { status: 'failed', problem: { code }, onRetry: ignore }
-}
-
-function inApp(content: ReactElement, account: Account | null = demo) {
-  return (
-    <AppShell account={account} onSignOut={ignore}>
-      {content}
-    </AppShell>
-  )
-}
+import { checkStates } from './checkStates'
+import { days, historyImports, months } from './fixtures'
+import { demo, failed, ignore, inApp, person, ready } from './inApp'
 
 /** What the navigation will look like with every screen that is planned. */
 const allEntries: NavigationEntry[] = [
@@ -49,10 +40,15 @@ function navigationState(account: Account) {
   )
 }
 
-function connections(fitatu: ConnectionStatus, suunto: ConnectionStatus): Connection[] {
+function connections(
+  fitatu: ConnectionStatus,
+  suunto: ConnectionStatus,
+  intervals: ConnectionStatus = 'disconnected',
+): Connection[] {
   return [
     { service: 'fitatu', status: fitatu },
     { service: 'suunto', status: suunto },
+    { service: 'intervals', status: intervals },
   ]
 }
 
@@ -61,6 +57,10 @@ function dayState(day: DayView, statuses?: Connection[]) {
     <DayPage date={day.date} day={ready(day)} connections={statuses} lastDate="2026-12-31" />,
     statuses ? person : demo,
   )
+}
+
+function explanation(day: DayView, number: NumberName) {
+  return inApp(<DayPage date={day.date} day={ready(day)} lastDate="2026-12-31" number={number} />)
 }
 
 function monthState(view: MonthView, actions: Partial<MonthActionsProps> = {}) {
@@ -100,13 +100,19 @@ function signIn(isSending: boolean, problem: Problem | null = null) {
   return inApp(<SignInPage onSignIn={ignore} isSending={isSending} problem={problem} onOpenDemo={ignore} />, null)
 }
 
-function connectionsState(loaded: Loadable<Connection[]>, request: ConnectionRequest | null = null) {
+function connectionsState(
+  loaded: Loadable<Connection[]>,
+  request: ConnectionRequest | null = null,
+  history: HistoryImport = historyImports.none,
+) {
   return inApp(
     <ConnectionsPage
       connections={loaded}
       request={request}
+      history={{ history: ready(history), isSending: false, problem: null, onStart: ignore, onStop: ignore }}
       onConnectFitatu={ignore}
       onConnectSuunto={ignore}
+      onConnectIntervals={ignore}
       onDisconnect={ignore}
     />,
     person,
@@ -148,6 +154,21 @@ export const states: Record<string, ReactElement> = {
   'day-network-error': inApp(<DayPage date="2026-12-21" day={failed('network_error')} />),
   'day-signed-out': inApp(<DayPage date="2026-12-21" day={failed('not_signed_in')} />, null),
 
+  'day-explain-eaten': explanation(days.deficit, 'eaten'),
+  'day-explain-burned': explanation(days.deficit, 'burned'),
+  'day-explain-sleep': explanation(days.deficit, 'sleep'),
+  'day-explain-balance': explanation(days.deficit, 'balance'),
+  'day-explain-burned-now': explanation(days.current, 'burned'),
+  'day-explain-burned-no-workout': explanation(days.withoutWorkout, 'burned'),
+  'day-explain-burned-several': explanation(days.severalWorkouts, 'burned'),
+  'day-explain-burned-no-kcal': explanation(days.workoutWithoutKcal, 'burned'),
+  'day-explain-burned-past-midnight': explanation(days.workoutPastMidnight, 'burned'),
+  'day-explain-burned-extreme': explanation(days.extreme, 'burned'),
+  'day-explain-burned-missing': explanation(days.withoutWatch, 'burned'),
+  'day-explain-eaten-extreme': explanation(days.extreme, 'eaten'),
+  'day-explain-sleep-nap': explanation(days.withNap, 'sleep'),
+  'day-explain-balance-missing': explanation(days.withoutMeals, 'balance'),
+
   month: monthState(months.usual),
   'month-finished': monthState(months.finished),
   'month-pending': monthState(months.pending),
@@ -168,6 +189,8 @@ export const states: Record<string, ReactElement> = {
   'month-loading': monthWithout({ status: 'loading' }),
   'month-unknown-error': monthWithout(failed('something_new')),
 
+  ...checkStates,
+
   'navigation-demo': navigationState(demo),
   'navigation-own-account': navigationState(person),
 
@@ -177,7 +200,7 @@ export const states: Record<string, ReactElement> = {
   'sign-in-rejected': signIn(false, { code: 'invalid_credentials' }),
   'sign-in-too-many': signIn(false, { code: 'too_many_attempts' }),
 
-  'connections-connected': connectionsState(ready(connections('connected', 'connected'))),
+  'connections-connected': connectionsState(ready(connections('connected', 'connected', 'connected'))),
   'connections-disconnected': connectionsState(ready(connections('disconnected', 'disconnected'))),
   'connections-expired': connectionsState(ready(connections('connected', 'expired'))),
   'connections-connecting': connectionsState(ready(connections('disconnected', 'connected')), {
@@ -190,6 +213,12 @@ export const states: Record<string, ReactElement> = {
     isSending: false,
     problem: { code: 'connection_rejected' },
   }),
+  ...Object.fromEntries(
+    Object.entries(historyImports).map(([name, history]) => [
+      `connections-history-${name}`,
+      connectionsState(ready(connections('connected', 'connected')), null, history),
+    ]),
+  ),
   'connections-loading': connectionsState({ status: 'loading' }),
   'connections-error': connectionsState(failed('service_unavailable')),
 }
