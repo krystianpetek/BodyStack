@@ -5,8 +5,6 @@ namespace BodyStack.Server.Tests.Domain.Services;
 
 public class BmrCalculatorTests
 {
-    private readonly BmrCalculator _calculator = new();
-
     [Theory]
     // BMR = (10 × weight) + (6.25 × height) - (5 × age) + 5 (male) / -161 (female)
     [InlineData(70, 175, 30, "male", 1649)]    // 700 + 1093.75 - 150 + 5 = 1648.75
@@ -17,7 +15,7 @@ public class BmrCalculatorTests
         double weight, double height, int age, string gender, double expected)
     {
         // Act
-        var result = _calculator.CalculateBmr(weight, height, age, gender);
+        var result = BmrCalculator.CalculateBmr(weight, height, age, gender);
 
         // Assert
         Assert.Equal(expected, result, precision: 0);
@@ -30,7 +28,7 @@ public class BmrCalculatorTests
         double weight, double height, int age, string gender, double expected)
     {
         // Act
-        var result = _calculator.CalculateBmr(weight, height, age, gender);
+        var result = BmrCalculator.CalculateBmr(weight, height, age, gender);
 
         // Assert
         Assert.Equal(expected, result, precision: 0);
@@ -44,7 +42,7 @@ public class BmrCalculatorTests
         int age = 30;
 
         // Act
-        var result = _calculator.CalculateBmr(weight, height, age, null);
+        var result = BmrCalculator.CalculateBmr(weight, height, age, null);
 
         // Assert
         var expected = (10 * weight) + (6.25 * height) - (5 * age) + 5;
@@ -60,33 +58,6 @@ public class BmrCalculatorTests
         double weight, double height, int age, string gender)
     {
         // Act & Assert
-        Assert.Throws<ArgumentException>(() => _calculator.CalculateBmr(weight, height, age, gender));
-    }
-
-    [Fact]
-    public void CalculateHourlyBmr_ReturnsCorrectValue()
-    {
-        // Arrange
-        var dailyBmr = 1641;
-
-        // Act
-        var hourly = _calculator.CalculateHourlyBmr(dailyBmr);
-
-        // Assert
-        Assert.Equal(dailyBmr / 24.0, hourly);
-    }
-
-    [Fact]
-    public void CalculateBmrForPeriod_ReturnsCorrectValue()
-    {
-        // Arrange
-        var dailyBmr = 1641;
-        var period = TimeSpan.FromHours(12);
-
-        // Act
-        var result = _calculator.CalculateBmrForPeriod(dailyBmr, period);
-
-        // Assert
-        Assert.Equal(dailyBmr * 0.5, result);
+        Assert.Throws<ArgumentOutOfRangeException>(() => BmrCalculator.CalculateBmr(weight, height, age, gender));
     }
 }
