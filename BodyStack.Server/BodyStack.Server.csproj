@@ -26,7 +26,8 @@
     <InternalsVisibleTo Include="BodyStack.Server.Tests" />
   </ItemGroup>
 
-  <ItemGroup>
+  <!-- The Dockerfile builds the frontend on its own and puts it in wwwroot. -->
+  <ItemGroup Condition="'$(SkipClient)' != 'true'">
     <ProjectReference Include="..\bodystack.client\bodystack.client.esproj">
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
     </ProjectReference>

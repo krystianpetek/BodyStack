@@ -3,6 +3,10 @@
 ###############################################################################
 * text=auto
 
+# These run on Linux, also when the release is built on Windows.
+*.sh text eol=lf
+deploy/** text eol=lf
+
 ###############################################################################
 # Set default behavior for command prompt diff.
 #
