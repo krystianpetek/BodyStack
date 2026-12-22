@@ -10,7 +10,6 @@ describe('IntegrationSelector', () => {
 
     expect(screen.getByRole('button', { name: 'Fitatu' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Suunto' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Template' })).toBeInTheDocument()
   })
 
   it('marks active integration as selected', () => {
@@ -37,7 +36,7 @@ describe('IntegrationSelector', () => {
   })
 
   it('renders correct styling for each integration', () => {
-    const integrations: IntegrationKey[] = ['fitatu', 'suunto', 'template']
+    const integrations: IntegrationKey[] = ['fitatu', 'suunto']
 
     integrations.forEach((integration) => {
       const onChange = vi.fn()

@@ -12,7 +12,6 @@ function App() {
                 <Route path="/dashboard" element={<DashboardShell defaultIntegration="fitatu" />} />
                 <Route path="/dashboard/fitatu" element={<DashboardShell defaultIntegration="fitatu" />} />
                 <Route path="/dashboard/suunto" element={<DashboardShell defaultIntegration="suunto" />} />
-                <Route path="/dashboard/template" element={<DashboardShell defaultIntegration="template" />} />
 
                 <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
