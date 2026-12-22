@@ -1,0 +1,91 @@
+.page {
+  max-width: 1104px;
+  margin: 0 auto;
+  padding: 18px 22px 26px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.logo {
+  font-size: 1.1875rem;
+  font-weight: 700;
+}
+
+.title {
+  max-width: 12ch;
+  margin: 44px 0 14px;
+  font-size: clamp(2.125rem, 9vw, 3.75rem);
+  font-weight: 700;
+  line-height: 1.02;
+  letter-spacing: -0.04em;
+}
+
+.title:lang(en) {
+  max-width: 15ch;
+}
+
+.lead {
+  max-width: 48ch;
+  margin-bottom: 20px;
+  font-size: 1.125rem;
+}
+
+.problem {
+  margin-top: 18px;
+}
+
+.example {
+  --background: var(--panel);
+  --switch-background: var(--line);
+  --details-background: light-dark(#edf2fb, #10245c);
+  margin-top: 34px;
+  padding: 16px 20px 22px;
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.exampleHeader {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 10px;
+}
+
+.reasons {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
+  margin-top: 34px;
+}
+
+.reasons h2 {
+  margin-bottom: 4px;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.footer {
+  margin-top: 30px;
+  padding-top: 14px;
+  border-top: 2px solid var(--line);
+}
+
+@media (max-width: 640px) {
+  .example {
+    margin-inline: -8px;
+    padding-inline: 12px;
+  }
+
+  .page {
+    padding: 14px 16px 22px;
+  }
+
+  .reasons {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+}
