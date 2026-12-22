@@ -19,7 +19,7 @@ docker run -d --privileged --cgroupns private --tmpfs /run --add-host "$HOST:127
   --name "$server" bodystack-deploy-test > /dev/null
 # Another machine on the same network as the server.
 docker run -d --name "$device" --entrypoint python3 bodystack-deploy-test -m http.server 80 > /dev/null
-device_address=$(docker inspect -f '{{.NetworkSettings.IPAddress}}{{range .NetworkSettings.Networks}} {{.IPAddress}}{{end}}' "$device" | awk '{ print $1 }')
+device_address=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$device")
 wait_for_docker
 
 docker exec "$server" install -d -o owner /home/owner/test /home/owner/test/package /home/owner/bodystack-releases

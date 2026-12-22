@@ -15,7 +15,7 @@ headline "Removing the firewall"
 output=$("$releases/$first/firewall.sh" off 2>&1)
 expect "removed" "$output" "jest usunięta"
 expect "no rules left" "$(sudo nft list tables | grep -c 'inet bodystack' || true)" 0
-expect "no files left" "$(find /etc -name 'bodystack-firewall*' | wc -l)" 0
+expect "no files left" "$(sudo find /etc -name 'bodystack-firewall*' | wc -l)" 0
 expect "the home network is open again" "$(reach "http://$device")" open
 
 headline "ALL PASSED"

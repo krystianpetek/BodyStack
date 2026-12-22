@@ -28,7 +28,7 @@ Potem:
 
 ```bash
 cd ~/bodystack-releases/__VERSION__
-chmod +x deploy.sh
+chmod +x deploy.sh firewall.sh
 ./deploy.sh
 ```
 
@@ -37,6 +37,8 @@ Skrypt zapyta o sekret API Fitatu. Możesz nacisnąć Enter i dodać go późnie
 Na końcu zobaczysz `Gotowe. Działa BodyStack __VERSION__.` oraz informację, że publiczny adres jeszcze nie działa. To normalne, zajmują się tym następne kroki.
 
 ### 3. Załóż swoje konto
+
+Użyj adresu e-mail, którego nie ma nigdzie publicznie: ani na GitHubie, ani w historii commitów, ani na żadnej stronie. Nikt nie powinien móc zgadnąć, na jaki adres się logujesz. Aplikacja nic na ten adres nie wysyła.
 
 ```bash
 ./deploy.sh create-account
@@ -81,7 +83,24 @@ sudo cp /etc/cloudflared/config.yml.przed-bodystack /etc/cloudflared/config.yml
 sudo systemctl restart cloudflared
 ```
 
-### 5. Dodaj rekord DNS
+### 5. Wyłącz pamięć podręczną Cloudflare dla API
+
+Zrób to przed dodaniem rekordu DNS. Odpowiedzi API są przeznaczone tylko dla zalogowanej osoby, więc Cloudflare nie powinien ich przechowywać.
+
+W panelu Cloudflare wybierz swoją domenę, potem **Caching** → **Cache Rules** → **Create rule**:
+
+- **Rule name**: `BodyStack API`
+- **Custom filter expression**, po kliknięciu **Edit expression**:
+
+  ```
+  (http.host eq "__HOST__" and starts_with(http.request.uri.path, "/api/"))
+  ```
+
+- **Cache eligibility**: **Bypass cache**
+
+Zapisz przyciskiem **Deploy**.
+
+### 6. Dodaj rekord DNS
 
 Odczytaj identyfikator tunelu z linii `tunnel:`:
 
@@ -98,7 +117,7 @@ W panelu Cloudflare wybierz swoją domenę, potem **DNS** → **Records** → **
 
 W **SSL/TLS** → **Edge Certificates** sprawdź też, czy włączone jest **Always Use HTTPS**. Logowanie działa tylko przez HTTPS.
 
-### 6. Sprawdź, czy wszystko działa
+### 7. Sprawdź, czy wszystko działa
 
 ```bash
 ./deploy.sh status
@@ -106,7 +125,33 @@ W **SSL/TLS** → **Edge Certificates** sprawdź też, czy włączone jest **Alw
 
 Powinno pojawić się `Aplikacja odpowiada poprawnie na serwerze.` i `Adres https://__HOST__ działa.` Nowy rekord DNS czasem zaczyna działać dopiero po kilku minutach.
 
-Na koniec otwórz https://__HOST__ w przeglądarce i zaloguj się na swoje konto.
+W panelu Cloudflare sprawdź też, czy reguła `BodyStack API` z kroku 5 jest włączona.
+
+Na koniec otwórz https://__HOST__ w przeglądarce, obejrzyj demo i zaloguj się na swoje konto.
+
+### 8. Włącz zaporę (opcjonalnie, ale warto)
+
+Gdyby ktoś kiedyś włamał się do aplikacji, zapora nie pozwoli mu przejść z niej na serwer ani do Twojej sieci domowej. Najpierw zobacz, co się zmieni. To polecenie nic nie robi:
+
+```bash
+./firewall.sh
+```
+
+Potem włącz ją:
+
+```bash
+./firewall.sh on
+```
+
+Skrypt sprawdzi, czy aplikacja nadal odpowiada i ma dostęp do internetu, a jeśli nie, sam usunie zaporę. W tym celu aplikacja raz pobierze małą stronę z cloudflare.com. Zapora włącza się sama po restarcie serwera i nie zmienia reguł innych usług.
+
+Jeśli skrypt powie, że brakuje programu `nft`, zainstaluj go poleceniem `sudo apt install nftables`.
+
+Zaporę usuwa w całości jedno polecenie:
+
+```bash
+./firewall.sh off
+```
 
 ## Aktualizacja
 
@@ -136,7 +181,7 @@ Wrócić można o jedną wersję. Drugie uruchomienie `rollback` nic nie zmienia
 
 | Co | Gdzie |
 | --- | --- |
-| Hasło do bazy i sekret Fitatu | `~/bodystack/secrets` |
+| Hasła do bazy i sekret Fitatu | `~/bodystack/secrets` |
 | Kopie bazy sprzed zmian wersji (co najmniej 10 ostatnich) | `~/bodystack/backups` |
 | Baza danych i klucze szyfrujące | wolumeny Dockera `bodystack-prod-db` i `bodystack-prod-keys` |
 
@@ -151,7 +196,7 @@ Kopie powstają tylko przy zmianie wersji i leżą na tym samym serwerze, więc 
 sudo docker logs --tail 100 bodystack-prod-app-1
 ```
 
-- **`Pool overlaps with other address space`**: sieć `172.30.13.0/28` jest zajęta. Nic nie zmieniaj ręcznie, potrzebna jest paczka z inną siecią.
+- **`Pool overlaps with other address space`**: sieć `172.30.13.0/27` jest zajęta. Nic nie zmieniaj ręcznie, potrzebna jest paczka z inną siecią.
 - **`port is already allocated`** lub **`address already in use`**: coś innego używa portu 8013.
 - **Strona Cloudflare z błędem 502**: tunel działa, ale aplikacja nie. Sprawdź `./deploy.sh status`.
 - **Strona z błędem 404**: tunel nie zna adresu. Sprawdź krok 4, także to, czy nowa reguła jest przed `http_status:404`.

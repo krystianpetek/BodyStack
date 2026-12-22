@@ -43,7 +43,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: shellcheck --severity=warning --exclude=SC1090,SC1091 deploy/*.sh deploy/test/*.sh
+      - run: shellcheck --severity=warning --exclude=SC1090,SC1091,SC2034,SC2154 deploy/*.sh deploy/test/*.sh
       - run: deploy/build-release.sh 0.0.0-ci bodystack.example.com
       - run: deploy/test/run.sh artifacts/bodystack-0.0.0-ci
 

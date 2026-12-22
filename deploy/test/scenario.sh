@@ -215,7 +215,7 @@ expect "network" "$(sudo docker network ls --format '{{.Name}}')" neighbour
 
 headline "Firewall"
 firewall() { output=$("$releases/$first/firewall.sh" "$@" 2>&1) || return 1; }
-other_rules() { sudo nft list ruleset | sed '/^table inet bodystack /,/^}/d' | sed 's/packets [0-9]* bytes [0-9]*//'; }
+other_rules() { sudo nft list ruleset 2> /dev/null | sed '/^table inet bodystack /,/^}/d' | sed 's/packets [0-9]* bytes [0-9]*//'; }
 expect "without it the app reaches the server" \
   "$(sudo docker exec bodystack-prod-app-1 sh -c 'nc -w 3 172.30.13.1 9000 < /dev/null && echo open || echo blocked')" open
 expect "without it the app reaches the home network" "$(reach "http://$device")" open

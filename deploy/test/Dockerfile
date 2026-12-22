@@ -9,6 +9,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && useradd --create-home --shell /bin/bash owner \
     && echo 'owner ALL=(ALL:ALL) NOPASSWD: ALL' > /etc/sudoers.d/owner \
     && mkdir -p /snap/bin && ln -s /usr/bin/docker /snap/bin/docker
-VOLUME /var/lib/docker
+VOLUME /var/lib/docker /var/lib/containerd
 STOPSIGNAL SIGRTMIN+3
 CMD ["/sbin/init"]
