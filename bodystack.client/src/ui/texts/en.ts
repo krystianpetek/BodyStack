@@ -296,6 +296,14 @@ export const en: Texts = {
       title: 'Too many sign-in attempts',
       help: 'Wait a few minutes and try again.',
     },
+    too_many_requests: {
+      title: 'Too many requests in a short time',
+      help: 'Wait a moment and try again.',
+    },
+    exports_busy: {
+      title: 'Several exports are already running',
+      help: 'Try again once they are done.',
+    },
     invalid_request: {
       title: 'Those details do not look right',
       help: 'Check that they are complete and try again.',

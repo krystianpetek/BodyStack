@@ -1,6 +1,7 @@
 using System.Threading.Channels;
 using System.Threading.RateLimiting;
 using BodyStack.Server.Application.Days;
+using BodyStack.Server.Application.Limits;
 using BodyStack.Server.Domain.Exceptions;
 
 namespace BodyStack.Server.Application.Demo;
@@ -27,35 +28,41 @@ public sealed class DemoRecalculationQueue : IDisposable
 {
     public const int MaxRunning = 5;
     public const int MaxStartsPerVisitor = 6;
+
+    // Several visitors can come from one address, such as an office.
+    public const int MaxRunningPerAddress = 3;
+    public const int MaxStartsPerAddress = 30;
+
     private const int MaxStarts = 60;
 
-    private static readonly TimeSpan VisitorWindow = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan OwnWindow = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan Window = TimeSpan.FromMinutes(1);
 
     private readonly Channel<DemoRecalculation> _channel = Channel.CreateUnbounded<DemoRecalculation>();
 
-    private readonly PartitionedRateLimiter<string> _runningPerVisitor = PartitionedRateLimiter.Create<string, string>(
-        visitor => RateLimitPartition.GetConcurrencyLimiter(visitor, _ => new() { PermitLimit = 1 }));
-
+    private readonly PartitionedRateLimiter<string> _runningPerVisitor = LimitRunning(1);
+    private readonly PartitionedRateLimiter<string> _runningPerAddress = LimitRunning(MaxRunningPerAddress);
     private readonly ConcurrencyLimiter _running = new(new() { PermitLimit = MaxRunning });
 
-    private readonly PartitionedRateLimiter<string> _startsPerVisitor = PartitionedRateLimiter.Create<string, string>(
-        visitor => RateLimitPartition.GetFixedWindowLimiter(
-            visitor, _ => new() { PermitLimit = MaxStartsPerVisitor, Window = VisitorWindow }));
-
+    private readonly PartitionedRateLimiter<string> _startsPerVisitor = LimitStarts(MaxStartsPerVisitor);
+    private readonly PartitionedRateLimiter<string> _startsPerAddress = LimitStarts(MaxStartsPerAddress);
     private readonly FixedWindowRateLimiter _starts = new(new() { PermitLimit = MaxStarts, Window = Window });
 
-    /// <exception cref="DemoLimitException">The visitor, or all visitors together, reached a limit.</exception>
-    public void Enqueue(MonthRecalculation job)
+    /// <exception cref="LimitReachedException">The visitor, their address, or all visitors together reached a limit.</exception>
+    public void Enqueue(MonthRecalculation job, string address)
     {
         var visitor = job.ListenerId;
 
-        var ownSlot = Require(_runningPerVisitor.AttemptAcquire(visitor), "recalculation_running");
-        var sharedSlot = Require(_running.AttemptAcquire(), "demo_busy", ownSlot);
-        Require(_startsPerVisitor.AttemptAcquire(visitor), "recalculation_limit", ownSlot, sharedSlot);
-        Require(_starts.AttemptAcquire(), "demo_busy", ownSlot, sharedSlot);
+        var ownSlot = _runningPerVisitor.AttemptAcquire(visitor).Require("recalculation_running");
+        var addressSlot = _runningPerAddress.AttemptAcquire(address).Require("demo_busy", ownSlot);
+        var sharedSlot = _running.AttemptAcquire().Require("demo_busy", ownSlot, addressSlot);
+        RateLimitLease[] slots = [ownSlot, addressSlot, sharedSlot];
 
-        _channel.Writer.TryWrite(new DemoRecalculation(job, ownSlot, sharedSlot));
+        _startsPerVisitor.AttemptAcquire(visitor).Require("recalculation_limit", slots);
+        _startsPerAddress.AttemptAcquire(address).Require("demo_busy", slots);
+        _starts.AttemptAcquire().Require("demo_busy", slots);
+
+        _channel.Writer.TryWrite(new DemoRecalculation(job, slots));
     }
 
     public IAsyncEnumerable<DemoRecalculation> DequeueAllAsync(CancellationToken cancellationToken)
@@ -64,27 +71,18 @@ public sealed class DemoRecalculationQueue : IDisposable
     public void Dispose()
     {
         _runningPerVisitor.Dispose();
+        _runningPerAddress.Dispose();
         _running.Dispose();
         _startsPerVisitor.Dispose();
+        _startsPerAddress.Dispose();
         _starts.Dispose();
     }
 
-    /// <summary>Gives back the slots already taken when the next one is refused.</summary>
-    private static RateLimitLease Require(RateLimitLease lease, string errorCode, params RateLimitLease[] taken)
-    {
-        if (lease.IsAcquired)
-        {
-            return lease;
-        }
+    private static PartitionedRateLimiter<string> LimitRunning(int count)
+        => PartitionedRateLimiter.Create<string, string>(
+            key => RateLimitPartition.GetConcurrencyLimiter(key, _ => new() { PermitLimit = count }));
 
-        foreach (var slot in taken)
-        {
-            slot.Dispose();
-        }
-
-        // A running recalculation does not say when it ends, but it never takes longer than this.
-        throw new DemoLimitException(
-            errorCode,
-            lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter) ? retryAfter : TimeSpan.FromSeconds(5));
-    }
+    private static PartitionedRateLimiter<string> LimitStarts(int count)
+        => PartitionedRateLimiter.Create<string, string>(
+            key => RateLimitPartition.GetFixedWindowLimiter(key, _ => new() { PermitLimit = count, Window = OwnWindow }));
 }

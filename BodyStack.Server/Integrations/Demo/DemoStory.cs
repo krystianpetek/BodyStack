@@ -15,6 +15,10 @@ internal sealed class DemoStory(TimeZoneInfo timeZone, TimeProvider clock)
 
     public DateOnly FirstDay => new DateOnly(Today.Year, Today.Month, 1).AddMonths(-EarlierMonths);
 
+    /// <summary>Whether both dates are in the months of the story, including the rest of the current one.</summary>
+    public bool Covers(DateOnly from, DateOnly to)
+        => from >= FirstDay && to <= new YearMonth(Today.Year, Today.Month).LastDay;
+
     /// <returns>All meals of the date. Meals that are still to come have no items, and neither has a day on which nothing was entered.</returns>
     public IReadOnlyList<DemoMeal> GetMeals(DateOnly date)
     {

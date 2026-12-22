@@ -294,6 +294,14 @@ export const pl = {
       title: 'Za dużo prób logowania',
       help: 'Odczekaj kilka minut i spróbuj ponownie.',
     },
+    too_many_requests: {
+      title: 'Za dużo zapytań w krótkim czasie',
+      help: 'Odczekaj chwilę i spróbuj ponownie.',
+    },
+    exports_busy: {
+      title: 'Trwa już kilka eksportów',
+      help: 'Spróbuj ponownie, gdy się skończą.',
+    },
     invalid_request: {
       title: 'Te dane mają zły format',
       help: 'Sprawdź, czy są kompletne, i spróbuj ponownie.',

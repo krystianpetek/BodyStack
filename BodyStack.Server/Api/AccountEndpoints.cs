@@ -8,7 +8,8 @@ namespace BodyStack.Server.Api;
 
 public static class AccountEndpoints
 {
-    public const string SignInRateLimit = "sign-in";
+    // The longest email an account can have. Longer ones would only fill the memory of the limits.
+    private const int MaxEmailLength = 256;
 
     public sealed record SignInRequest(string? Email, string? Password);
 
@@ -33,10 +34,21 @@ public static class AccountEndpoints
                 : Results.Unauthorized();
         });
 
-        account.MapPost("/sign-in", SignInAsync).RequireRateLimiting(SignInRateLimit).AllowInDemo();
+        account.MapPost("/sign-in", SignInAsync).RequireRateLimiting(RequestLimits.SignIn).AllowInDemo();
 
-        account.MapPost("/sign-out", async (HttpContext http, IAntiforgery antiforgery, SignInManager<Account> signIn) =>
+        account.MapPost("/sign-out", async (
+            HttpContext http,
+            IAntiforgery antiforgery,
+            CurrentAccount current,
+            UserManager<Account> accounts,
+            SignInManager<Account> signIn) =>
         {
+            // Ends the account's sessions in other browsers too. Visitors of the demo share an account, so not there.
+            if (await current.FindAsync() is { IsDemo: false } account)
+            {
+                await accounts.UpdateSecurityStampAsync(account);
+            }
+
             await signIn.SignOutAsync();
             http.User = new();
             Csrf.SendToken(http, antiforgery);
@@ -49,10 +61,19 @@ public static class AccountEndpoints
         HttpContext http,
         IAntiforgery antiforgery,
         UserManager<Account> accounts,
-        SignInManager<Account> signIn)
+        SignInManager<Account> signIn,
+        SignInLimits limits)
     {
         var password = request.Password ?? "";
-        var account = await accounts.FindByEmailAsync(request.Email ?? "");
+        var email = accounts.NormalizeEmail(request.Email ?? "")!;
+        if (email.Length > MaxEmailLength)
+        {
+            throw new BadHttpRequestException("The email is too long.");
+        }
+
+        limits.CountAttempt(email, ClientAddress.Of(http));
+
+        var account = await accounts.FindByEmailAsync(email);
         if (account is null or { IsDemo: true })
         {
             // The demo is only opened through its own endpoint. Spend as long as a real check, so the response time does not reveal which emails have an account.
@@ -60,13 +81,12 @@ public static class AccountEndpoints
             return Results.Unauthorized();
         }
 
-        var result = await signIn.PasswordSignInAsync(account, password, isPersistent: true, lockoutOnFailure: true);
-        if (!result.Succeeded)
+        if (!await accounts.CheckPasswordAsync(account, password))
         {
-            // A locked account gets the same answer as a wrong password.
             return Results.Unauthorized();
         }
 
+        await signIn.SignInAsync(account, isPersistent: true);
         Csrf.SendToken(http, antiforgery);
         return Results.NoContent();
     }

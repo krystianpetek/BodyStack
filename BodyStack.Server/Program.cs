@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using System.Threading.RateLimiting;
 using BodyStack.Server.Api;
 using BodyStack.Server.Application.Accounts;
 using BodyStack.Server.Application.Connections;
@@ -32,6 +31,7 @@ var builder = WebApplication.CreateBuilder(new WebApplicationOptions
     ContentRootPath = AppContext.BaseDirectory,
 });
 
+AddServerLimits(builder);
 AddReverseProxy(builder);
 AddDatabase(builder);
 AddAccounts(builder);
@@ -47,9 +47,12 @@ using (var scope = app.Services.CreateScope())
     await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
 }
 
-if (args is [CreateAccountCommand.Name, .. var options])
+switch (args)
 {
-    return await CreateAccountCommand.RunAsync(app.Services, options);
+    case [CreateAccountCommand.Name, .. var options]:
+        return await CreateAccountCommand.RunAsync(app.Services, options, ConsolePassword.Read);
+    case [SetPasswordCommand.Name, .. var options]:
+        return await SetPasswordCommand.RunAsync(app.Services, options, ConsolePassword.Read);
 }
 
 // The demo has to be complete for its very first visitor.
@@ -60,12 +63,15 @@ using (var scope = app.Services.CreateScope())
 }
 
 app.UseForwardedHeaders();
+app.UseSecurityHeaders();
+app.UseHsts();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseHttpsRedirection();
 app.UseRequestLocalization();
-app.UseAuthentication();
+app.UseOwnOriginOnly(MonthHub.Path);
 app.UseRateLimiter();
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapStaticAssets().AllowAnonymous();
@@ -76,7 +82,8 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
-app.MapHub<MonthHub>(MonthHub.Path, hub => hub.CloseOnAuthenticationExpiration = true);
+app.MapHub<MonthHub>(MonthHub.Path, hub => hub.CloseOnAuthenticationExpiration = true)
+    .RequireRateLimiting(RequestLimits.LiveUpdates);
 
 var api = app.MapGroup("/api").RequireCsrfToken().ProtectDemo();
 api.MapGet("/health", () => new { status = "ok" }).AllowAnonymous();
@@ -89,6 +96,21 @@ api.MapFallback(() => Results.NotFound());
 
 await app.RunAsync();
 return 0;
+
+static void AddServerLimits(WebApplicationBuilder builder)
+{
+    // The largest thing anyone sends is a Suunto token. The server reads a request before it knows who sent it.
+    builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 64 * 1024);
+    builder.Services.AddRequestLimits();
+
+    // Only for this host: other addresses of the same domain are not this app's to decide about.
+    builder.Services.AddHsts(options =>
+    {
+        options.MaxAge = TimeSpan.FromDays(365);
+        options.IncludeSubDomains = false;
+        options.Preload = false;
+    });
+}
 
 static void AddReverseProxy(WebApplicationBuilder builder)
 {
@@ -144,9 +166,6 @@ static void AddAccounts(WebApplicationBuilder builder)
             options.Password.RequireLowercase = false;
             options.Password.RequireUppercase = false;
             options.Password.RequireNonAlphanumeric = false;
-
-            options.Lockout.MaxFailedAccessAttempts = 5;
-            options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
         })
         .AddEntityFrameworkStores<AppDbContext>()
         .AddSignInManager();
@@ -176,14 +195,10 @@ static void AddAccounts(WebApplicationBuilder builder)
         options.Cookie.SameSite = SameSiteMode.Strict;
     });
 
-    builder.Services.AddRateLimiter(options =>
-    {
-        options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-        options.AddPolicy(AccountEndpoints.SignInRateLimit, http => RateLimitPartition.GetFixedWindowLimiter(
-            http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-            _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
-    });
+    // Signing out and a new password change the account's stamp. This is how soon other sessions notice.
+    builder.Services.Configure<SecurityStampValidatorOptions>(options => options.ValidationInterval = TimeSpan.FromMinutes(2));
 
+    builder.Services.AddSingleton<SignInLimits>();
     builder.Services.AddHttpContextAccessor();
     builder.Services.AddScoped<CurrentAccount>();
 

@@ -29,6 +29,8 @@ public sealed class BodyStackApi(string connectionString, string keysPath, TimeP
 
     public BlockedNetwork Network { get; } = new();
 
+    public Action<IServiceCollection>? ConfigureServices { get; init; }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Production");
@@ -46,10 +48,12 @@ public sealed class BodyStackApi(string connectionString, string keysPath, TimeP
             services.ConfigureHttpClientDefaults(http => http.AddHttpMessageHandler(Network.CreateHandler));
             services.Replace(ServiceDescriptor.Singleton(clock ?? TimeProvider.System));
             services.AddSingleton<IStartupFilter, ClientAddressFilter>();
+            ConfigureServices?.Invoke(services);
         });
     }
 
-    public TestClient CreateTestClient() => new(this);
+    /// <param name="address">Where the client seems to connect from. Left out, it gets an address of its own.</param>
+    public TestClient CreateTestClient(string? address = null) => new(this, address: address);
 
     public async Task<Account> CreateAccountAsync(string name)
     {
@@ -98,7 +102,7 @@ public sealed class BodyStackApi(string connectionString, string keysPath, TimeP
         private IServiceClientFactory Choose(Account account) => account.IsDemo ? own : fakes;
     }
 
-    /// <summary>Gives every test client its own address, because sign-in is rate limited per address.</summary>
+    /// <summary>Gives every test client its own address, because requests are limited per address.</summary>
     private sealed class ClientAddressFilter : IStartupFilter
     {
         public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>

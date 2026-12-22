@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using BodyStack.Server.Application.Accounts;
 using BodyStack.Server.Application.Connections;
 using BodyStack.Server.Application.Days;
@@ -28,7 +27,7 @@ public static class DayEndpoints
         {
             var meals = await fitatu.FetchDayAsync(await current.GetAsync(), date.Value, cancellationToken);
             return Csv(MealsCsv.Build([(date.Value, meals)]), $"bodystack-meals-{date.Value:yyyy-MM-dd}.csv");
-        });
+        }).LimitExports();
 
         api.MapGet("/months/{month}", async (
             RouteMonth month, CurrentAccount current, DayReader days, CancellationToken cancellationToken) =>
@@ -40,7 +39,7 @@ public static class DayEndpoints
 
         api.MapPost("/months/{month}/recalculate", async (
             RouteMonth month,
-            ClaimsPrincipal user,
+            HttpContext http,
             CurrentAccount current,
             ConnectionStore connections,
             MonthRecalculationQueue queue,
@@ -52,10 +51,10 @@ public static class DayEndpoints
             // Say so right away when there is nothing to recalculate from.
             await connections.GetCredentialsAsync(account.Id, ConnectionService.Fitatu, cancellationToken);
 
-            var job = new MonthRecalculation(account.Id, month.Value, ListenerIdProvider.GetListenerId(user)!);
+            var job = new MonthRecalculation(account.Id, month.Value, ListenerIdProvider.GetListenerId(http.User)!);
             if (account.IsDemo)
             {
-                demoQueue.Enqueue(job);
+                demoQueue.Enqueue(job, ClientAddress.Of(http));
             }
             else
             {
@@ -83,7 +82,7 @@ public static class DayEndpoints
 
             var csv = MealsCsv.Build(days.Select(date => (date, stored[date].Meals!)));
             return Csv(csv, $"bodystack-meals-{month.Value}.csv");
-        });
+        }).LimitExports();
     }
 
     internal static IResult Csv(string content, string fileName)
