@@ -126,8 +126,7 @@ function Stack({ total, unit, blocks, shortBy, scale, selectedId, onSelect, deta
             >
               <span className={styles.name}>{blockName(block.source)}</span>{' '}
               <span className={styles.amount}>
-                {format.number(block.kcal)}
-                <span className={shared.visuallyHidden}> kcal</span>
+                {format.number(block.kcal)} <span className={shared.visuallyHidden}>kcal</span>
               </span>
             </button>
           )
@@ -146,8 +145,8 @@ function Stack({ total, unit, blocks, shortBy, scale, selectedId, onSelect, deta
                 <span className={`${styles.swatch} ${styles[block.source.kind]}`} aria-hidden="true" />
                 <span className={styles.smallName}>{blockName(block.source)}</span>{' '}
                 <span className={styles.amount}>
-                  {amount(block.kcal)}
-                  {block.kcal > 0 ? <span className={shared.visuallyHidden}> kcal</span> : null}
+                  {amount(block.kcal)}{' '}
+                  {block.kcal > 0 ? <span className={shared.visuallyHidden}>kcal</span> : null}
                 </span>
               </button>
             </li>
@@ -182,7 +181,7 @@ interface TotalProps {
 function Total({ id, value, unit, hasKcal = false }: TotalProps) {
   return (
     <h2 id={id} className={styles.total}>
-      {value} {hasKcal ? <span className={shared.visuallyHidden}>kcal </span> : null}
+      {value} {hasKcal ? <span className={shared.visuallyHidden}>kcal</span> : null}{' '}
       <small>{unit}</small>
     </h2>
   )
