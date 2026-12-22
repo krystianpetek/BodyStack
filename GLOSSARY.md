@@ -25,7 +25,8 @@ The energy used during a **Day**: **Resting energy**, **Daily movement** and eve
 _Avoid_: Activity calories, total energy consumption
 
 **Resting energy**:
-What the body would use over the same time with no movement at all.
+What the body would use with no movement at all, counted for the time outside any **Workout**. The calories Suunto reports
+for a workout already include it.
 _Avoid_: BMR calories, basal burn
 
 **Daily movement**:

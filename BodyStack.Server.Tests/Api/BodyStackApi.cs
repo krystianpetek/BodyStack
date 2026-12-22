@@ -24,6 +24,7 @@ public sealed class BodyStackApi(string connectionString, string keysPath) : Web
         builder.UseEnvironment("Production");
         builder.UseSetting("ConnectionStrings:Default", connectionString);
         builder.UseSetting("DataProtection:KeysPath", keysPath);
+        builder.UseSetting("ReverseProxy:TrustedNetworks:0", ReverseProxyTests.TrustedNetwork);
         builder.ConfigureTestServices(services =>
         {
             services.Replace(ServiceDescriptor.Singleton<IServiceClientFactory>(FakeServices));
