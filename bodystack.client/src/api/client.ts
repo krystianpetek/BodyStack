@@ -35,8 +35,8 @@ export async function request(path: string, options: RequestOptions = {}): Promi
   throw new ApiError(await readProblem(secondResponse))
 }
 
-export async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const response = await request(path, { signal })
+export async function getJson<T>(path: string, options?: RequestOptions): Promise<T> {
+  const response = await request(path, options)
   return (await response.json()) as T
 }
 
@@ -47,8 +47,6 @@ async function send(path: string, { method = 'GET', body, headers, signal }: Req
       signal,
       body: body === undefined ? undefined : JSON.stringify(body),
       headers: {
-        // The demo names its food in this language.
-        'Accept-Language': document.documentElement.lang,
         ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
         ...(method === 'GET' ? {} : { 'X-XSRF-TOKEN': readCookie('XSRF-TOKEN') }),
         ...headers,
@@ -60,12 +58,16 @@ async function send(path: string, { method = 'GET', body, headers, signal }: Req
   }
 }
 
+/** For the answers that come without a code of their own. */
+const codesByStatus: Record<number, string> = { 401: 'not_signed_in', 429: 'too_many_attempts' }
+
 async function readProblem(response: Response): Promise<Problem> {
   const body = (await response.json().catch(() => null)) as Partial<Problem> | null
-  if (body?.code) return { code: body.code, missingDays: body.missingDays }
-  if (response.status === 401) return { code: 'not_signed_in' }
-  if (response.status === 429) return { code: 'too_many_attempts' }
-  return { code: 'unknown' }
+  return {
+    code: body?.code ?? codesByStatus[response.status] ?? 'unknown',
+    missingDays: body?.missingDays,
+    retryAfterSeconds: Number(response.headers.get('Retry-After')) || undefined,
+  }
 }
 
 function readCookie(name: string): string {

@@ -10,15 +10,24 @@ import { isRunning } from './recalculation'
 export interface MonthActionsProps {
   /** Null before the first recalculation. Use a total of 0 until the first message arrives. */
   recalculation: RecalculationProgress | null
+  /** Why the recalculation did not start. */
+  startProblem?: Problem | null
   onRecalculate: () => void
   onDownloadCsv: () => void
   csvProblem: Problem | null
 }
 
-export function MonthActions({ recalculation, onRecalculate, onDownloadCsv, csvProblem }: MonthActionsProps) {
+export function MonthActions({
+  recalculation,
+  startProblem,
+  onRecalculate,
+  onDownloadCsv,
+  csvProblem,
+}: MonthActionsProps) {
   const { t } = useTexts()
   const isBusy = isRunning(recalculation)
   const isFinished = recalculation !== null && recalculation.error === null && !isBusy
+  const problem = recalculation?.error ? { code: recalculation.error } : isBusy ? null : startProblem
 
   return (
     <div className={styles.wrapper}>
@@ -34,9 +43,7 @@ export function MonthActions({ recalculation, onRecalculate, onDownloadCsv, csvP
       <p role="status" hidden={!isFinished}>
         {isFinished ? t('month.recalculated') : null}
       </p>
-      {recalculation?.error ? (
-        <ProblemMessage problem={{ code: recalculation.error }} onRetry={onRecalculate} />
-      ) : null}
+      {problem ? <ProblemMessage problem={problem} onRetry={onRecalculate} /> : null}
       {csvProblem ? (
         <ProblemMessage
           problem={csvProblem}

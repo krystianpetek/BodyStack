@@ -45,18 +45,18 @@ export function useRecalculation(month: string) {
     return () => void monthHub.stop()
   }, [client])
 
-  const { mutate } = useMutation({
+  const { mutate, error, variables } = useMutation({
     mutationFn: async (requestedMonth: string) => {
       setProgress({ month: requestedMonth, done: 0, total: 0, error: null })
       await hub.current?.start()
       await recalculateMonth(requestedMonth)
     },
-    onError: (error, requestedMonth) =>
-      setProgress({ month: requestedMonth, done: 0, total: 0, error: problemOf(error).code }),
+    onError: () => setProgress(null),
   })
 
   return {
     recalculation: progress?.month === month ? progress : null,
+    startProblem: error && variables === month ? problemOf(error) : null,
     recalculate: () => mutate(month),
   }
 }

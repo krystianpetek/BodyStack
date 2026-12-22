@@ -6,7 +6,7 @@ import { SignInPage } from '../ui/account/SignInPage'
 import { AppShell } from '../ui/shared/AppShell'
 import { useTexts } from '../ui/texts'
 import { paths } from './paths'
-import { useAccount, useAccountChanged } from './queries'
+import { useAccount, useFetchAccount } from './queries'
 import { useOpenDemo } from './useOpenDemo'
 import { usePageTitle } from './usePageTitle'
 
@@ -19,14 +19,14 @@ export function SignInScreen() {
   const { t } = useTexts()
   const returnTo = (useLocation().state as SignInState | null)?.returnTo
   const { data: account } = useAccount()
-  const accountChanged = useAccountChanged()
+  const fetchAccount = useFetchAccount()
   const demo = useOpenDemo()
   usePageTitle(t('signIn.title'))
 
   const { mutate, isPending, error } = useMutation({
     mutationFn: async (credentials: { email: string; password: string }) => {
       await signIn(credentials)
-      await accountChanged()
+      await fetchAccount()
     },
   })
 

@@ -31,7 +31,8 @@ export function SignedInLayout() {
   return (
     <AppShell account={account} onSignOut={() => signingOut.mutate()}>
       {signingOut.error ? <ProblemMessage problem={problemOf(signingOut.error)} /> : null}
-      <Outlet context={account} />
+      {/* The key starts the screens afresh when another account signs in from another tab. */}
+      <Outlet key={account.email} context={account} />
     </AppShell>
   )
 }

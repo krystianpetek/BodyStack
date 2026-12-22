@@ -20,21 +20,31 @@ import { hasNoData, isMonthFinished, monthBalance } from './monthSummary'
 interface Props extends MonthActionsProps {
   month: string
   view: Loadable<MonthView>
+  /** The first month that can be opened, if there is one. */
+  firstMonth?: string
   /** The last month that can be opened, usually the current one. */
   lastMonth?: string
   isDemo?: boolean
 }
 
-export function MonthPage({ month, view: loadable, lastMonth, isDemo = false, ...actions }: Props) {
+export function MonthPage({
+  month,
+  view: loadable,
+  firstMonth,
+  lastMonth,
+  isDemo = false,
+  ...actions
+}: Props) {
   const { t, format } = useTexts()
   const [view, setView] = useStoredView('app', 'picture')
+  const isFirst = firstMonth !== undefined && month <= firstMonth
   const isLast = lastMonth !== undefined && month >= lastMonth
 
   return (
     <>
       <PageHeading
         title={format.month(month)}
-        previous={{ label: t('month.previous'), to: paths.month(addMonths(month, -1)) }}
+        previous={{ label: t('month.previous'), to: isFirst ? null : paths.month(addMonths(month, -1)) }}
         next={{ label: t('month.next'), to: isLast ? null : paths.month(addMonths(month, 1)) }}
       >
         <ViewSwitch view={view} onChange={setView} pictureLabel={t('view.chart')} />
@@ -67,10 +77,15 @@ function EmptyMonth({ isDemo }: { isDemo: boolean }) {
   return (
     <div className={styles.empty}>
       <h2 className={styles.result}>{t('month.empty')}</h2>
-      <p>{t(isDemo ? 'month.emptyDemoHelp' : 'month.emptyHelp')}</p>
-      <Link className={shared.secondary} to={isDemo ? paths.months : paths.connections}>
-        {t(isDemo ? 'month.openCurrent' : 'problems.openConnections')}
-      </Link>
+      {/* The demo has its connections already, so its month only waits for the first day. */}
+      {isDemo ? null : (
+        <>
+          <p>{t('month.emptyHelp')}</p>
+          <Link className={shared.secondary} to={paths.connections}>
+            {t('problems.openConnections')}
+          </Link>
+        </>
+      )}
     </div>
   )
 }

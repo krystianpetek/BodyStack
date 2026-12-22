@@ -103,4 +103,6 @@ export interface Problem {
   code: string
   /** Dates that still need calculating, sent with 'month_incomplete'. */
   missingDays?: string[]
+  /** How long to wait before trying again, when a limit was reached. */
+  retryAfterSeconds?: number
 }

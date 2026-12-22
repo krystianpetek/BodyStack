@@ -46,8 +46,6 @@ export const pl = {
     previous: 'Poprzedni dzień',
     next: 'Następny dzień',
     loading: 'Wczytywanie dnia…',
-    eaten: 'zjedzone',
-    burned: 'spalone',
     none: 'Brak',
     noMeals: 'posiłków',
     noWatch: 'danych',
@@ -204,8 +202,6 @@ export const pl = {
     downloadCsv: 'Pobierz CSV',
     empty: 'W tym miesiącu nie ma jeszcze danych',
     emptyHelp: 'Połącz Fitatu i Suunto, a potem przelicz miesiąc.',
-    emptyDemoHelp: 'Demo pokazuje tylko ostatnie miesiące.',
-    openCurrent: 'Otwórz bieżący miesiąc',
     averageOf: 'Pełne dni w średniej',
     highest: 'Najwięcej, {{date}}',
     lowest: 'Najmniej, {{date}}',
@@ -272,7 +268,12 @@ export const pl = {
     help: 'Adres jest niepełny albo strona została przeniesiona.',
     today: 'Otwórz dzisiejszy dzień',
   },
+  beforeDemo: {
+    title: 'Demo zaczyna się później',
+    help: 'Pierwszy dzień demo to {{date}}. Wcześniejszych danych nie ma.',
+  },
   problems: {
+    wait: 'Możesz spróbować za {{time}}.',
     unknown: {
       title: 'Coś poszło nie tak',
       help: 'BodyStack nie dokończył tej operacji. Spróbuj ponownie za chwilę.',
@@ -300,6 +301,22 @@ export const pl = {
     month_partly_recalculated: {
       title: 'Nie wszystkie dni udało się przeliczyć',
       help: 'Fitatu nie odpowiedziało przy części dni. Przelicz miesiąc jeszcze raz za kilka minut.',
+    },
+    demo_read_only: {
+      title: 'W demo nie można tego zmienić',
+      help: 'Demo jest wspólne dla wszystkich. Zmieniać dane można na własnym koncie.',
+    },
+    recalculation_running: {
+      title: 'Przeliczanie już trwa',
+      help: 'Poczekaj, aż się skończy.',
+    },
+    recalculation_limit: {
+      title: 'Za dużo przeliczeń',
+      help: 'W demo można przeliczyć miesiąc tylko kilka razy z rzędu.',
+    },
+    demo_busy: {
+      title: 'Demo ogląda teraz dużo osób',
+      help: 'Przeliczanie ruszy, gdy zwolni się miejsce.',
     },
     connection_rejected: {
       title: 'Nie udało się połączyć',

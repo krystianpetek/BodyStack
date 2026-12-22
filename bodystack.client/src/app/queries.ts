@@ -2,16 +2,30 @@ import {
   MutationCache,
   QueryCache,
   QueryClient,
+  queryOptions,
   useQuery,
   useQueryClient,
   type UseQueryResult,
 } from '@tanstack/react-query'
 import { getAccount, getConnections, getDay, getMonth } from '../api/bodyStackApi'
 import { ApiError, problemOf } from '../api/client'
+import type { Account } from '../api/contract'
 import type { Loadable } from '../ui/shared/loadable'
 import { useTexts } from '../ui/texts'
 
 const accountKey = ['account']
+
+const accountQuery = queryOptions({
+  queryKey: accountKey,
+  queryFn: async ({ client, signal }) => {
+    const account = await getAccount(signal)
+    // Someone may have signed in from another tab. Nothing fetched for the previous account may stay.
+    if (client.getQueryData<Account | null>(accountKey)?.email !== account?.email) {
+      client.removeQueries({ predicate: query => query.queryKey[0] !== accountKey[0] })
+    }
+    return account
+  },
+})
 
 export function createQueryClient(): QueryClient {
   // The routes watch the account, so forgetting it sends the person to the sign-in page.
@@ -35,27 +49,23 @@ export function createQueryClient(): QueryClient {
 
 /** Asked again whenever the tab becomes active, because "today" may have changed since. */
 export function useAccount() {
-  return useQuery({
-    queryKey: accountKey,
-    queryFn: ({ signal }) => getAccount(signal),
-    refetchOnWindowFocus: 'always',
-  })
+  return useQuery({ ...accountQuery, refetchOnWindowFocus: 'always' })
 }
 
-/** Call after signing in: nothing fetched for the previous account may stay. */
-export function useAccountChanged() {
+/** Asks for the account again, for example after signing in. */
+export function useFetchAccount() {
   const client = useQueryClient()
-
-  return async () => {
-    const account = await getAccount()
-    client.removeQueries({ predicate: query => query.queryKey[0] !== accountKey[0] })
-    client.setQueryData(accountKey, account)
-  }
+  return () => client.fetchQuery({ ...accountQuery, staleTime: 0 })
 }
 
 export function useDay(date: string) {
   const { language } = useTexts()
-  return useQuery({ queryKey: ['day', date, language], queryFn: ({ signal }) => getDay(date, signal) })
+  return useQuery({
+    queryKey: ['day', date, language],
+    queryFn: ({ signal }) => getDay(date, language, signal),
+    // Keeps the day on screen while its food names arrive in another language.
+    placeholderData: previous => (previous?.date === date ? previous : undefined),
+  })
 }
 
 export const monthKey = (month: string) => ['month', month]

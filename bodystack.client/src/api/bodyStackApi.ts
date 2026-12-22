@@ -4,7 +4,7 @@ import type { Account, Connection, DayView, MonthView, Service } from './contrac
 /** Null when nobody is signed in. Also brings the CSRF token that every change needs. */
 export async function getAccount(signal?: AbortSignal): Promise<Account | null> {
   try {
-    return await getJson<Account>('/api/account', signal)
+    return await getJson<Account>('/api/account', { signal })
   } catch (error) {
     if (error instanceof ApiError && error.problem.code === 'not_signed_in') return null
     throw error
@@ -31,12 +31,13 @@ export async function openDemo() {
   await request('/api/demo', { method: 'POST' })
 }
 
-export function getDay(date: string, signal?: AbortSignal) {
-  return getJson<DayView>(`/api/days/${date}`, signal)
+/** The demo names its meals and food in the given language. */
+export function getDay(date: string, language: string, signal?: AbortSignal) {
+  return getJson<DayView>(`/api/days/${date}`, { signal, headers: { 'Accept-Language': language } })
 }
 
 export function getMonth(month: string, signal?: AbortSignal) {
-  return getJson<MonthView>(`/api/months/${month}`, signal)
+  return getJson<MonthView>(`/api/months/${month}`, { signal })
 }
 
 /** Only starts the work. Progress arrives through the month hub. */
@@ -50,7 +51,7 @@ export async function getMonthCsv(month: string): Promise<Blob> {
 }
 
 export function getConnections(signal?: AbortSignal) {
-  return getJson<Connection[]>('/api/connections', signal)
+  return getJson<Connection[]>('/api/connections', { signal })
 }
 
 export async function connectFitatu(credentials: { username: string; password: string }) {

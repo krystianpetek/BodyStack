@@ -140,6 +140,9 @@ export const states: Record<string, ReactElement> = {
   'month-recalculating': progress(12, 31),
   'month-recalculated': progress(31, 31),
   'month-recalculation-failed': progress(12, 31, 'service_unavailable'),
+  'month-recalculation-limit': monthState(months.usual, {
+    startProblem: { code: 'recalculation_limit', retryAfterSeconds: 140 },
+  }),
   'month-csv-incomplete': monthState(months.pending, {
     csvProblem: { code: 'month_incomplete', missingDays: ['2026-10-08', '2026-10-09', '2026-10-10'] },
   }),

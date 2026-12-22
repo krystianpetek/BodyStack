@@ -48,8 +48,6 @@ export const en: Texts = {
     previous: 'Previous day',
     next: 'Next day',
     loading: 'Loading the day…',
-    eaten: 'eaten',
-    burned: 'burned',
     none: 'No',
     noMeals: 'meals',
     noWatch: 'watch data',
@@ -206,8 +204,6 @@ export const en: Texts = {
     downloadCsv: 'Download CSV',
     empty: 'There is no data for this month yet',
     emptyHelp: 'Connect Fitatu and Suunto, then recalculate the month.',
-    emptyDemoHelp: 'The demo only covers the last few months.',
-    openCurrent: 'Open the current month',
     averageOf: 'Complete days in the average',
     highest: 'Highest, {{date}}',
     lowest: 'Lowest, {{date}}',
@@ -274,7 +270,12 @@ export const en: Texts = {
     help: 'The address is incomplete, or the page has moved.',
     today: 'Open today',
   },
+  beforeDemo: {
+    title: 'The demo starts later',
+    help: 'Its first day is {{date}}. There is no data before that.',
+  },
   problems: {
+    wait: 'You can try again in {{time}}.',
     unknown: {
       title: 'Something went wrong',
       help: 'BodyStack could not finish that. Try again in a moment.',
@@ -302,6 +303,22 @@ export const en: Texts = {
     month_partly_recalculated: {
       title: 'Some days could not be recalculated',
       help: 'Fitatu did not respond for some of them. Recalculate the month again in a few minutes.',
+    },
+    demo_read_only: {
+      title: 'This cannot be changed in the demo',
+      help: 'Everyone shares the same demo. Changes are only possible in your own account.',
+    },
+    recalculation_running: {
+      title: 'A recalculation is already running',
+      help: 'Wait for it to finish.',
+    },
+    recalculation_limit: {
+      title: 'Too many recalculations',
+      help: 'The demo only allows a few in a row.',
+    },
+    demo_busy: {
+      title: 'The demo is busy right now',
+      help: 'The recalculation can start once other visitors are done.',
     },
     connection_rejected: {
       title: 'Could not connect',

@@ -41,8 +41,14 @@ export function createFormat(language: Language) {
       return `${hours}${space}h${space}${minutes}${space}min`
     },
 
+    /** Seconds up to a minute, then whole minutes, never shorter than the real wait. */
+    wait: (seconds: number) =>
+      seconds <= 60 ? `${seconds}${space}s` : `${Math.ceil(seconds / 60)}${space}min`,
+
     /** "poniedziałek, 21 grudnia" */
     fullDay: (value: string) => date(value, { weekday: 'long', day: 'numeric', month: 'long' }),
+    /** "21 grudnia 2026" */
+    fullDate: (value: string) => date(value, { day: 'numeric', month: 'long', year: 'numeric' }),
     /** "21 grudnia" */
     dayAndMonth: (value: string) => date(value, { day: 'numeric', month: 'long' }),
     /** "pon." */

@@ -28,6 +28,9 @@ export function ProblemMessage({ problem, onRetry }: Props) {
           ? `${t('problems.month_incomplete.missingDays', { days: format.number(problem.missingDays.length) })} `
           : null}
         {t(`problems.${code}.help`)}
+        {problem.retryAfterSeconds
+          ? ` ${t('problems.wait', { time: format.wait(problem.retryAfterSeconds) })}`
+          : null}
       </p>
       {code === 'not_signed_in' ? (
         <Link className={styles.secondary} to={paths.signIn}>
