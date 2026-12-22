@@ -4,17 +4,29 @@
 set -euo pipefail
 export MSYS_NO_PATHCONV=1
 
-here=$(cd "$(dirname "$0")" && pwd)
 package=$(cd "$1" && pwd)
-name=bodystack-deploy-test-$$
+cd "$(dirname "$0")"
+source "$package/release.conf"
+server=bodystack-deploy-test-$$
+device=bodystack-deploy-test-device-$$
 
-cd "$here"
+wait_for_docker() { until docker exec "$server" docker info > /dev/null 2>&1; do sleep 1; done; }
+scenario() { docker exec -u owner -w /home/owner "$server" bash "test/$1" "$device_address"; }
+
 docker build -q -t bodystack-deploy-test . > /dev/null
-trap 'docker rm -fv "$name" > /dev/null' EXIT
-docker run -d --privileged --name "$name" bodystack-deploy-test > /dev/null
-until docker exec "$name" docker info > /dev/null 2>&1; do sleep 1; done
+trap 'docker rm -fv "$server" "$device" > /dev/null 2>&1' EXIT
+docker run -d --privileged --cgroupns private --tmpfs /run --add-host "$HOST:127.0.0.1" \
+  --name "$server" bodystack-deploy-test > /dev/null
+# Another machine on the same network as the server.
+docker run -d --name "$device" --entrypoint python3 bodystack-deploy-test -m http.server 80 > /dev/null
+device_address=$(docker inspect -f '{{.NetworkSettings.IPAddress}}{{range .NetworkSettings.Networks}} {{.IPAddress}}{{end}}' "$device" | awk '{ print $1 }')
+wait_for_docker
 
-docker exec "$name" install -d -o owner /home/owner/test /home/owner/bodystack-releases
-tar -C "$package" -cf - . | docker exec -i -u owner "$name" sh -c 'mkdir /home/owner/test/package && tar -C /home/owner/test/package -xf -'
-tar -C "$here" -cf - scenario.sh tunnel.conf fitatu.py | docker exec -i -u owner "$name" tar -C /home/owner/test -xf -
-docker exec -u owner -w /home/owner "$name" bash test/scenario.sh
+docker exec "$server" install -d -o owner /home/owner/test /home/owner/test/package /home/owner/bodystack-releases
+tar -C "$package" -cf - . | docker exec -i -u owner "$server" tar -C /home/owner/test/package -xf -
+tar -cf - ./*.sh tunnel.conf fitatu.py | docker exec -i -u owner "$server" tar -C /home/owner/test -xf -
+
+scenario scenario.sh
+docker restart "$server" > /dev/null
+wait_for_docker
+scenario after-restart.sh

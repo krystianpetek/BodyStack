@@ -10,7 +10,7 @@ services:
       db:
         condition: service_healthy
     environment:
-      ConnectionStrings__Default: Host=db;Database=bodystack;Username=bodystack;Password=${POSTGRES_PASSWORD:?}
+      ConnectionStrings__Default: Host=db;Database=bodystack;Username=bodystack;Maximum Pool Size=50;Password=${APP_DB_PASSWORD:?}
       Fitatu__ApiSecret: ${FITATU_API_SECRET-}
       AllowedHosts: __HOST__;localhost;127.0.0.1
       # The tunnel runs on the host, so its requests come from this network's gateway and from nowhere else.
@@ -19,6 +19,7 @@ services:
       - 127.0.0.1:8013:8080
     volumes:
       - keys:/keys
+    networks: [outside, database]
     # Docker's snap package cannot start containers with no-new-privileges, so that option is left out.
     cap_drop: [ALL]
     read_only: true
@@ -36,14 +37,14 @@ services:
   db:
     image: postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
     environment:
-      POSTGRES_DB: bodystack
-      POSTGRES_USER: bodystack
+      # The superuser. The app gets a user of its own, which deploy.sh creates.
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
     volumes:
       - db:/var/lib/postgresql/data
+    networks: [database]
     healthcheck:
       # Over TCP, because during the first start PostgreSQL already answers on its socket before it is ready.
-      test: [CMD, pg_isready, -h, 127.0.0.1, -U, bodystack, -d, bodystack]
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, postgres]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -61,10 +62,21 @@ volumes:
   keys:
     name: bodystack-prod-keys
 
+# firewall.sh recognises the networks by the names of their bridges.
 networks:
-  default:
+  outside:
     name: bodystack-prod
+    driver_opts:
+      com.docker.network.bridge.name: bodystack-prod
     ipam:
       config:
         - subnet: 172.30.13.0/28
           gateway: 172.30.13.1
+  database:
+    name: bodystack-prod-db
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.name: bodystack-db
+    ipam:
+      config:
+        - subnet: 172.30.13.16/28

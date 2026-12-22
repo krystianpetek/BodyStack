@@ -8,7 +8,7 @@ umask 077
 
 # Always "return 0", never a bare "return": inside the EXIT trap, bash would return the status from before the trap.
 
-DOCKER=(sudo "--preserve-env=POSTGRES_PASSWORD,FITATU_API_SECRET" /snap/bin/docker)
+DOCKER=(sudo "--preserve-env=POSTGRES_PASSWORD,APP_DB_PASSWORD,FITATU_API_SECRET" /snap/bin/docker)
 PROJECT=bodystack-prod
 LOCAL_URL=http://127.0.0.1:8013
 START_SECONDS=180
@@ -64,12 +64,15 @@ in_database() {
   "${DOCKER[@]}" exec -i "$id" "$@"
 }
 
-sql() { in_database psql -U bodystack -X -q -t -A -v ON_ERROR_STOP=1 "$@" < /dev/null; }
+sql() { in_database psql -U postgres -X -q -t -A -v ON_ERROR_STOP=1 "$@" < /dev/null; }
 
-start_database() { compose "$1" up -d --wait --wait-timeout "$START_SECONDS" db; }
+start_database() {
+  compose "$1" up -d --wait --wait-timeout "$START_SECONDS" db || return 1
+  create_app_user
+}
 
 start_version() {
-  compose "$1" up -d --wait --wait-timeout "$START_SECONDS" && return 0
+  start_database "$1" && compose "$1" up -d --wait --wait-timeout "$START_SECONDS" && return 0
   say "Wersja $1 nie uruchomiła się poprawnie. Ostatnie wpisy z jej dziennika:"
   local id
   if id=$(container app); then
@@ -113,10 +116,20 @@ check_public() {
 
 # --- Database --------------------------------------------------------------------------------------------------------
 
+# The app signs in as a user that owns its own database and nothing else. Changes nothing when that is already so.
+create_app_user() {
+  in_database psql -U postgres -X -q -v ON_ERROR_STOP=1 > /dev/null <<SQL
+SELECT 'CREATE ROLE bodystack' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'bodystack') \gexec
+ALTER ROLE bodystack LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION PASSWORD '$APP_DB_PASSWORD';
+SELECT 'CREATE DATABASE bodystack OWNER bodystack' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'bodystack') \gexec
+REVOKE CONNECT ON DATABASE postgres, template1 FROM PUBLIC;
+SQL
+}
+
 make_backup() {
   local file
   file=$BACKUPS/$(date +%Y-%m-%d_%H%M%S)-$1.dump
-  in_database pg_dump -U bodystack -Fc bodystack < /dev/null | cat > "$file.part" || return 1
+  in_database pg_dump -U postgres -Fc bodystack < /dev/null | cat > "$file.part" || return 1
   # A backup that cannot be read is worse than none.
   in_database pg_restore --list < <(cat "$file.part") > /dev/null || return 1
   mv "$file.part" "$file"
@@ -135,8 +148,8 @@ unknown_migrations() {
 # Restores next to the working database and swaps them at the end, so a failed restore changes nothing.
 restore_database() {
   say "Przywracam bazę danych z kopii $1"
-  sql -d postgres -c 'SET client_min_messages = warning' -c 'DROP DATABASE IF EXISTS bodystack_restored' -c 'CREATE DATABASE bodystack_restored' || return 1
-  in_database pg_restore -U bodystack --exit-on-error -d bodystack_restored < <(cat "$1") || return 1
+  sql -d postgres -c 'SET client_min_messages = warning' -c 'DROP DATABASE IF EXISTS bodystack_restored' -c 'CREATE DATABASE bodystack_restored OWNER bodystack' || return 1
+  in_database pg_restore -U postgres --exit-on-error -d bodystack_restored < <(cat "$1") || return 1
   sql -d postgres -c 'SET client_min_messages = warning' -c 'DROP DATABASE IF EXISTS bodystack_replaced' || return 1
   sql -d postgres --single-transaction \
     -c 'ALTER DATABASE bodystack RENAME TO bodystack_replaced' \
@@ -272,14 +285,17 @@ prepare() {
 require_installed() { [[ -n $CURRENT ]] || die "BodyStack nie jest jeszcze zainstalowany. Uruchom najpierw ./deploy.sh"; }
 
 read_secrets() {
-  POSTGRES_PASSWORD='' FITATU_API_SECRET=''
+  POSTGRES_PASSWORD='' APP_DB_PASSWORD='' FITATU_API_SECRET=''
   # shellcheck source=/dev/null
   if [[ -f $SECRETS ]]; then source "$SECRETS"; fi
-  export POSTGRES_PASSWORD FITATU_API_SECRET
+  export POSTGRES_PASSWORD APP_DB_PASSWORD FITATU_API_SECRET
 }
 
 save_secrets() {
-  printf 'POSTGRES_PASSWORD=%q\nFITATU_API_SECRET=%q\n' "$POSTGRES_PASSWORD" "$FITATU_API_SECRET" > "$SECRETS.new"
+  local name
+  for name in POSTGRES_PASSWORD APP_DB_PASSWORD FITATU_API_SECRET; do
+    printf '%s=%q\n' "$name" "${!name}"
+  done > "$SECRETS.new"
   mv "$SECRETS.new" "$SECRETS"
 }
 
@@ -291,14 +307,17 @@ ask_for_fitatu_secret() {
   say ""
 }
 
+random_password() { od -An -N32 -tx1 /dev/urandom | tr -d ' \n'; }
+
 create_secrets() {
   [[ -z $POSTGRES_PASSWORD ]] || return 0
   if "${DOCKER[@]}" volume inspect "$PROJECT-db" > /dev/null 2>&1; then
-    die "Baza danych BodyStack już istnieje, ale brakuje pliku $SECRETS z hasłem do niej. Przywróć ten plik."
+    die "Baza danych BodyStack już istnieje, ale brakuje pliku $SECRETS z hasłami do niej. Przywróć ten plik."
   fi
 
   step "Tworzę sekrety"
-  POSTGRES_PASSWORD=$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')
+  POSTGRES_PASSWORD=$(random_password)
+  APP_DB_PASSWORD=$(random_password)
   ask_for_fitatu_secret
   save_secrets
   say "Zapisane w $SECRETS. Tylko Ty możesz czytać ten plik."
@@ -395,6 +414,7 @@ create_account() {
   prepare
   require_installed
   local email password repeated id
+  say "Użyj adresu e-mail, którego nie ma nigdzie publicznie, na przykład na GitHubie."
   read -rp "Adres e-mail: " email
   read -rsp "Hasło (co najmniej 12 znaków, nie będzie widoczne): " password
   say ""

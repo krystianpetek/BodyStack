@@ -2,45 +2,7 @@
 # Runs inside the stand-in for the server. See run.sh.
 set -euo pipefail
 
-releases=~/bodystack-releases
-source ~/test/package/release.conf
-first=$VERSION
-email=owner@example.com
-password='a long test password'
-
-headline() { printf '\n######## %s\n' "$*"; }
-fail() { printf '\nTEST FAILED: %s\n' "$*"; exit 1; }
-expect() { [[ $2 == *"$3"* ]] || fail "$1: expected '$3', got '$2'"; echo "ok: $1"; }
-refuse() { [[ $2 != *"$3"* ]] || fail "$1: did not expect '$3'"; echo "ok: $1"; }
-
-# deploy <version> [arguments], with its answers on standard input. Sets $output and $status.
-deploy() {
-  local version=$1
-  shift
-  status=0
-  output=$("$releases/$version/deploy.sh" "$@" 2>&1) || status=$?
-  sed 's/^/    /' <<< "$output"
-}
-
-site() { curl -s -b ~/test/cookies -c ~/test/cookies "$@"; }
-csrf() { awk '$6 == "XSRF-TOKEN" { print $7 }' ~/test/cookies; }
-sign_in() {
-  rm -f ~/test/cookies
-  site -o /dev/null "https://$HOST/api/account"
-  site -o /dev/null -w '%{http_code} after %{num_redirects} redirects' -H "X-XSRF-TOKEN: $(csrf)" \
-    --json "{\"email\":\"$email\",\"password\":\"$password\"}" -L "https://$HOST/api/account/sign-in"
-}
-connect_fitatu() {
-  site -o /dev/null -w '%{http_code}' -X PUT -H "X-XSRF-TOKEN: $(csrf)" --json '{"username":"owner","password":"made-up"}' \
-    "https://$HOST/api/connections/fitatu"
-}
-# Reads a day that was not read before, so the app has to decrypt the connection's token and use it.
-next_day=10
-read_day() { site "https://$HOST/api/days/2025-05-$next_day"; }
-expect_connection() { expect "the Fitatu connection still works" "$(read_day)" Porridge; next_day=$((next_day + 1)); }
-account() { site "https://$HOST/api/account"; }
-database() { sudo docker exec bodystack-prod-db-1 psql -U bodystack -d bodystack -tAc "$1"; }
-running_version() { sudo docker inspect -f '{{.Config.Image}} {{.State.Health.Status}}' bodystack-prod-app-1; }
+source ~/test/common.sh
 
 # make_release <version> <instructions for its Dockerfile> [migration it adds]: a copy of the package with another image.
 make_release() {
@@ -54,7 +16,7 @@ make_release() {
   sed -i "s/bodystack-app:.*/bodystack-app:$version/" "$target/compose.yml"
   sed -i "s/^VERSION=.*/VERSION=$version/" "$target/release.conf"
   if [[ -n ${3-} ]]; then echo "$3" >> "$target/migrations"; fi
-  (cd "$target" && sha256sum image.tar.gz compose.yml deploy.sh INSTRUKCJA.md release.conf migrations > SHA256SUMS)
+  (cd "$target" && sha256sum image.tar.gz compose.yml deploy.sh firewall.sh INSTRUKCJA.md release.conf migrations > SHA256SUMS)
 }
 
 # An app that changes the database before it starts, like a real migration.
@@ -100,6 +62,14 @@ expect "Fitatu secret arrives unchanged" "$(sudo docker exec bodystack-prod-app-
 refuse "secrets are not shown" "$output" 'made-up'
 expect "only the loopback address is published" "$(sudo docker ps --format '{{.Ports}}' | grep 8013)" "127.0.0.1:8013->8080/tcp"
 expect "the database is not published" "$(sudo docker port bodystack-prod-db-1 | wc -l)" 0
+expect "the app's database user has no special rights" \
+  "$(database "SELECT rolsuper OR rolcreatedb OR rolcreaterole FROM pg_roles WHERE rolname = 'bodystack'")" f
+expect "the app's database user owns only its own database" \
+  "$(database "SELECT string_agg(datname, ',') FROM pg_database WHERE has_database_privilege('bodystack', datname, 'CONNECT')")" bodystack
+expect "the tables belong to the app's database user" \
+  "$(database "SELECT string_agg(DISTINCT tableowner, ',') FROM pg_tables WHERE schemaname = 'public'")" bodystack
+expect "the database has no way out" \
+  "$(sudo docker exec bodystack-prod-db-1 sh -c 'nc -w 3 1.1.1.1 443 < /dev/null 2>&1 && echo open || echo blocked')" blocked
 expect "not root" "$(sudo docker exec bodystack-prod-app-1 id -u)" 1654
 
 headline "Second run"
@@ -122,7 +92,6 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=$HOST" -addext "sub
   -keyout ~/test/key.pem -out ~/test/cert.pem 2> /dev/null
 sudo cp ~/test/cert.pem /usr/local/share/ca-certificates/test.crt
 sudo update-ca-certificates > /dev/null 2>&1
-echo "127.0.0.1 $HOST" | sudo tee -a /etc/hosts > /dev/null
 sudo nginx -c ~/test/tunnel.conf
 deploy "$first" status
 expect "public address" "$output" "https://$HOST działa"
@@ -243,6 +212,30 @@ expect "container" "$(neighbour)" "$neighbour_before"
 expect "volume" "$(sudo docker volume ls -q)" neighbour
 expect "network" "$(sudo docker network ls --format '{{.Name}}')" neighbour
 
-sudo nginx -c ~/test/tunnel.conf -s stop
+
+headline "Firewall"
+firewall() { output=$("$releases/$first/firewall.sh" "$@" 2>&1) || return 1; }
+other_rules() { sudo nft list ruleset | sed '/^table inet bodystack /,/^}/d' | sed 's/packets [0-9]* bytes [0-9]*//'; }
+expect "without it the app reaches the server" \
+  "$(sudo docker exec bodystack-prod-app-1 sh -c 'nc -w 3 172.30.13.1 9000 < /dev/null && echo open || echo blocked')" open
+expect "without it the app reaches the home network" "$(reach "http://$device")" open
+rules_before=$(other_rules)
+firewall < /dev/null
+expect "shows what it would change" "$output" "table inet bodystack"
+firewall on <<< nie
+expect "without TAK nothing changes" "$(sudo nft list tables | grep -c 'inet bodystack' || true)" 0
+firewall on <<< TAK
+expect "on" "$output" "Zapora działa"
+firewall on <<< TAK
+expect "on again" "$output" "Zapora działa"
+expect "one set of rules" "$(sudo nft list table inet bodystack | grep -c daddr)" 1
+expect "the home network is blocked" "$(reach "http://$device")" blocked
+expect "the server is blocked" "$(sudo docker exec bodystack-prod-app-1 sh -c 'nc -w 3 172.30.13.1 9000 < /dev/null && echo open || echo blocked')" blocked
+expect "the server is blocked from the database's network too" \
+  "$(sudo docker exec bodystack-prod-db-1 sh -c 'nc -w 3 172.30.13.17 9000 < /dev/null && echo open || echo blocked')" blocked
+expect "the internet works" "$(reach https://www.cloudflare.com/cdn-cgi/trace)" open
+expect "the tunnel works" "$(account)" "$email"
+expect "other services reach the home network" \
+  "$(sudo docker exec neighbour wget -q -T 5 -O /dev/null "http://$device" && echo open)" open
+expect "rules of other services are the same" "$(other_rules)" "$rules_before"
 kill %?fitatu
-headline "ALL PASSED"
