@@ -112,7 +112,9 @@ export const polish: Wording = {
     const result =
       balance === 0
         ? 'Bilans wyszedł na zero'
-        : `${balance < 0 ? 'Zabrakło' : byCount(balance, 'Została', 'Zostały', 'Zostało')} ${amount}`
+        : balance < 0
+          ? `Zabrakło ${amount}`
+          : `Dzień skończył się nadwyżką ${amount}`
     return workouts ? `${result}, a ${workouts}.` : `${result}.`
   },
   workoutsUsed: (workouts, amount, distance) => {

@@ -19,8 +19,8 @@ const cases: [name: string, view: DayView, pl: string, en: string][] = [
   [
     'surplus',
     days.surplus,
-    'W niedzielę było 2640 kcal zjedzonych, 2310 kcal spalonych i 7 h 40 min snu. Zostało 330 kcal.',
-    'Sunday came to 2,640 kcal eaten, 2,310 kcal burned and 7 h 40 min of sleep. The day ended 330 kcal over.',
+    'W niedzielę było 2640 kcal zjedzonych, 2310 kcal spalonych i 7 h 40 min snu. Dzień skończył się nadwyżką 330 kcal.',
+    'Sunday came to 2,640 kcal eaten, 2,310 kcal burned and 7 h 40 min of sleep. The day ended with a surplus of 330 kcal.',
   ],
   [
     'balance of zero',
@@ -98,8 +98,8 @@ const cases: [name: string, view: DayView, pl: string, en: string][] = [
   [
     'workout without calories',
     days.workoutWithoutKcal,
-    'W niedzielę było 2640 kcal zjedzonych, 2440 kcal spalonych i 7 h 40 min snu. Zostało 200 kcal. Jeden trening nie ma zapisanych kalorii.',
-    'Sunday came to 2,640 kcal eaten, 2,440 kcal burned and 7 h 40 min of sleep. The day ended 200 kcal over. One workout has no calories recorded.',
+    'W niedzielę było 2640 kcal zjedzonych, 2440 kcal spalonych i 7 h 40 min snu. Dzień skończył się nadwyżką 200 kcal. Jeden trening nie ma zapisanych kalorii.',
+    'Sunday came to 2,640 kcal eaten, 2,440 kcal burned and 7 h 40 min of sleep. The day ended with a surplus of 200 kcal. One workout has no calories recorded.',
   ],
   [
     'no sleep data',
@@ -171,10 +171,11 @@ describe('daySentence', () => {
     expect(read(view, 'pl')).toContain(expected)
   })
 
-  it('matches the Polish verb to the calories that are left', () => {
-    const view = day({ eaten: { ...eaten([]), kcal: 2003 }, burned: burned(2000, 0) })
+  it('joins a surplus with the workout of the day', () => {
+    const view = day({ eaten: { ...eaten([]), kcal: 2346 }, burned: burned(1700, 0, [workout({ kcal: 300 })]) })
 
-    expect(read(view, 'pl')).toContain('Zostały 3 kcal.')
+    expect(read(view, 'pl')).toContain('Dzień skończył się nadwyżką 346 kcal, a sam bieg na 14,2 km zużył 300 kcal.')
+    expect(read(view, 'en')).toContain('The day ended with a surplus of 346 kcal, and the 14.2 km run alone burned 300 kcal.')
   })
 
   it.each([

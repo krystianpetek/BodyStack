@@ -77,7 +77,9 @@ export const english: Wording = {
     const result =
       balance === 0
         ? 'The day came out exactly even'
-        : `The day ended ${amount} ${balance < 0 ? 'short' : 'over'}`
+        : balance < 0
+          ? `The day ended ${amount} short`
+          : `The day ended with a surplus of ${amount}`
     return workouts ? `${result}, and ${workouts}.` : `${result}.`
   },
   workoutsUsed: (workouts, amount, distance) =>
