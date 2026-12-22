@@ -54,7 +54,7 @@ public sealed class DemoRecalculationQueueTests
     public async Task All_visitors_together_can_start_only_so_many_in_a_while()
     {
         var started = 0;
-        var refusal = await Assert.ThrowsAsync<DemoLimitException>(async () =>
+        var refusal = await Assert.ThrowsAsync<LimitReachedException>(async () =>
         {
             while (started < 1000)
             {
@@ -67,11 +67,44 @@ public sealed class DemoRecalculationQueueTests
         Assert.Equal(60, started);
     }
 
-    private void Enqueue(string visitor) => _queue.Enqueue(new MonthRecalculation(Guid.Empty, new YearMonth(2026, 5), visitor));
-
-    private async Task RunAsync(string visitor)
+    [Fact]
+    public async Task One_address_cannot_take_every_place()
     {
-        Enqueue(visitor);
+        for (var i = 0; i < DemoRecalculationQueue.MaxRunningPerAddress; i++)
+        {
+            Enqueue($"visitor {i}", "office");
+        }
+
+        AssertRefused("demo_busy", "one more", "office");
+        Enqueue("somebody else", "home");
+
+        // Being refused must not use up the visitor's own slot.
+        (await DequeueAsync()).Dispose();
+        Enqueue("one more", "office");
+    }
+
+    [Fact]
+    public async Task One_address_can_start_only_so_many_in_a_while()
+    {
+        // Several visitors in one office can each use everything they are allowed.
+        const int visitors = DemoRecalculationQueue.MaxStartsPerAddress / DemoRecalculationQueue.MaxStartsPerVisitor;
+        Assert.True(visitors >= 5);
+        for (var i = 0; i < DemoRecalculationQueue.MaxStartsPerAddress; i++)
+        {
+            await RunAsync($"visitor {i % visitors}", "office");
+        }
+
+        AssertRefused("demo_busy", "one more", "office");
+        await RunAsync("somebody else", "home");
+    }
+
+    /// <param name="address">Left out when every visitor has their own.</param>
+    private void Enqueue(string visitor, string? address = null)
+        => _queue.Enqueue(new MonthRecalculation(Guid.Empty, new YearMonth(2026, 5), visitor), address ?? visitor);
+
+    private async Task RunAsync(string visitor, string? address = null)
+    {
+        Enqueue(visitor, address);
         (await DequeueAsync()).Dispose();
     }
 
@@ -85,9 +118,9 @@ public sealed class DemoRecalculationQueueTests
         throw new InvalidOperationException("The queue was closed.");
     }
 
-    private DemoLimitException AssertRefused(string code, string visitor)
+    private LimitReachedException AssertRefused(string code, string visitor, string? address = null)
     {
-        var refusal = Assert.Throws<DemoLimitException>(() => Enqueue(visitor));
+        var refusal = Assert.Throws<LimitReachedException>(() => Enqueue(visitor, address));
         Assert.Equal(code, refusal.ErrorCode);
         return refusal;
     }

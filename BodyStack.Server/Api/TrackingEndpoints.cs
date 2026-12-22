@@ -25,7 +25,7 @@ public static class TrackingEndpoints
             return IsCsv(format)
                 ? DayEndpoints.Csv(DailyTrackingCsvBuilder.BuildCsv(entries), "bodystack-tracking.csv")
                 : Results.Ok(entries);
-        });
+        }).LimitExports();
 
         tracking.MapGet("/export-weekly", async (
             RouteDate? from,
@@ -42,7 +42,7 @@ public static class TrackingEndpoints
             return IsCsv(format)
                 ? DayEndpoints.Csv(WeeklyTrackingCsvBuilder.BuildCsv(entries), "bodystack-tracking-weekly.csv")
                 : Results.Ok(entries);
-        });
+        }).LimitExports();
     }
 
     private static bool IsCsv(string? format) => string.Equals(format, "csv", StringComparison.OrdinalIgnoreCase);

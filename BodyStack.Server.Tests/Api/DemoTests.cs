@@ -295,8 +295,38 @@ public sealed class DemoTests(ApiFixture fixture) : IDisposable
         });
 
         Assert.Equal("future", (await visitor.GetJsonAsync("/api/days/2090-01-01")).GetProperty("state").GetString());
-        var export = await visitor.GetJsonAsync("/api/tracking/export?from=2020-01-01&to=2020-02-01");
-        Assert.All(export.EnumerateArray(), d => Assert.Equal(JsonValueKind.Null, d.GetProperty("steps").ValueKind));
+    }
+
+    [Fact]
+    public async Task Only_the_months_of_the_story_can_be_exported()
+    {
+        await using var api = new BodyStackApi(
+            fixture.NewDatabase(), _keys.FullName, new TestClock("2026-12-22 14:00:00 +01:00"));
+        var visitor = await api.OpenDemoAsync();
+
+        foreach (var export in new[] { "export", "export-weekly" })
+        {
+            Assert.Equal(HttpStatusCode.OK, await ExportAsync("2026-09-01", "2026-12-31"));
+            Assert.Equal(HttpStatusCode.BadRequest, await ExportAsync("2026-08-31", "2026-12-22"));
+            Assert.Equal(HttpStatusCode.BadRequest, await ExportAsync("2026-12-01", "2027-01-01"));
+
+            async Task<HttpStatusCode> ExportAsync(string from, string to)
+                => (await visitor.Http.GetAsync($"/api/tracking/{export}?from={from}&to={to}")).StatusCode;
+        }
+    }
+
+    [Fact]
+    public async Task Leaving_the_demo_does_not_end_it_for_others()
+    {
+        var clock = new TestClock("2026-12-22 14:00:00 +01:00");
+        await using var api = new BodyStackApi(fixture.NewDatabase(), _keys.FullName, clock);
+        var leaving = await api.OpenDemoAsync();
+        var staying = await api.OpenDemoAsync();
+
+        await leaving.SendAsync(HttpMethod.Post, "/api/account/sign-out");
+        clock.SetTo("2026-12-22 15:00:00 +01:00");
+
+        Assert.Equal(HttpStatusCode.OK, (await staying.Http.GetAsync("/api/account")).StatusCode);
     }
 
     /// <summary>Every month of the story can be opened and exported, and its numbers add up.</summary>

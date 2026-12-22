@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Net.WebSockets;
 using System.Text.Json;
 using BodyStack.Server.Api;
 using BodyStack.Server.Realtime;
@@ -18,15 +19,17 @@ public sealed class TestClient
     private static readonly Uri BaseAddress = new("https://localhost");
     private static int _lastAddress;
 
+    private readonly string _address;
     private readonly BodyStackApi _api;
     private readonly CookieContainer _cookies;
 
-    public TestClient(BodyStackApi api, CookieContainer? cookies = null)
+    public TestClient(BodyStackApi api, CookieContainer? cookies = null, string? address = null)
     {
         _api = api;
         _cookies = cookies ?? new CookieContainer();
         Http = api.CreateDefaultClient(BaseAddress, new CookieContainerHandler(_cookies));
-        Http.DefaultRequestHeaders.Add(AddressHeader, new IPAddress(Interlocked.Increment(ref _lastAddress)).ToString());
+        _address = address ?? new IPAddress(Interlocked.Increment(ref _lastAddress)).ToString();
+        Http.DefaultRequestHeaders.Add(AddressHeader, _address);
     }
 
     public HttpClient Http { get; }
@@ -92,6 +95,19 @@ public sealed class TestClient
         await updates.WaitUntilFinishedAsync(month);
     }
 
+    /// <summary>Opens the live updates as a page of the given site would.</summary>
+    public Task<WebSocket> OpenWebSocketAsync(string origin)
+    {
+        var client = _api.Server.CreateWebSocketClient();
+        client.ConfigureRequest = request =>
+        {
+            request.Headers.Cookie = _cookies.GetCookieHeader(BaseAddress);
+            request.Headers.Origin = origin;
+            request.Headers[AddressHeader] = _address;
+        };
+        return client.ConnectAsync(new UriBuilder(BaseAddress) { Scheme = "wss", Path = MonthHub.Path }.Uri, default);
+    }
+
     public async Task<LiveUpdates> ListenAsync()
     {
         var connection = new HubConnectionBuilder()
@@ -100,6 +116,7 @@ public sealed class TestClient
                 options.HttpMessageHandlerFactory = _ => _api.Server.CreateHandler();
                 options.Transports = HttpTransportType.LongPolling;
                 options.Headers["Cookie"] = _cookies.GetCookieHeader(BaseAddress);
+                options.Headers[AddressHeader] = _address;
             })
             .Build();
 

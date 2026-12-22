@@ -19,7 +19,7 @@ public sealed class ApiErrorHandler(IProblemDetailsService problemDetails, ILogg
             MonthExportIncompleteException ex => (StatusCodes.Status409Conflict, ex.ErrorCode),
             ConnectionRejectedException ex => (StatusCodes.Status400BadRequest, ex.ErrorCode),
             DemoReadOnlyException ex => (StatusCodes.Status403Forbidden, ex.ErrorCode),
-            DemoLimitException ex => (StatusCodes.Status429TooManyRequests, ex.ErrorCode),
+            LimitReachedException ex => (StatusCodes.Status429TooManyRequests, ex.ErrorCode),
             DomainException ex => (StatusCodes.Status502BadGateway, ex.ErrorCode),
             AntiforgeryValidationException => (StatusCodes.Status400BadRequest, "invalid_csrf_token"),
             BadHttpRequestException { StatusCode: StatusCodes.Status401Unauthorized } => (StatusCodes.Status401Unauthorized, "not_signed_in"),
@@ -41,7 +41,7 @@ public sealed class ApiErrorHandler(IProblemDetailsService problemDetails, ILogg
             case MonthExportIncompleteException ex:
                 problem.Extensions["missingDays"] = ex.MissingDays;
                 break;
-            case DemoLimitException ex:
+            case LimitReachedException ex:
                 http.Response.Headers.RetryAfter = Math.Ceiling(ex.RetryAfter.TotalSeconds).ToString(CultureInfo.InvariantCulture);
                 break;
         }
