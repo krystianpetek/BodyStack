@@ -2,6 +2,7 @@ using System.Text.Json;
 using BodyStack.Server.Domain.Accounts;
 using BodyStack.Server.Domain.Imports;
 using BodyStack.Server.Domain.Meals;
+using BodyStack.Server.Domain.Races;
 using BodyStack.Server.Domain.Watch;
 using BodyStack.Server.Domain.Weights;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -19,6 +20,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<WorkoutRecord> Workouts => Set<WorkoutRecord>();
     public DbSet<WeightRecord> Weights => Set<WeightRecord>();
     public DbSet<HistoryImport> HistoryImports => Set<HistoryImport>();
+    public DbSet<Race> Races => Set<Race>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -84,6 +86,14 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             import.HasOne<Account>().WithOne().HasForeignKey<HistoryImport>(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
             import.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
             import.Property(x => x.ErrorCode).HasMaxLength(64);
+        });
+
+        modelBuilder.Entity<Race>(race =>
+        {
+            race.HasKey(x => new { x.AccountId, x.Id });
+            race.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
+            race.Property(x => x.Name).HasMaxLength(Race.MaxNameLength);
+            race.OwnsOne(x => x.Plan);
         });
     }
 }

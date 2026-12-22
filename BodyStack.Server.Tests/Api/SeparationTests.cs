@@ -16,9 +16,12 @@ public sealed class SeparationTests(ApiFixture fixture)
         "/api/days/{date}/export.csv",
         "/api/months/{month}",
         "/api/months/{month}/export.csv",
+        "/api/races/",
+        "/api/races/plan",
         "/api/tracking/export",
         "/api/tracking/export-weekly",
         "/api/weights/",
+        "/api/year",
         HistoryImport,
     ];
 
@@ -49,10 +52,14 @@ public sealed class SeparationTests(ApiFixture fixture)
         await alice.SendAsync(HttpMethod.Put, "/api/weights/2025-05-12", new { kg = 61.5 });
         await bob.SendAsync(HttpMethod.Put, "/api/weights/2025-05-12", new { kg = 82.5 });
 
+        // Each would see the other's name, weight or distance if anything was shared.
+        await alice.SendAsync(HttpMethod.Post, "/api/races", new { name = $"Race of {alice.Name}", date = "2099-06-01", distanceMeters = 10_000, ascentMeters = 100 });
+        await bob.SendAsync(HttpMethod.Post, "/api/races", new { name = $"Race of {bob.Name}", date = "2099-06-01", distanceMeters = 21_000, ascentMeters = 100 });
+
         foreach (var pattern in Reads.Except(["/api/connections/", HistoryImport]))
         {
             // Twice each and interleaved, so an answer cached for one account would show up for the other.
-            var url = ApiEndpoint.FillIn(pattern) + (pattern.Contains('{') ? "" : Range);
+            var url = ApiEndpoint.FillIn(pattern) + (pattern.Contains('{') ? "" : pattern == "/api/year" ? "?year=2025" : Range);
             var first = (Alice: await ReadAsync(alice, url), Bob: await ReadAsync(bob, url));
             var second = (Alice: await ReadAsync(alice, url), Bob: await ReadAsync(bob, url));
 

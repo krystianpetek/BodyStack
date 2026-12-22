@@ -1,0 +1,203 @@
+using BodyStack.Server.Domain.Races;
+using BodyStack.Server.Domain.Watch;
+using Xunit;
+
+namespace BodyStack.Server.Tests.Domain.Races;
+
+/// <summary>Each published formula against a number worked out by hand or printed in its paper.</summary>
+public class RaceModelTests
+{
+    private static readonly Runner Average = Runner.From(70, [], null, 35, true);
+    private static readonly RacePlan Plan = new(2 * 3600, 350, 0, 25);
+
+    [Theory]
+    // The deviation is the one between the runners in Minetti et al. 2002.
+    [InlineData(0, 3.40, 0.24)]
+    [InlineData(0.45, 18.93, 1.74)]
+    [InlineData(-0.20, 1.73, 0.36)]
+    [InlineData(-0.45, 3.92, 0.81)]
+    public void Running_costs_what_was_measured_on_the_treadmill(double slope, double measured, double deviation)
+        => Assert.InRange(RunningCost.PerMeter(slope), measured - deviation, measured + deviation);
+
+    [Fact]
+    public void Slopes_steeper_than_the_measured_ones_count_as_the_steepest_of_those()
+        => Assert.Equal(RunningCost.PerMeter(0.45), RunningCost.PerMeter(2));
+
+    [Theory]
+    [InlineData(1.0, 1.0)]
+    [InlineData(0.85, 0.51)] // 0.6165 g of carbohydrate and 0.24915 g of fat for a litre of oxygen
+    [InlineData(0.7, 0.0)]
+    public void The_exchange_ratio_gives_the_share_of_carbohydrate(double ratio, double share)
+        => Assert.Equal(share, CarbohydrateUse.ShareOfEnergy(ratio), 2);
+
+    [Fact]
+    public void The_regression_gives_the_ratio_worked_out_by_hand()
+    {
+        var habits = new FuelHabits(CarbohydratePerKilogram: 5, FatPerKilogram: 1, BreakfastCarbohydrate: 70, Age: 30, MaleShare: 1);
+
+        // 0.912 + 0.029 - 0.0129 + 0.014 + 0.021 - 0.024 + 0.06 + 0.0328 - 0.036 - 0.065 + 0.00108 - 0.012
+        Assert.Equal(0.91998, CarbohydrateUse.ExchangeRatio(habits, maxOxygen: 50, intensity: 0.75, minutes: 60, gelGramsPerHour: 30), 5);
+    }
+
+    [Fact]
+    public void Harder_running_uses_more_carbohydrate_and_a_long_time_less()
+    {
+        var habits = new FuelHabits(5, 1, 70, 30, 1);
+
+        Assert.True(Ratio(0.8, 60) > Ratio(0.6, 60));
+        Assert.True(Ratio(0.7, 150) < Ratio(0.7, 30));
+        Assert.Equal(Ratio(0.7, 180), Ratio(0.7, 600));
+
+        double Ratio(double intensity, double minutes) => CarbohydrateUse.ExchangeRatio(habits, 50, intensity, minutes, 0);
+    }
+
+    [Theory]
+    [InlineData(6, 460.9, 100.7)]
+    [InlineData(8, 506.1, 124.0)]
+    [InlineData(10, 635.5, 78.0)]
+    [InlineData(15, 635.5, 78.0)]
+    public void Muscles_store_what_was_measured_after_eating_that_much(double intake, double measured, double deviation)
+        => Assert.InRange(CarbohydrateStore.MuscleGlycogen(intake), measured - deviation, measured + deviation);
+
+    [Fact]
+    public void A_typical_runner_stores_as_much_as_in_the_literature()
+    {
+        // Rapoport 2010: 110 mmol per kilogram of wet muscle, which is 478 of dry, gives 310 g in 45 percent * 0.5 * 70 kg
+        // of leg muscle. The liver of 1.8 kg adds 88 g, so one of 1.75 kg adds 85.6 g.
+        Assert.Equal(310 + 85.6, CarbohydrateStore.Grams(70, 478, 0.225), 3.0);
+    }
+
+    [Fact]
+    public void A_flat_race_without_own_runs_costs_the_published_energy()
+    {
+        var estimate = RaceEstimate.Create(RaceRoute.FromTotals(10_000, 0)!, Average, Plan with { Seconds = 3600 }, 1.2);
+
+        // 3.6 J * 10 000 m * 70 kg / 4184, and 70 kcal of rest for an hour.
+        Assert.Equal(602.3 + 70, estimate.Kilocalories, 0);
+        Assert.Equal(FitKind.Published, Average.Energy.Kind);
+        Assert.Equal(0, Average.MaxOxygenRuns);
+    }
+
+    [Fact]
+    public void Fuel_goes_further_with_more_food_more_gels_and_a_slower_pace()
+    {
+        var route = RaceRoute.FromTotals(30_000, 800)!;
+        var hard = Create(new RacePlan(3 * 3600, 200, 0, 25));
+
+        Assert.NotNull(hard.RunsLowAt);
+        Assert.True(Create(new RacePlan(3 * 3600, 500, 0, 25)).Finish.Value > hard.Finish.Value);
+        Assert.True((Create(new RacePlan(3 * 3600, 200, 4, 25)).RunsLowAt?.Meters ?? 30_000) > hard.RunsLowAt!.Meters);
+        Assert.True(Create(new RacePlan(4 * 3600, 200, 0, 25)).CarbohydrateUsed < hard.CarbohydrateUsed);
+
+        RaceEstimate Create(RacePlan plan) => RaceEstimate.Create(route, Average, plan, 1.2);
+    }
+
+    [Fact]
+    public void The_answer_is_a_range_that_holds_the_likely_value()
+    {
+        var estimate = RaceEstimate.Create(RaceRoute.FromTotals(30_000, 800)!, Average, new RacePlan(3 * 3600, 300, 2, 25), 1.2);
+
+        Assert.All(estimate.Store, point => Assert.True(point.Left.Low <= point.Left.Value && point.Left.Value <= point.Left.High));
+        Assert.True(estimate.Start.High - estimate.Start.Low > 50);
+        Assert.True(estimate.RunsLowAt!.Early < estimate.RunsLowAt.Meters);
+        Assert.True(estimate.RunsLowAt.Late is null || estimate.RunsLowAt.Late > estimate.RunsLowAt.Meters);
+        Assert.Equal([10, 20], estimate.GelsAt.Select(meters => Math.Round(meters / 1000)));
+        Assert.Equal(0, estimate.Store[0].Meters);
+        Assert.Equal(30_000, estimate.Store[^1].Meters);
+    }
+
+    [Fact]
+    public void Gels_are_used_at_most_at_one_gram_a_minute()
+    {
+        var route = RaceRoute.FromTotals(20_000, 0)!;
+        var without = RaceEstimate.Create(route, Average, new RacePlan(6000, 300, 0, 25), 1.2);
+        var many = RaceEstimate.Create(route, Average, new RacePlan(6000, 300, 60, 100), 1.2);
+
+        // 100 minutes, so 100 g at most, minus a little because more carbohydrate is used when more is eaten.
+        Assert.InRange(many.Finish.Value - without.Finish.Value, 70, 100);
+    }
+
+    [Fact]
+    public void The_cost_of_distance_and_ascent_is_found_in_varied_runs()
+    {
+        var runs = Enumerable.Range(0, 12).Select(i => Run(6 + (i % 5 * 3), 50 + (i % 4 * 180), kilocaloriesPerKilometer: 72, perMeter: 0.6)).ToList();
+
+        var runner = Runner.From(72, runs, null, 35, true);
+
+        Assert.Equal((FitKind.Fitted, 12), (runner.Energy.Kind, runner.Energy.Runs));
+        Assert.Equal(1, runner.Energy.PerKilometer, 6);
+        Assert.Equal(0.6 / 72, runner.Energy.PerMeterOfAscent, 6);
+        Assert.Equal(330, runner.Pace!.SecondsPerKilometer, 0);
+        Assert.Equal(2.5, runner.Pace.SecondsPerMeterOfAscent, 1);
+        Assert.Equal(FitKind.Fitted, runner.Pace.Kind);
+    }
+
+    [Fact]
+    public void Runs_that_are_all_equally_hilly_only_move_the_published_values()
+    {
+        var runs = Enumerable.Range(5, 12).Select(km => Run(km, km * 10, 80, 0)).ToList();
+
+        var runner = Runner.From(72, runs, null, 35, true);
+
+        Assert.Equal(FitKind.Scaled, runner.Energy.Kind);
+        Assert.Equal(FitKind.Scaled, runner.Pace!.Kind);
+        var route = RaceRoute.FromTotals(10_000, 100)!;
+        Assert.InRange(RaceEstimate.Create(route, runner, Plan with { Seconds = 3300 }, 1.2).Kilocalories, 780, 820);
+    }
+
+    [Fact]
+    public void Too_few_runs_and_other_sports_change_nothing_and_suggest_no_time()
+    {
+        var workouts = Enumerable.Range(5, 4).Select(km => Run(km, 100, 200, 0))
+            .Concat(Enumerable.Range(5, 20).Select(km => Run(km, 100, 200, 0, type: "cycling")))
+            .Append(Run(2, 10, 200, 0)).ToList();
+
+        var runner = Runner.From(72, workouts, 50, 35, true);
+
+        Assert.Equal(FitKind.Published, runner.Energy.Kind);
+        Assert.Equal(4, runner.Energy.Runs);
+        Assert.Null(runner.Pace);
+        Assert.Equal(0, runner.MaxOxygenRuns);
+    }
+
+    [Fact]
+    public void A_realistic_time_is_between_the_best_runs_and_an_ordinary_one()
+    {
+        // Nine easy runs of 10 km in an hour, and two hard ones in 50 minutes.
+        var runs = Enumerable.Repeat(0, 9).Select(_ => Run(10, 0, 72, 0, seconds: 3600))
+            .Concat(Enumerable.Repeat(0, 2).Select(_ => Run(10, 0, 72, 0, seconds: 3000))).ToList();
+
+        var time = Runner.From(72, runs, null, 35, true).Pace!.Suggest(RaceRoute.FromTotals(20_000, 0)!)!;
+
+        // Twice as far takes 2 to the power of 1.06 as long.
+        Assert.Equal(3600 * 2.0849, time.Slow, 0.5 + 3);
+        Assert.Equal(3000 * 2.0849, time.Fast, 0.5 + 3);
+        Assert.Equal((time.Fast + time.Slow) / 2, time.Likely, 1.0);
+    }
+
+    [Fact]
+    public void Heart_rate_and_energy_point_at_the_aerobic_capacity()
+    {
+        // 72 kg at 12 kcal a minute is 33.7 ml of oxygen. Between 50 and 183.5 beats, 145 is 71.2 percent of the reserve,
+        // or 67.6 percent of the oxygen reserve. So 3.5 + 30.2 / 0.676 = 48.1.
+        var runs = Enumerable.Repeat(0, 6).Select(_ => Run(10, 0, 72, 0, seconds: 3600)).ToList();
+
+        var runner = Runner.From(72, runs, restingHeartRate: 50, age: 35, isMale: true);
+
+        Assert.Equal(48.1, runner.MaxOxygen, 0.2);
+        Assert.Equal(6, runner.MaxOxygenRuns);
+    }
+
+    private static WorkoutRecord Run(
+        double kilometers, double ascent, double kilocaloriesPerKilometer, double perMeter, string type = "running", int? seconds = null) => new()
+    {
+        Id = Guid.NewGuid().ToString(),
+        Type = type,
+        DistanceMeters = kilometers * 1000,
+        AscentMeters = ascent,
+        DurationSeconds = seconds ?? (int)((kilometers * 330) + (ascent * 2.5)),
+        Kilocalories = (kilometers * kilocaloriesPerKilometer) + (ascent * perMeter),
+        AverageHeartRate = 145,
+        MaxHeartRate = 165,
+    };
+}

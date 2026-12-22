@@ -52,12 +52,12 @@ public sealed class SignInTests(ApiFixture fixture) : IDisposable
         var client = await _api.SignInConnectedAccountAsync();
 
         var changing = ApiEndpoint.AllOf(_api).Where(e => e.Method != "GET").ToList();
-        Assert.Equal(13, changing.Count);
+        Assert.Equal(17, changing.Count);
         foreach (var endpoint in changing)
         {
             // Sent with the cookies but without the header, as another site would make the browser do.
             var request = new HttpRequestMessage(new HttpMethod(endpoint.Method), endpoint.Url);
-            if (endpoint.Method == "PUT" || endpoint.Url.EndsWith("sign-in"))
+            if (endpoint.Method == "PUT" || endpoint.Url.EndsWith("sign-in") || endpoint.Url.EndsWith("races"))
             {
                 request.Content = new StringContent("{}", null, "application/json");
             }

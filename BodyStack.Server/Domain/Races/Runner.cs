@@ -1,0 +1,224 @@
+using BodyStack.Server.Domain.Watch;
+
+namespace BodyStack.Server.Domain.Races;
+
+/// <summary>How much of the model comes from the person's own runs.</summary>
+public enum FitKind
+{
+    /// <summary>Too few runs, so only published values are used.</summary>
+    Published,
+
+    /// <summary>The runs are too alike to tell ascent and distance apart, so they only move the published values up or down.</summary>
+    Scaled,
+
+    /// <summary>Both the cost of a kilometre and of a metre of ascent come from the runs.</summary>
+    Fitted,
+}
+
+/// <summary>Energy per kilogram of body mass, resting energy included.</summary>
+/// <param name="Runs">How many runs it comes from.</param>
+/// <param name="Deviation">How far a single run usually is from the model, as a share.</param>
+public sealed record EnergyFit(FitKind Kind, int Runs, double Scale, double PerKilometer, double PerMeterOfAscent, double Deviation)
+{
+    /// <returns>In kcal per kilogram.</returns>
+    public double For(RaceRoute route, double publishedCost)
+        => Kind == FitKind.Fitted
+            ? (PerKilometer * route.DistanceMeters / 1000) + (PerMeterOfAscent * route.AscentMeters)
+            : Scale * publishedCost;
+}
+
+/// <summary>Time as a function of distance and ascent, at the person's usual training pace.</summary>
+/// <param name="EquivalentRuns">Every run as the flat distance that would have taken as long, with its time.</param>
+public sealed record PaceFit(
+    FitKind Kind, int Runs, double SecondsPerKilometer, double SecondsPerMeterOfAscent, IReadOnlyList<(double Kilometers, double Seconds)> EquivalentRuns)
+{
+    /// <summary>Riegel 1981: time grows with distance to this power, because nobody keeps the pace of a short run on a long one.</summary>
+    private const double Fatigue = 1.06;
+
+    private const double ShortestComparedKilometers = 5;
+
+    /// <summary>What the person's own runs say about this route.</summary>
+    /// <returns>Null when none of the runs is long enough to compare with.</returns>
+    public FinishTime? Suggest(RaceRoute route)
+    {
+        var race = ToFlat(route.DistanceMeters / 1000, route.AscentMeters);
+        var times = EquivalentRuns
+            .Where(run => run.Kilometers >= ShortestComparedKilometers)
+            .Select(run => run.Seconds * Math.Pow(race / run.Kilometers, Fatigue))
+            .ToList();
+        if (times.Count < Runner.FewestRuns)
+        {
+            return null;
+        }
+
+        // Between the best tenth of the runs and an ordinary one: a race is run harder than most training.
+        var (fast, slow) = (times.Quantile(0.1), times.Quantile(0.5));
+        return new FinishTime((int)fast, (int)((fast + slow) / 2), (int)slow);
+    }
+
+    public double ToFlat(double kilometers, double ascentMeters)
+        => kilometers + (ascentMeters * SecondsPerMeterOfAscent / SecondsPerKilometer);
+}
+
+public sealed record FinishTime(int Fast, int Likely, int Slow);
+
+/// <summary>The person who will run, as far as their data can tell.</summary>
+/// <param name="MaxOxygen">Aerobic capacity in ml of oxygen per kilogram and minute.</param>
+/// <param name="MaxOxygenRuns">How many runs it was worked out from. Zero when it is only typical for the age and sex.</param>
+public sealed record Runner(
+    double Kilograms, double Age, double MaleShare, EnergyFit Energy, PaceFit? Pace, double MaxOxygen, int MaxOxygenRuns)
+{
+    /// <summary>With fewer runs than this, nothing is worked out from them.</summary>
+    public const int FewestRuns = 5;
+
+    /// <summary>With fewer runs than this, ascent and distance are not told apart.</summary>
+    public const int FewestRunsForAscent = 8;
+
+    /// <summary>1 MET, the usual resting energy per kilogram and hour, in kcal.</summary>
+    public const double RestingPerHour = 1;
+
+    /// <summary>Energy in kcal that the body gets out of a litre of oxygen while it burns mostly carbohydrate.</summary>
+    public const double KilocaloriesPerLiter = 4.95;
+
+    public const double RestingOxygen = 3.5;
+
+    // Minetti et al. 2002: 3.40 with a deviation of 0.24 J per kilogram and metre between runners on the level.
+    private const double PublishedDeviation = 0.24 / 3.40;
+    private const double SmallestDeviation = 0.03;
+
+    private const double ShortestKilometers = 3;
+
+    private static readonly string[] RunningTypes = ["running", "trail_running"];
+
+    /// <param name="workouts">Any kind, from about the last year. Only the runs are used.</param>
+    /// <param name="restingHeartRate">Null when the watch did not measure any night.</param>
+    /// <param name="age">Null when it is not known.</param>
+    /// <param name="isMale">Null when it is not known.</param>
+    public static Runner From(
+        double kilograms, IReadOnlyList<WorkoutRecord> workouts, double? restingHeartRate, int? age, bool? isMale)
+    {
+        var runs = workouts.Where(IsUsableRun).ToList();
+        var years = age ?? 40;
+        var maleShare = isMale switch { true => 1, false => 0, null => 0.5 };
+        var measured = MeasureMaxOxygen(runs, kilograms, restingHeartRate, MaxHeartRate(workouts, years));
+
+        return new Runner(
+            kilograms, years, maleShare, FitEnergy(runs, kilograms), FitPace(runs, maleShare),
+            measured.Count >= FewestRuns ? measured.Quantile(0.5) : TypicalMaxOxygen(years, maleShare),
+            measured.Count >= FewestRuns ? measured.Count : 0);
+    }
+
+    public static bool IsRun(string type) => RunningTypes.Contains(type);
+
+    private static bool IsUsableRun(WorkoutRecord workout)
+        => IsRun(workout.Type)
+            && workout.DistanceMeters >= ShortestKilometers * 1000
+            && workout.AscentMeters is >= 0
+            && workout.DurationSeconds / (workout.DistanceMeters / 1000) is >= 150 and <= 1200;
+
+    private static EnergyFit FitEnergy(IEnumerable<WorkoutRecord> allRuns, double kilograms)
+    {
+        var runs = allRuns.Where(run => run.Kilocalories > 0).ToList();
+        if (runs.Count < FewestRuns)
+        {
+            return new EnergyFit(FitKind.Published, runs.Count, 1, 0, 0, PublishedDeviation);
+        }
+
+        if (runs.Count >= FewestRunsForAscent
+            && Regression.Fit(runs.Select(run => (run.DistanceMeters!.Value / 1000, run.AscentMeters!.Value, run.Kilocalories!.Value / kilograms)).ToList())
+                is { KnowsAscent: true } fit)
+        {
+            return new EnergyFit(
+                FitKind.Fitted, runs.Count, 1, fit.PerKilometer, fit.PerMeter, Math.Max(SmallestDeviation, fit.RelativeDeviation));
+        }
+
+        var ratios = runs
+            .Select(run => (Run: run, Route: RaceRoute.FromTotals(run.DistanceMeters!.Value, run.AscentMeters!.Value)))
+            .Where(run => run.Route is not null)
+            .Select(run => run.Run.Kilocalories!.Value / kilograms / PublishedCost(run.Route!, run.Run.DurationSeconds))
+            .ToList();
+        if (ratios.Count < FewestRuns)
+        {
+            return new EnergyFit(FitKind.Published, ratios.Count, 1, 0, 0, PublishedDeviation);
+        }
+
+        var scale = ratios.Quantile(0.5);
+        var deviation = Math.Sqrt(ratios.Average(ratio => Math.Pow((ratio / scale) - 1, 2)));
+        return new EnergyFit(FitKind.Scaled, ratios.Count, scale, 0, 0, Math.Max(PublishedDeviation / 2, deviation));
+    }
+
+    /// <returns>In kcal per kilogram, with resting energy for the whole time.</returns>
+    internal static double PublishedCost(RaceRoute route, double seconds)
+        => (route.GetPieces().Sum(piece => piece.Meters * piece.CostPerMeter) / RunningCost.JoulesPerKilocalorie)
+            + (RestingPerHour * seconds / 3600);
+
+    private static PaceFit? FitPace(List<WorkoutRecord> runs, double maleShare)
+    {
+        if (runs.Count < FewestRuns)
+        {
+            return null;
+        }
+
+        var points = runs.Select(run => (Kilometers: run.DistanceMeters!.Value / 1000, Ascent: run.AscentMeters!.Value, Seconds: (double)run.DurationSeconds)).ToList();
+        if (runs.Count >= FewestRunsForAscent && Regression.Fit(points) is { KnowsAscent: true } fit)
+        {
+            return Create(FitKind.Fitted, fit.PerKilometer, fit.PerMeter);
+        }
+
+        // Scarf 2007: a metre of ascent takes as long as 8 metres on the flat for men, and 10 for women.
+        var metersPerMeter = 10 - (2 * maleShare);
+        var perKilometer = points.Sum(run => run.Seconds) / points.Sum(run => run.Kilometers + (run.Ascent * metersPerMeter / 1000));
+        return Create(FitKind.Scaled, perKilometer, perKilometer * metersPerMeter / 1000);
+
+        PaceFit Create(FitKind kind, double secondsPerKilometer, double secondsPerMeter)
+        {
+            var empty = new PaceFit(kind, runs.Count, secondsPerKilometer, secondsPerMeter, []);
+            return empty with { EquivalentRuns = points.Select(run => (empty.ToFlat(run.Kilometers, run.Ascent), run.Seconds)).ToList() };
+        }
+    }
+
+    /// <summary>The highest measured heart rate, but never lower than what is usual for the age.</summary>
+    /// <remarks>Tanaka et al. 2001. The third highest is used, so that one or two wrong readings do not matter.</remarks>
+    private static double MaxHeartRate(IEnumerable<WorkoutRecord> workouts, double age)
+        => Math.Max(
+            208 - (0.7 * age),
+            workouts.Select(workout => workout.MaxHeartRate ?? 0).OrderDescending().Skip(2).FirstOrDefault());
+
+    /// <summary>
+    /// Swain et al. 1998: between rest and maximum, heart rate and oxygen go up together. So every run at a known heart
+    /// rate and energy points at the oxygen the person could use at most.
+    /// </summary>
+    private static List<double> MeasureMaxOxygen(
+        IEnumerable<WorkoutRecord> runs, double kilograms, double? restingHeartRate, double maxHeartRate)
+    {
+        if (restingHeartRate is not { } resting || resting >= maxHeartRate)
+        {
+            return [];
+        }
+
+        var measured = new List<double>();
+        foreach (var run in runs.Where(run => run.Kilocalories > 0 && run.AverageHeartRate > 0))
+        {
+            var oxygen = run.Kilocalories!.Value / kilograms / (run.DurationSeconds / 60.0) / KilocaloriesPerLiter * 1000;
+            var effort = ((100 * (run.AverageHeartRate!.Value - resting) / (maxHeartRate - resting)) - 1.5) / 103;
+            if (effort is >= 0.4 and <= 1)
+            {
+                measured.Add(RestingOxygen + ((oxygen - RestingOxygen) / effort));
+            }
+        }
+
+        return measured;
+    }
+
+    /// <summary>
+    /// The median of the FRIEND registry (Kaminsky et al. 2015) at 25 and at 75 years, and an even decline by a fixed
+    /// share a year in between.
+    /// </summary>
+    private static double TypicalMaxOxygen(double age, double maleShare)
+    {
+        var decades = (Math.Clamp(age, 20, 80) - 25) / 50;
+        var men = 48.0 * Math.Pow(24.4 / 48.0, decades);
+        var women = 37.6 * Math.Pow(18.3 / 37.6, decades);
+        return (men * maleShare) + (women * (1 - maleShare));
+    }
+}
