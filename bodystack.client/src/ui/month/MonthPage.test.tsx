@@ -73,7 +73,7 @@ describe('MonthPage', () => {
     renderMonth(months.usual)
 
     fireEvent.click(screen.getByRole('button', { name: 'Zdanie' }))
-    fireEvent.click(screen.getByRole('button', { name: /kcal zjedzone/ }))
+    fireEvent.click(screen.getByRole('button', { name: /kcal zjedzonych/ }))
 
     expect(screen.getByText('Najwięcej, 20 grudnia')).toBeInTheDocument()
     expect(screen.getByText('Najmniej, 21 grudnia')).toBeInTheDocument()

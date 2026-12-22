@@ -11,8 +11,8 @@ export function daySentence(day: DayView, language: Language, connections: Conne
   const format = createFormat(language)
 
   const phrases: Sentence['phrases'] = {}
-  if (day.eaten) phrases.eaten = wording.eaten(format.kcal(day.eaten.kcal))
-  if (day.burned) phrases.burned = wording.burned(format.kcal(day.burned.kcal))
+  if (day.eaten) phrases.eaten = `${format.kcal(day.eaten.kcal)} ${wording.eaten(day.eaten.kcal)}`
+  if (day.burned) phrases.burned = `${format.kcal(day.burned.kcal)} ${wording.burned(day.burned.kcal)}`
   if (day.sleep) phrases.sleep = wording.sleep(format.duration(day.sleep.seconds))
 
   const clauses = {
@@ -48,7 +48,7 @@ function completeDay({ day, wording, format, phrases }: Context): Clauses {
   const withoutKcal = workouts.length - withKcal.length
 
   return [
-    wording.pastDay(weekday(day), placeholders(phrases, ['eaten', 'burned', 'sleep'])),
+    wording.pastDay(weekday(day), placeholders(phrases, ['eaten', 'burned', 'sleep']), firstCount(day)),
     wording.result(balance, format.kcal(Math.abs(balance)), workoutsClause(withKcal, wording, format)),
     withoutKcal > 0 && wording.workoutsWithoutKcal(withoutKcal),
     !day.sleep && wording.noSleep,
@@ -70,7 +70,10 @@ function incompleteDay({ day, connections, wording, phrases }: Context): Clauses
 
   if (known.length === 0 && !isBrokenConnection) return [wording.nothingRecorded(weekday(day))]
 
-  const opening = known.length > 0 ? wording.pastDay(weekday(day), known) : wording.noDataAtAll(weekday(day))
+  const opening =
+    known.length > 0
+      ? wording.pastDay(weekday(day), known, firstCount(day))
+      : wording.noDataAtAll(weekday(day))
   const noSleep = watchIsThere && !day.sleep && wording.noSleep
 
   if (isBrokenConnection) {
@@ -102,7 +105,7 @@ function currentDay({ day, connections, wording, phrases }: Context): Clauses {
     return [wording.nothingYet(time), ...(isBrokenConnection ? notYet : []), wording.stillGoing]
   }
   return [
-    wording.currentDay(time, energy, sleep),
+    wording.currentDay(time, energy, sleep, firstCount(day)),
     !day.sleep && !day.missing.includes('watch') && wording.noSleep,
     ...notYet,
     wording.stillGoing,
@@ -110,7 +113,12 @@ function currentDay({ day, connections, wording, phrases }: Context): Clauses {
 }
 
 function futureDay({ day, wording }: Context): Clauses {
-  return [wording.future, day.eaten && wording.futureMeals(placeholder('eaten'))]
+  return [wording.future, day.eaten && wording.futureMeals(placeholder('eaten'), day.eaten.kcal)]
+}
+
+/** The number that opens the sentence. */
+function firstCount({ eaten, burned }: DayView): number {
+  return (eaten ?? burned)?.kcal ?? 0
 }
 
 function weekday(day: DayView): number {

@@ -14,7 +14,7 @@ describe('LandingPage', () => {
 
   it('starts the example as a sentence and switches to stacks', () => {
     renderUi(<LandingPage onOpenDemo={vi.fn()} />)
-    expect(screen.getByRole('button', { name: /kcal zjedzone/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /kcal zjedzonych/ })).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Stosy' }))
     expect(screen.getByRole('button', { name: /Spoczynek/ })).toBeInTheDocument()

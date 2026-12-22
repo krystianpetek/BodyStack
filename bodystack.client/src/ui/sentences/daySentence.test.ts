@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Connection, DayView } from '../../api/contract'
-import { burned, day, days, workout } from '../preview/fixtures'
+import { burned, day, days, eaten, workout } from '../preview/fixtures'
 import type { Language } from '../texts/format'
 import { daySentence } from './daySentence'
 import { plainText } from './sentence'
@@ -13,37 +13,37 @@ const cases: [name: string, view: DayView, pl: string, en: string][] = [
   [
     'deficit with one workout',
     days.deficit,
-    'W poniedziałek było 2640 kcal zjedzone, 3310 kcal spalone i 7 h 40 min snu. Zabrakło 670 kcal, a sam bieg na 14,2 km zużył 980 kcal.',
+    'W poniedziałek było 2640 kcal zjedzonych, 3310 kcal spalonych i 7 h 40 min snu. Zabrakło 670 kcal, a sam bieg na 14,2 km zużył 980 kcal.',
     'Monday came to 2,640 kcal eaten, 3,310 kcal burned and 7 h 40 min of sleep. The day ended 670 kcal short, and the 14.2 km run alone burned 980 kcal.',
   ],
   [
     'surplus',
     days.surplus,
-    'W niedzielę było 2640 kcal zjedzone, 2310 kcal spalone i 7 h 40 min snu. Zostało 330 kcal.',
+    'W niedzielę było 2640 kcal zjedzonych, 2310 kcal spalonych i 7 h 40 min snu. Zostało 330 kcal.',
     'Sunday came to 2,640 kcal eaten, 2,310 kcal burned and 7 h 40 min of sleep. The day ended 330 kcal over.',
   ],
   [
     'balance of zero',
     days.balanced,
-    'W piątek było 2640 kcal zjedzone, 2640 kcal spalone i 7 h 40 min snu. Bilans wyszedł na zero, a sam bieg na 6 km zużył 410 kcal.',
+    'W piątek było 2640 kcal zjedzonych, 2640 kcal spalonych i 7 h 40 min snu. Bilans wyszedł na zero, a sam bieg na 6 km zużył 410 kcal.',
     'Friday came to 2,640 kcal eaten, 2,640 kcal burned and 7 h 40 min of sleep. The day came out exactly even, and the 6 km run alone burned 410 kcal.',
   ],
   [
     'current day',
     days.current,
-    'Dziś do 10:00 jest 520 kcal zjedzone i 857 kcal spalone. Za Tobą 7 h 40 min snu. Dzień jeszcze trwa.',
+    'Dziś do 10:00 jest 520 kcal zjedzonych i 857 kcal spalonych. Za Tobą 7 h 40 min snu. Dzień jeszcze trwa.',
     'At 10:00, today stands at 520 kcal eaten and 857 kcal burned, after 7 h 40 min of sleep. The day is not over yet.',
   ],
   [
     'current day without meals',
     days.currentWithoutMeals,
-    'Dziś do 06:30 jest 501 kcal spalone. Za Tobą 7 h 40 min snu. Posiłków w Fitatu jeszcze nie ma. Dzień jeszcze trwa.',
+    'Dziś do 06:30 jest 501 kcal spalonych. Za Tobą 7 h 40 min snu. Posiłków w Fitatu jeszcze nie ma. Dzień jeszcze trwa.',
     'At 06:30, today stands at 501 kcal burned, after 7 h 40 min of sleep. Nothing has been logged in Fitatu yet. The day is not over yet.',
   ],
   [
     'current day without watch data',
     days.currentWithoutWatch,
-    'Dziś do 10:00 jest 520 kcal zjedzone. Danych z zegarka jeszcze nie ma. Dzień jeszcze trwa.',
+    'Dziś do 10:00 jest 520 kcal zjedzonych. Danych z zegarka jeszcze nie ma. Dzień jeszcze trwa.',
     'At 10:00, today stands at 520 kcal eaten. The watch has not sent any data yet. The day is not over yet.',
   ],
   [
@@ -55,13 +55,13 @@ const cases: [name: string, view: DayView, pl: string, en: string][] = [
   [
     'missing meals',
     days.withoutMeals,
-    'W środę było 2280 kcal spalone i 7 h 40 min snu. Posiłków w Fitatu brakuje, więc bilansu nie ma.',
+    'W środę było 2280 kcal spalonych i 7 h 40 min snu. Posiłków w Fitatu brakuje, więc bilansu nie ma.',
     'Wednesday came to 2,280 kcal burned and 7 h 40 min of sleep. No meals were logged in Fitatu, so there is no balance.',
   ],
   [
     'missing watch data',
     days.withoutWatch,
-    'We wtorek było 2640 kcal zjedzone. Danych z zegarka brakuje, więc bilansu nie ma.',
+    'We wtorek było 2640 kcal zjedzonych. Danych z zegarka brakuje, więc bilansu nie ma.',
     'Tuesday came to 2,640 kcal eaten. The watch sent no data, so there is no balance.',
   ],
   [
@@ -74,37 +74,37 @@ const cases: [name: string, view: DayView, pl: string, en: string][] = [
   [
     'future day with meals already entered',
     days.futureWithMeals,
-    'Ten dzień dopiero nadejdzie. W Fitatu jest już wpisane 1610 kcal.',
+    'Ten dzień dopiero nadejdzie. W Fitatu jest już wpisanych 1610 kcal.',
     'This day is still to come. Fitatu already has 1,610 kcal logged.',
   ],
   [
     'no workout',
     days.withoutWorkout,
-    'W czwartek było 2640 kcal zjedzone, 2750 kcal spalone i 7 h 40 min snu. Zabrakło 110 kcal.',
+    'W czwartek było 2640 kcal zjedzonych, 2750 kcal spalonych i 7 h 40 min snu. Zabrakło 110 kcal.',
     'Thursday came to 2,640 kcal eaten, 2,750 kcal burned and 7 h 40 min of sleep. The day ended 110 kcal short.',
   ],
   [
     'several workouts',
     days.severalWorkouts,
-    'W sobotę było 2640 kcal zjedzone, 3610 kcal spalone i 7 h 40 min snu. Zabrakło 970 kcal, a trzy treningi zużyły razem 1410 kcal.',
+    'W sobotę było 2640 kcal zjedzonych, 3610 kcal spalonych i 7 h 40 min snu. Zabrakło 970 kcal, a trzy treningi zużyły razem 1410 kcal.',
     'Saturday came to 2,640 kcal eaten, 3,610 kcal burned and 7 h 40 min of sleep. The day ended 970 kcal short, and three workouts together burned 1,410 kcal.',
   ],
   [
     'workout without distance',
     days.workoutWithoutDistance,
-    'W środę było 2640 kcal zjedzone, 2650 kcal spalone i 7 h 40 min snu. Zabrakło 10 kcal, a sam trening siłowy zużył 210 kcal.',
+    'W środę było 2640 kcal zjedzonych, 2650 kcal spalonych i 7 h 40 min snu. Zabrakło 10 kcal, a sam trening siłowy zużył 210 kcal.',
     'Wednesday came to 2,640 kcal eaten, 2,650 kcal burned and 7 h 40 min of sleep. The day ended 10 kcal short, and the gym session alone burned 210 kcal.',
   ],
   [
     'workout without calories',
     days.workoutWithoutKcal,
-    'W niedzielę było 2640 kcal zjedzone, 2440 kcal spalone i 7 h 40 min snu. Zostało 200 kcal. Jeden trening nie ma zapisanych kalorii.',
+    'W niedzielę było 2640 kcal zjedzonych, 2440 kcal spalonych i 7 h 40 min snu. Zostało 200 kcal. Jeden trening nie ma zapisanych kalorii.',
     'Sunday came to 2,640 kcal eaten, 2,440 kcal burned and 7 h 40 min of sleep. The day ended 200 kcal over. One workout has no calories recorded.',
   ],
   [
     'no sleep data',
     days.withoutSleep,
-    'W piątek było 2640 kcal zjedzone i 3310 kcal spalone. Zabrakło 670 kcal, a sam bieg na 14,2 km zużył 980 kcal. Danych o śnie brakuje.',
+    'W piątek było 2640 kcal zjedzonych i 3310 kcal spalonych. Zabrakło 670 kcal, a sam bieg na 14,2 km zużył 980 kcal. Danych o śnie brakuje.',
     'Friday came to 2,640 kcal eaten and 3,310 kcal burned. The day ended 670 kcal short, and the 14.2 km run alone burned 980 kcal. There is no sleep data.',
   ],
 ]
@@ -125,7 +125,7 @@ describe('daySentence', () => {
     ]
 
     expect(read(days.withoutWatch, 'pl', connections)).toBe(
-      'We wtorek było 2640 kcal zjedzone. Połączenie z Suunto wygasło. Dlatego bilansu nie ma.',
+      'We wtorek było 2640 kcal zjedzonych. Połączenie z Suunto wygasło. Dlatego bilansu nie ma.',
     )
     expect(read(days.withoutWatch, 'en', connections)).toBe(
       'Tuesday came to 2,640 kcal eaten. The Suunto connection has expired. That is why there is no balance.',
@@ -158,6 +158,23 @@ describe('daySentence', () => {
       'W sobotę',
       'W niedzielę',
     ])
+  })
+
+  it.each([
+    [2641, 'W czwartek było 2641 kcal zjedzonych i 2641 kcal spalonych.'],
+    [2642, 'W czwartek były 2642 kcal zjedzone i 2642 kcal spalone.'],
+    [2612, 'W czwartek było 2612 kcal zjedzonych i 2612 kcal spalonych.'],
+    [1, 'W czwartek była 1 kcal zjedzona i 1 kcal spalona.'],
+  ])('matches the Polish words to %i kcal', (kcal, expected) => {
+    const view = day({ date: '2026-12-17', eaten: { ...eaten([]), kcal }, burned: burned(kcal, 0), sleep: null })
+
+    expect(read(view, 'pl')).toContain(expected)
+  })
+
+  it('matches the Polish verb to the calories that are left', () => {
+    const view = day({ eaten: { ...eaten([]), kcal: 2003 }, burned: burned(2000, 0) })
+
+    expect(read(view, 'pl')).toContain('Zostały 3 kcal.')
   })
 
   it.each([

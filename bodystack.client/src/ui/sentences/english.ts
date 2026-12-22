@@ -51,8 +51,8 @@ function oneWorkout(workout: Workout, amount: string, distance: string | null): 
 }
 
 export const english: Wording = {
-  eaten: amount => `${amount} eaten`,
-  burned: amount => `${amount} burned`,
+  eaten: () => 'eaten',
+  burned: () => 'burned',
   sleep: duration => `${duration} of sleep`,
 
   pastDay: (weekday, phrases) => `${weekdays[weekday]} came to ${list(phrases)}.`,

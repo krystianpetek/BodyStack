@@ -1,5 +1,6 @@
 import { useId, type CSSProperties, type ReactNode } from 'react'
 import type { Connection, DayView, MissingSide } from '../../api/contract'
+import { wordings } from '../sentences/sentence'
 import shared from '../shared/shared.module.css'
 import { useTexts } from '../texts'
 import { burnedBlocks, eatenBlocks, type Block } from './dayBlocks'
@@ -19,7 +20,7 @@ interface Props {
 
 /** Eaten and burned side by side on one scale, so equal heights always mean equal energy. */
 export function DayStacks({ day, connections, selectedId, onSelect, detailsId }: Props) {
-  const { t, format } = useTexts()
+  const { t, language, format } = useTexts()
   const { eaten, burned, balance } = day
   const scale = stackScale(eaten?.kcal ?? 0, burned?.kcal ?? 0)
   const selection = { selectedId, onSelect, detailsId }
@@ -35,7 +36,7 @@ export function DayStacks({ day, connections, selectedId, onSelect, detailsId }:
         {eaten ? (
           <Stack
             total={format.number(eaten.kcal)}
-            unit={t('day.eaten')}
+            unit={wordings[language].eaten(eaten.kcal)}
             blocks={eatenBlocks(eaten)}
             shortBy={balance !== null && balance < 0 ? -balance : 0}
             scale={scale}
@@ -47,7 +48,7 @@ export function DayStacks({ day, connections, selectedId, onSelect, detailsId }:
         {burned ? (
           <Stack
             total={format.number(burned.kcal)}
-            unit={t('day.burned')}
+            unit={wordings[language].burned(burned.kcal)}
             blocks={burnedBlocks(burned)}
             shortBy={balance !== null && balance > 0 ? balance : 0}
             scale={scale}
@@ -86,7 +87,7 @@ function Stack({ total, unit, blocks, shortBy, scale, selectedId, onSelect, deta
   return (
     <section className={styles.stack} aria-labelledby={headingId}>
       <div className={styles.column}>
-        <Total id={headingId} value={total} unit={unit} />
+        <Total id={headingId} value={total} unit={unit} hasKcal />
         {shortBy > 0 ? (
           <div className={styles.difference} style={{ height: blockHeight(shortBy, scale) }}>
             {fitsLabel(shortBy, scale) ? t('day.less', { amount: format.number(shortBy) }) : null}
@@ -171,10 +172,18 @@ function MissingStack({ unit, children }: { unit: string; children: ReactNode })
   )
 }
 
-function Total({ id, value, unit }: { id: string; value: string; unit: string }) {
+interface TotalProps {
+  id: string
+  value: string
+  unit: string
+  hasKcal?: boolean
+}
+
+function Total({ id, value, unit, hasKcal = false }: TotalProps) {
   return (
     <h2 id={id} className={styles.total}>
-      {value} <small>{unit}</small>
+      {value} {hasKcal ? <span className={shared.visuallyHidden}>kcal </span> : null}
+      <small>{unit}</small>
     </h2>
   )
 }

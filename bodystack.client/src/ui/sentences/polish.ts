@@ -57,6 +57,14 @@ function byCount(count: number, one: string, few: string, many: string): string 
   return form === 'one' ? one : form === 'few' ? few : many
 }
 
+function were(count: number): string {
+  return byCount(count, 'była', 'były', 'było')
+}
+
+function are(count: number): string {
+  return byCount(count, 'jest', 'są', 'jest')
+}
+
 function capitalise(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
@@ -77,11 +85,12 @@ function today(time: string | null): string {
 }
 
 export const polish: Wording = {
-  eaten: amount => `${amount} zjedzone`,
-  burned: amount => `${amount} spalone`,
+  eaten: kcal => byCount(kcal, 'zjedzona', 'zjedzone', 'zjedzonych'),
+  burned: kcal => byCount(kcal, 'spalona', 'spalone', 'spalonych'),
   sleep: duration => `${duration} snu`,
 
-  pastDay: (weekday, phrases) => `${onWeekday[weekday]} było ${list(phrases)}.`,
+  pastDay: (weekday, phrases, firstCount) =>
+    `${onWeekday[weekday]} ${were(firstCount)} ${list(phrases)}.`,
   nothingRecorded: weekday =>
     `${onWeekday[weekday]} w Fitatu nic nie zapisano, a zegarek nic nie przysłał, więc bilansu nie ma.`,
   noDataAtAll: weekday => `${onWeekday[weekday]} nie ma żadnych danych.`,
@@ -101,7 +110,9 @@ export const polish: Wording = {
 
   result: (balance, amount, workouts) => {
     const result =
-      balance === 0 ? 'Bilans wyszedł na zero' : `${balance < 0 ? 'Zabrakło' : 'Zostało'} ${amount}`
+      balance === 0
+        ? 'Bilans wyszedł na zero'
+        : `${balance < 0 ? 'Zabrakło' : byCount(balance, 'Została', 'Zostały', 'Zostało')} ${amount}`
     return workouts ? `${result}, a ${workouts}.` : `${result}.`
   },
   workoutsUsed: (workouts, amount, distance) => {
@@ -112,18 +123,19 @@ export const polish: Wording = {
   workoutsWithoutKcal: count =>
     `${capitalise(countWord(count))} ${byCount(count, 'trening nie ma', 'treningi nie mają', 'treningów nie ma')} zapisanych kalorii.`,
 
-  currentDay: (time, energy, sleep) =>
-    [`${today(time)} jest ${list(energy)}.`, sleep && `Za Tobą ${sleep}.`].filter(Boolean).join(' '),
+  currentDay: (time, energy, sleep, firstCount) =>
+    [`${today(time)} ${are(firstCount)} ${list(energy)}.`, sleep && `Za Tobą ${sleep}.`].filter(Boolean).join(' '),
   notYet: side =>
     side === 'meals' ? 'Posiłków w Fitatu jeszcze nie ma.' : 'Danych z zegarka jeszcze nie ma.',
   nothingYet: time => `${today(time)} nie ma jeszcze ani posiłków w Fitatu, ani danych z zegarka.`,
   stillGoing: 'Dzień jeszcze trwa.',
 
   future: 'Ten dzień dopiero nadejdzie.',
-  futureMeals: phrase => `W Fitatu jest już wpisane ${phrase}.`,
+  futureMeals: (phrase, kcal) =>
+    `W Fitatu ${are(kcal)} już ${byCount(kcal, 'wpisana', 'wpisane', 'wpisanych')} ${phrase}.`,
 
-  monthAverage: (month, isFinished, eaten, burned) =>
-    `${inMonth[month]} średnio dziennie ${isFinished ? 'było' : 'jest'} ${eaten} i ${burned}.`,
+  monthAverage: (month, isFinished, eaten, burned, eatenKcal) =>
+    `${inMonth[month]} średnio dziennie ${isFinished ? were(eatenKcal) : are(eatenKcal)} ${eaten} i ${burned}.`,
   monthBalance: (isFinished, amount) =>
     isFinished ? `Bilans całego miesiąca to ${amount}.` : `Od pierwszego bilans to ${amount}.`,
   monthWithoutAverage: (month, isFinished) =>

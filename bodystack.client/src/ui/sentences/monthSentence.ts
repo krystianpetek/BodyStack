@@ -14,15 +14,21 @@ export function monthSentence(view: MonthView, language: Language): Sentence {
 
   const phrases: Sentence['phrases'] = view.averages
     ? {
-        eaten: wording.eaten(format.kcal(view.averages.eaten)),
-        burned: wording.burned(format.kcal(view.averages.burned)),
+        eaten: `${format.kcal(view.averages.eaten)} ${wording.eaten(view.averages.eaten)}`,
+        burned: `${format.kcal(view.averages.burned)} ${wording.burned(view.averages.burned)}`,
       }
     : {}
 
   const clauses = [
     ...(view.averages
       ? [
-          wording.monthAverage(month, isFinished, placeholder('eaten'), placeholder('burned')),
+          wording.monthAverage(
+            month,
+            isFinished,
+            placeholder('eaten'),
+            placeholder('burned'),
+            view.averages.eaten,
+          ),
           wording.monthBalance(isFinished, format.signedKcal(monthBalance(view))),
         ]
       : [wording.monthWithoutAverage(month, isFinished)]),

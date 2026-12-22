@@ -9,12 +9,16 @@ import type { MissingReason } from '../day/missingReason'
  * Every method that returns a clause of its own ends it with a full stop.
  */
 export interface Wording {
-  eaten(amount: string): string
-  burned(amount: string): string
+  /** The word after an amount of kcal. It has to agree with the number in Polish. */
+  eaten(kcal: number): string
+  burned(kcal: number): string
   sleep(duration: string): string
 
-  /** `weekday` is 0 for Sunday, as in `Date`. */
-  pastDay(weekday: number, phrases: string[]): string
+  /**
+   * `weekday` is 0 for Sunday, as in `Date`. `firstCount` is the number in the first phrase,
+   * because the Polish verb agrees with it.
+   */
+  pastDay(weekday: number, phrases: string[], firstCount: number): string
   nothingRecorded(weekday: number): string
   noDataAtAll(weekday: number): string
   missing(side: MissingSide): string
@@ -29,16 +33,16 @@ export interface Wording {
   workoutsUsed(workouts: Workout[], amount: string, distance: string | null): string
   workoutsWithoutKcal(count: number): string
 
-  currentDay(time: string | null, energy: string[], sleep: string | null): string
+  currentDay(time: string | null, energy: string[], sleep: string | null, firstCount: number): string
   notYet(side: MissingSide): string
   nothingYet(time: string | null): string
   stillGoing: string
 
   future: string
-  futureMeals(phrase: string): string
+  futureMeals(phrase: string, kcal: number): string
 
   /** `month` is 0 for January, as in `Date`. */
-  monthAverage(month: number, isFinished: boolean, eaten: string, burned: string): string
+  monthAverage(month: number, isFinished: boolean, eaten: string, burned: string, eatenKcal: number): string
   monthBalance(isFinished: boolean, amount: string): string
   monthWithoutAverage(month: number, isFinished: boolean): string
   incompleteDays(count: number): string

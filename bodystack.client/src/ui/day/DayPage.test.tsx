@@ -83,7 +83,7 @@ describe('DayPage', () => {
     const { unmount } = renderDay(days.deficit)
 
     fireEvent.click(screen.getByRole('button', { name: 'Zdanie' }))
-    fireEvent.click(screen.getByRole('button', { name: /kcal zjedzone/ }))
+    fireEvent.click(screen.getByRole('button', { name: /kcal zjedzonych/ }))
     expect(screen.getByText('Błonnik')).toBeInTheDocument()
 
     unmount()

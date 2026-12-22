@@ -12,16 +12,24 @@ function read(view: MonthView, language: Language) {
 describe('monthSentence', () => {
   it('describes a month that is still going', () => {
     expect(read(months.usual, 'pl')).toBe(
-      'W grudniu średnio dziennie jest 2586 kcal zjedzone i 2600 kcal spalone. Od pierwszego bilans to −270 kcal. Dwa dni są niepełne.',
+      'W grudniu średnio dziennie jest 2586 kcal zjedzonych i 2600 kcal spalonych. Od pierwszego bilans to −270 kcal. Dwa dni są niepełne.',
     )
     expect(read(months.usual, 'en')).toBe(
       'December is averaging 2,586 kcal eaten and 2,600 kcal burned a day. The balance since the 1st is −270 kcal. Two days are incomplete.',
     )
   })
 
+  it('matches the Polish verb to the average', () => {
+    const averages = { days: 20, eaten: 2453, burned: 2600, balance: -147 }
+
+    expect(read({ ...months.usual, averages }, 'pl')).toContain(
+      'W grudniu średnio dziennie są 2453 kcal zjedzone i 2600 kcal spalonych.',
+    )
+  })
+
   it('describes a finished month', () => {
     expect(read(months.finished, 'pl')).toBe(
-      'W listopadzie średnio dziennie było 2358 kcal zjedzone i 2600 kcal spalone. Bilans całego miesiąca to −7030 kcal. Jeden dzień jest niepełny.',
+      'W listopadzie średnio dziennie było 2358 kcal zjedzonych i 2600 kcal spalonych. Bilans całego miesiąca to −7030 kcal. Jeden dzień jest niepełny.',
     )
     expect(read(months.finished, 'en')).toBe(
       'November averaged 2,358 kcal eaten and 2,600 kcal burned a day. The balance for the whole month was −7,030 kcal. One day is incomplete.',
