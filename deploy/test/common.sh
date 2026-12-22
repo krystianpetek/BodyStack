@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Shared by scenario.sh and after-restart.sh.
+# Shared by scenario.sh, after-restart.sh and upgrade.sh.
 
 releases=~/bodystack-releases
 source ~/test/package/release.conf
@@ -45,4 +45,34 @@ running_version() { sudo docker inspect -f '{{.Config.Image}} {{.State.Health.St
 # Whether the app's container can open a connection to an address.
 reach() {
   if sudo docker exec bodystack-prod-app-1 wget -q -T 10 -O /dev/null "$1" 2> /dev/null; then echo open; else echo blocked; fi
+}
+
+# make_release <package> <version> <instructions for its Dockerfile> [migration it adds]: a copy with another image.
+make_release() {
+  local package=$1 version=$2 target=$releases/$2 base
+  base=$(sed -n 's/^VERSION=//p' "$package/release.conf")
+  sudo docker load -q -i "$package/image.tar.gz" > /dev/null
+  # The app reaches the made-up Fitatu, which runs next to Docker, through the gateway of its network.
+  printf 'FROM bodystack-app:%s\nENV Fitatu__BaseUrl=http://172.30.13.1:9000\n%s\n' "$base" "$3" |
+    sudo docker build -q -t "bodystack-app:$version" - > /dev/null 2>&1
+  cp -R "$package" "$target"
+  sudo docker save "bodystack-app:$version" | gzip -1 > "$target/image.tar.gz"
+  sudo docker image rm "bodystack-app:$version" > /dev/null
+  sed -i "s/bodystack-app:.*/bodystack-app:$version/" "$target/compose.yml"
+  sed -i "s/^VERSION=.*/VERSION=$version/" "$target/release.conf"
+  if [[ -n ${4-} ]]; then echo "$4" >> "$target/migrations"; fi
+  (cd "$target" && sha256sum image.tar.gz compose.yml deploy.sh firewall.sh INSTRUKCJA.md release.conf migrations > SHA256SUMS)
+}
+
+start_tunnel() {
+  openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=$HOST" -addext "subjectAltName=DNS:$HOST" \
+    -keyout ~/test/key.pem -out ~/test/cert.pem 2> /dev/null
+  sudo cp ~/test/cert.pem /usr/local/share/ca-certificates/test.crt
+  sudo update-ca-certificates > /dev/null 2>&1
+  sudo nginx -c ~/test/tunnel.conf
+}
+
+start_fitatu() {
+  python3 ~/test/fitatu.py &
+  until curl -s -o /dev/null http://127.0.0.1:9000; do sleep 0.5; done
 }

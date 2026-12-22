@@ -153,6 +153,18 @@ Zaporę usuwa w całości jedno polecenie:
 ./firewall.sh off
 ```
 
+## Nowe hasło
+
+Gdy zapomnisz hasła albo podejrzewasz, że ktoś je zna:
+
+```bash
+./deploy.sh set-password
+```
+
+Skrypt zapyta o adres e-mail konta i dwa razy o nowe hasło. Wszystkie przeglądarki, w których konto jest zalogowane, zostaną wylogowane w ciągu kilku minut. Dane i połączenia z Fitatu oraz Suunto zostają.
+
+Jeśli przy logowaniu zobaczysz, że prób było za dużo, poczekaj 15 minut. Konto nie jest zablokowane.
+
 ## Aktualizacja
 
 Skopiuj nową paczkę jak w kroku 1, do katalogu z jej numerem wersji, i uruchom w nim `./deploy.sh`. Aplikacja nie działa przez chwilę, zwykle krócej niż minutę. Skrypt:

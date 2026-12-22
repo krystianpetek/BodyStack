@@ -410,25 +410,40 @@ rollback() {
   step "Gotowe. Działa BodyStack $CURRENT."
 }
 
-create_account() {
-  prepare
-  require_installed
-  local email password repeated id
-  say "Użyj adresu e-mail, którego nie ma nigdzie publicznie, na przykład na GitHubie."
-  read -rp "Adres e-mail: " email
+# give_password <command of the app> <email> <what to say when it fails>. Asks for the password and passes it on.
+give_password() {
+  local command=$1 email=$2 failed=$3 password repeated id
   read -rsp "Hasło (co najmniej 12 znaków, nie będzie widoczne): " password
   say ""
   read -rsp "Powtórz hasło: " repeated
   say ""
-  [[ $password == "$repeated" ]] || die "Hasła są różne. Konto nie powstało."
-  [[ ${#password} -ge 12 ]] || die "Hasło jest za krótkie. Konto nie powstało."
+  [[ $password == "$repeated" ]] || die "Hasła są różne. $failed"
+  [[ ${#password} -ge 12 ]] || die "Hasło jest za krótkie. $failed"
 
   id=$(container app) || die "Aplikacja nie działa. Uruchom najpierw ./deploy.sh"
   # Through a pipe, so the password does not show up in the list of processes.
   printf '%s\n' "$password" |
-    "${DOCKER[@]}" exec -i "$id" dotnet BodyStack.Server.dll create-account --email "$email" > /dev/null ||
-    die "Konto nie powstało. Powód jest podany wyżej, po angielsku."
+    "${DOCKER[@]}" exec -i "$id" dotnet BodyStack.Server.dll "$command" --email "$email" > /dev/null ||
+    die "$failed Powód jest podany wyżej, po angielsku."
+}
+
+create_account() {
+  prepare
+  require_installed
+  local email
+  say "Użyj adresu e-mail, którego nie ma nigdzie publicznie, na przykład na GitHubie."
+  read -rp "Adres e-mail: " email
+  give_password create-account "$email" "Konto nie powstało."
   say "Konto $email jest gotowe. Zaloguj się na https://$HOST"
+}
+
+set_password() {
+  prepare
+  require_installed
+  local email
+  read -rp "Adres e-mail konta: " email
+  give_password set-password "$email" "Hasło się nie zmieniło."
+  say "Konto $email ma nowe hasło. Zalogowane przeglądarki zostaną wylogowane w ciągu kilku minut."
 }
 
 change_fitatu_secret() {
@@ -454,6 +469,7 @@ usage() {
   say "Użycie: ./deploy.sh                  instaluje tę wersję albo aktualizuje do niej"
   say "        ./deploy.sh rollback         wraca do poprzedniej wersji"
   say "        ./deploy.sh create-account   zakłada konto"
+  say "        ./deploy.sh set-password     ustawia nowe hasło do konta"
   say "        ./deploy.sh fitatu-secret    zmienia sekret API Fitatu"
   say "        ./deploy.sh status           pokazuje, co działa"
 }
@@ -465,6 +481,7 @@ case "$#:${1-}" in
   0:) deploy ;;
   1:rollback) rollback ;;
   1:create-account) create_account ;;
+  1:set-password) set_password ;;
   1:fitatu-secret) change_fitatu_secret ;;
   1:status) show_status ;;
   *) usage; exit 1 ;;

@@ -15,7 +15,7 @@ deploy/build-release.sh 1.0.0 bodystack.example.com
 deploy/test/run.sh artifacts/bodystack-1.0.0
 ```
 
-The first command builds the image and puts the package in `artifacts/bodystack-1.0.0`. The version and the public host name are filled in there, so neither is in the repository. The second tries the package on a stand-in for the server, and takes about five minutes. It includes a restart of the whole server.
+The first command builds the image and puts the package in `artifacts/bodystack-1.0.0`. The version and the public host name are filled in there, so neither is in the repository. The second tries the package on a stand-in for the server, and takes about five minutes. It includes a restart of the whole server. With an earlier package as its second argument, it tries the update from that release instead, and going back to it.
 
 | File | Purpose |
 | --- | --- |
@@ -36,6 +36,7 @@ Copy the package to `~/bodystack-releases/<version>/` on the server and run `./d
 | `./deploy.sh` | Installs this version, or updates to it. Running it again only checks that it works |
 | `./deploy.sh rollback` | Returns to the previous version, one step back |
 | `./deploy.sh create-account` | Makes an account, with a hidden password prompt |
+| `./deploy.sh set-password` | Gives an account a new password and ends its sessions |
 | `./deploy.sh fitatu-secret` | Changes the Fitatu API secret |
 | `./deploy.sh status` | Shows what runs and whether it answers |
 
@@ -48,7 +49,7 @@ Everything it keeps is in `~/bodystack` on the server: the secrets (readable onl
 - **Only the tunnel gets in.** The app listens on `127.0.0.1:8013` and the database publishes no port.
 - **The database is on its own internal network**, which only the app shares and which has no way out. The app signs in as a user that owns its own database and has no other rights. `deploy.sh` creates that user, and only `deploy.sh` uses the superuser, from inside the database's container.
 - **The app runs as an ordinary user** with no capabilities and a read-only file system.
-- **Cloudflare must not cache the API.** The guide has a cache rule that bypasses `/api/*` for the public host. It is a second layer, so keep it even though the app decides about caching itself.
+- **Cloudflare must not cache the API.** The guide has a cache rule that bypasses `/api/*` for the public host. It is a second layer, because the app already forbids caching in every answer of the API.
 - **The owner's email should not be public.** Make the account with an address that appears nowhere, including the commits of this repository.
 - **The firewall is optional.** `./firewall.sh` shows the rules, `on` turns them on and `off` removes them. The containers can then no longer open connections to the server or to private addresses, except for DNS. The tunnel and the internet keep working. The rules are in an nftables table of their own, loaded by a systemd service. No other rule is changed, and none can let through what this table refuses. `deploy.sh` never runs it.
 
@@ -66,6 +67,6 @@ A restore goes into a new database that replaces the old one only when it is com
 
 - **Encryption keys.** They are in the volume `bodystack-prod-keys` and not in the backups, for the reason in [ADR 0003](adr/0003-data-protection-keys-live-outside-the-database.md). If they are lost, people have to sign in and connect their services again.
 - **Backups.** They are made only when versions change, and stay on the same server. They do not protect against losing it.
-- **Forwarded headers.** The app's Docker network has a fixed subnet, because requests from the tunnel reach the app from its gateway. Only that one address is trusted. Any program on the server itself can also use it.
+- **Forwarded headers.** The app's Docker network has a fixed subnet, because requests from the tunnel reach the app from its gateway. Only that one address is trusted, so the app sees each visitor's real address and its limits count by it. Any program on the server itself can also use the gateway.
 - **Snap.** Docker installed as a snap cannot read every file, so the script hands it everything through pipes. It also cannot start containers with `no-new-privileges`, which is why the Compose file leaves it out.
 - **PostgreSQL.** The image is pinned by digest and downloaded on the first install. To update it, change the digest in `deploy/compose.yml`. A new major version needs a dump and restore, which the script does not do.

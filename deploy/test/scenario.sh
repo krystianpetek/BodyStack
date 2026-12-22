@@ -4,21 +4,6 @@ set -euo pipefail
 
 source ~/test/common.sh
 
-# make_release <version> <instructions for its Dockerfile> [migration it adds]: a copy of the package with another image.
-make_release() {
-  local version=$1 target=$releases/$1
-  sudo docker load -q -i ~/test/package/image.tar.gz > /dev/null
-  # The app reaches the made-up Fitatu, which runs next to Docker, through the gateway of its network.
-  printf 'FROM bodystack-app:%s\nENV Fitatu__BaseUrl=http://172.30.13.1:9000\n%s\n' "$first" "$2" | sudo docker build -q -t "bodystack-app:$version" - > /dev/null 2>&1
-  cp -R ~/test/package "$target"
-  sudo docker save "bodystack-app:$version" | gzip -1 > "$target/image.tar.gz"
-  sudo docker image rm "bodystack-app:$version" > /dev/null
-  sed -i "s/bodystack-app:.*/bodystack-app:$version/" "$target/compose.yml"
-  sed -i "s/^VERSION=.*/VERSION=$version/" "$target/release.conf"
-  if [[ -n ${3-} ]]; then echo "$3" >> "$target/migrations"; fi
-  (cd "$target" && sha256sum image.tar.gz compose.yml deploy.sh firewall.sh INSTRUKCJA.md release.conf migrations > SHA256SUMS)
-}
-
 # An app that changes the database before it starts, like a real migration.
 migrating() {
   cat << DOCKERFILE
@@ -37,11 +22,11 @@ headline "Preparing: another service, and releases that behave in different ways
 sudo docker network create neighbour > /dev/null
 sudo docker volume create neighbour > /dev/null
 cp -R ~/test/package "$releases/$first"
-make_release same-schema ''
+make_release ~/test/package same-schema ''
 sudo docker run -d --name neighbour --network neighbour -v neighbour:/data --entrypoint sleep "bodystack-app:$first" infinity > /dev/null
-make_release broken 'ENTRYPOINT ["false"]'
-make_release migrated "$(migrating 29990101000000_Test 'exec dotnet BodyStack.Server.dll')" 29990101000000_Test
-make_release migrated-broken "$(migrating 29990101000000_Test 'exit 1')" 29990101000000_Test
+make_release ~/test/package broken 'ENTRYPOINT ["false"]'
+make_release ~/test/package migrated "$(migrating 29990101000000_Test 'exec dotnet BodyStack.Server.dll')" 29990101000000_Test
+make_release ~/test/package migrated-broken "$(migrating 29990101000000_Test 'exit 1')" 29990101000000_Test
 neighbour() { sudo docker inspect -f '{{.Id}} {{.State.Status}} {{.State.StartedAt}}' neighbour; }
 neighbour_before=$(neighbour)
 
@@ -88,22 +73,29 @@ deploy "$first" create-account <<< "x@example.com"$'\n'"short"$'\n'"short"
 expect "a short password" "$output" "za krótkie"
 
 headline "The tunnel starts working"
-openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=$HOST" -addext "subjectAltName=DNS:$HOST" \
-  -keyout ~/test/key.pem -out ~/test/cert.pem 2> /dev/null
-sudo cp ~/test/cert.pem /usr/local/share/ca-certificates/test.crt
-sudo update-ca-certificates > /dev/null 2>&1
-sudo nginx -c ~/test/tunnel.conf
+start_tunnel
 deploy "$first" status
 expect "public address" "$output" "https://$HOST działa"
 expect "sign-in through the tunnel" "$(sign_in)" "204 after 0 redirects"
 expect "signed in" "$(account)" "$email"
 expect "every cookie is Secure" "$(cut -f 4 ~/test/cookies | sort | uniq -c | grep -v '^ *[0-9]* $')" "$(grep -c "$HOST" ~/test/cookies) TRUE"
-attempt() { curl -s -o /dev/null -w '%{http_code}' --json '{}' "$@" "https://$HOST/api/account/sign-in"; }
-for i in $(seq 12); do answer=$(attempt -H "X-Forwarded-For: 198.51.100.$i"); done
+
+headline "Limits count by the visitor's real address"
+# Every 127.0.0.x is a visitor with an address of their own. The first one also makes up addresses.
+answers() { sort | uniq -c | xargs; }
+attempt() { curl -s -o /dev/null -w '%{http_code}\n' --json '{}' "$@" "https://$HOST/api/account/sign-in"; }
+for i in $(seq 12); do answer=$(attempt --interface 127.0.0.11 -H "X-Forwarded-For: 198.51.100.$i"); done
 expect "made-up addresses do not dodge the sign-in limit" "$answer" 429
-other_address=$(hostname -i)
-answer=$(attempt --resolve "$HOST:443:$other_address" --interface "$other_address")
-refuse "a visitor from another address is not limited" "$answer" 429
+answer=$(attempt --interface 127.0.0.11 -H 'X-Forwarded-For: 198.51.100.99, 172.30.13.1' -H 'X-Real-IP: 198.51.100.99' -H 'Forwarded: for=198.51.100.99')
+expect "nor do other ways to make them up" "$answer" 429
+refuse "another visitor can sign in" "$(attempt --interface 127.0.0.12)" 429
+many() { curl -s -Z --parallel-max 50 -o /dev/null -w '%{http_code}\n' "$@"; }
+many --interface 127.0.0.13 -H 'X-Forwarded-For: 198.51.100.1' "https://$HOST/api/health?[1-1500]" > ~/test/many
+expect "too many requests are refused" "$(answers < ~/test/many)" " 429"
+expect "a made-up address does not help" \
+  "$(curl -s -Z --parallel-max 50 --interface 127.0.0.13 -H 'X-Forwarded-For: 203.0.113.7' -o /dev/null -w '%{http_code}\n' "https://$HOST/api/health?[1-300]" | answers)" " 429"
+expect "another visitor is not affected" "$(many --interface 127.0.0.14 "https://$HOST/api/health?[1-300]" | answers)" "300 200"
+refuse "not even a little" "$(many --interface 127.0.0.15 "https://$HOST/api/health?[1-300]" | answers)" 429
 
 headline "The demo"
 demo() { curl -s -b ~/test/demo -c ~/test/demo "$@"; }
@@ -116,15 +108,64 @@ month=$(date -d "$(date +%Y-%m-15) -1 month" +%Y-%m)
 expect "has complete days" "$(demo "https://$HOST/api/months/$month")" '"state":"complete"'
 hub="https://$HOST/hubs/months"
 hub="$hub?id=$(demo_post "$hub/negotiate?negotiateVersion=1" | jq -r .connectionToken)"
-timeout 40 curl -sN -b ~/test/demo -H 'Accept: text/event-stream' "$hub" > ~/test/progress &
+timeout 40 curl -sN -b ~/test/demo -H "Origin: https://$HOST" -H 'Accept: text/event-stream' "$hub" > ~/test/progress &
 sleep 1
-demo_post -o /dev/null --data-binary $'{"protocol":"json","version":1}\x1e' "$hub"
+demo_post -o /dev/null -H "Origin: https://$HOST" --data-binary $'{"protocol":"json","version":1}\x1e' "$hub"
 expect "recalculates" "$(demo_post -o /dev/null -w '%{http_code}' "https://$HOST/api/months/$month/recalculate")" 202
 days=$(date -d "$month-01 +1 month -1 day" +%-d)
 for _ in $(seq 30); do grep -q "\"done\":$days,\"total\":$days" ~/test/progress && break; sleep 1; done
 expect "live progress arrives through the tunnel" "$(cat ~/test/progress)" "\"done\":$days,\"total\":$days"
+# A WebSocket stays open, so curl gives up after a moment, and that is fine.
+websocket() {
+  demo --http1.1 -m 3 -o /dev/null -w '%{http_code}' -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' \
+    -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' -H "Origin: $1" "https://$HOST/hubs/months" || true
+}
+expect "a WebSocket opens for the app's own page" "$(websocket "https://$HOST")" 101
+expect "but not for another site" "$(websocket https://example.com)" 403
+expect "nor for the same address without HTTPS" "$(websocket "http://$HOST")" 403
 expect "nothing else can be changed" \
   "$(demo -o /dev/null -w '%{http_code}' -X DELETE -H "X-XSRF-TOKEN: $(demo_csrf)" "https://$HOST/api/connections/fitatu")" 403
+
+headline "The demo's limits count by address too"
+# recalculate_as <address> <visitor>: every visitor has cookies of their own.
+recalculate_as() {
+  local jar=~/test/demo-$1-$2 token
+  curl -s -o /dev/null --interface "$1" -c "$jar" "https://$HOST/api/account"
+  token=$(awk '$6 == "XSRF-TOKEN" { print $7 }' "$jar")
+  curl -s -o /dev/null --interface "$1" -b "$jar" -c "$jar" -H "X-XSRF-TOKEN: $token" -X POST "https://$HOST/api/demo"
+  token=$(awk '$6 == "XSRF-TOKEN" { print $7 }' "$jar")
+  printf '%s %s\n' "$jar" "$token"
+}
+start_as() { # <address> <jar> <token>
+  curl -s -o /dev/null -w '%{http_code}\n' --interface "$1" -H "X-Forwarded-For: 198.51.100.$RANDOM" -b "$2" -H "X-XSRF-TOKEN: $3" \
+    -X POST "https://$HOST/api/months/$month/recalculate"
+}
+visitors=()
+for i in 1 2 3 4; do visitors+=("$(recalculate_as 127.0.0.21 "$i")"); done
+other=$(recalculate_as 127.0.0.22 1)
+started=$(for visitor in "${visitors[@]}"; do start_as 127.0.0.21 $visitor; done | answers)
+expect "one address runs three at once, whatever address it makes up" "$started" "3 202 1 429"
+expect "another address can still start one" "$(start_as 127.0.0.22 $other)" 202
+
+headline "Security headers"
+headers() { demo -o /dev/null -D - "https://$HOST$1" | tr -d '\r'; }
+for path in / /api/account "/api/months/$month/export.csv" /api/no-such-thing; do
+  answer=$(headers "$path")
+  expect "$path: CSP" "$answer" "Content-Security-Policy: default-src 'self'"
+  expect "$path: nosniff" "$answer" "X-Content-Type-Options: nosniff"
+  expect "$path: referrer" "$answer" "Referrer-Policy: same-origin"
+  expect "$path: HSTS for this host only" "$(grep -i strict-transport <<< "$answer")." "max-age=31536000."
+done
+range="from=$month-01&to=$month-07"
+for path in "/api/days/$month-03/export.csv" "/api/months/$month/export.csv" "/api/tracking/export?$range" \
+  "/api/tracking/export?$range&format=csv" "/api/tracking/export-weekly?$range" "/api/tracking/export-weekly?$range&format=csv"; do
+  answer=$(headers "$path")
+  expect "$path works" "$answer" " 200"
+  expect "$path is never stored" "$answer" "Cache-Control: no-store"
+  answer=$(curl -s -o /dev/null -D - "https://$HOST$path" | tr -d '\r')
+  expect "$path needs a sign-in" "$answer" " 401"
+  expect "and that answer is never stored" "$answer" "Cache-Control: no-store"
+done
 
 headline "Update without a change in the database"
 deploy same-schema < /dev/null
@@ -133,9 +174,25 @@ expect "running" "$(running_version)" "bodystack-app:same-schema healthy"
 expect "still signed in" "$(account)" "$email"
 expect "backup made" "$(ls ~/bodystack/backups)" "przed-same-schema.dump"
 
+headline "A new password"
+cp ~/test/cookies ~/test/old-session
+old_password=$password
+password='another long test password'
+deploy "$first" set-password <<< "nobody@example.com"$'\n'"$password"$'\n'"$password"
+expect "an unknown account" "$status" 1
+deploy "$first" set-password <<< "$email"$'\n'"$password"$'\n'"different password"
+expect "a typing mistake" "$output" "Hasła są różne"
+deploy "$first" set-password <<< "$email"$'\n'"$password"$'\n'"$password"
+expect "exit code" "$status" 0
+expect "says so" "$output" "ma nowe hasło"
+refuse "the password is not shown" "$output" "$password"
+expect "the new password works" "$(sign_in)" "204 after 0 redirects"
+cp ~/test/cookies ~/test/new-session
+expect "the old one does not" "$(password=$old_password sign_in)" "401 after"
+cp ~/test/new-session ~/test/cookies
+
 headline "Restart"
-python3 ~/test/fitatu.py &
-until curl -s -o /dev/null http://127.0.0.1:9000; do sleep 0.5; done
+start_fitatu
 expect "connecting Fitatu" "$(connect_fitatu)" 204
 expect_connection
 sudo docker restart bodystack-prod-db-1 bodystack-prod-app-1 > /dev/null
@@ -207,11 +264,16 @@ deploy "$first" rollback < /dev/null
 expect "went back" "$(running_version)" "bodystack-app:same-schema healthy"
 expect "the later account is still there" "$(database 'SELECT "Email" FROM "Accounts"')" later@example.com
 
+headline "The session from before the new password has ended"
+old_session() { curl -s -o /dev/null -w '%{http_code}' -b ~/test/old-session "https://$HOST/api/connections"; }
+for _ in $(seq 30); do [[ $(old_session) == 401 ]] && break; sleep 5; done
+expect "signed out" "$(old_session)" 401
+expect "the new session is still signed in" "$(account)" "$email"
+
 headline "Other services were left alone"
 expect "container" "$(neighbour)" "$neighbour_before"
 expect "volume" "$(sudo docker volume ls -q)" neighbour
 expect "network" "$(sudo docker network ls --format '{{.Name}}')" neighbour
-
 
 headline "Firewall"
 firewall() { output=$("$releases/$first/firewall.sh" "$@" 2>&1) || return 1; }

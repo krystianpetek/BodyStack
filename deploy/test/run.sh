@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# Tries a release package on a stand-in for the server: deploy/test/run.sh <package directory>
+# Tries a release package on a stand-in for the server: deploy/test/run.sh <package> [earlier package]
+# With an earlier package it only tries the update from that release and going back to it.
 # Needs a Docker that may run privileged containers.
 set -euo pipefail
 export MSYS_NO_PATHCONV=1
 
 package=$(cd "$1" && pwd)
+earlier=${2:+$(cd "$2" && pwd)}
 cd "$(dirname "$0")"
 source "$package/release.conf"
 server=bodystack-deploy-test-$$
@@ -25,6 +27,13 @@ wait_for_docker
 docker exec "$server" install -d -o owner /home/owner/test /home/owner/test/package /home/owner/bodystack-releases
 tar -C "$package" -cf - . | docker exec -i -u owner "$server" tar -C /home/owner/test/package -xf -
 tar -cf - ./*.sh tunnel.conf fitatu.py | docker exec -i -u owner "$server" tar -C /home/owner/test -xf -
+
+if [[ -n $earlier ]]; then
+  docker exec "$server" install -d -o owner /home/owner/test/earlier
+  tar -C "$earlier" -cf - . | docker exec -i -u owner "$server" tar -C /home/owner/test/earlier -xf -
+  scenario upgrade.sh
+  exit
+fi
 
 scenario scenario.sh
 docker restart "$server" > /dev/null
