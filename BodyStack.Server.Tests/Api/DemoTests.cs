@@ -252,7 +252,7 @@ public sealed class DemoTests(ApiFixture fixture) : IDisposable
     public async Task A_restart_changes_nothing_even_when_the_keys_are_lost()
     {
         var database = fixture.NewDatabase();
-        string[] urls = ["/api/months/2026-11", "/api/days/2026-12-21", "/api/suunto/workouts", "/api/suunto/sleep", "/api/tracking/export?format=csv"];
+        string[] urls = ["/api/months/2026-11", "/api/days/2026-12-21", "/api/days/2026-12-19", "/api/tracking/export?format=csv"];
 
         var first = await ReadAllAsync(_keys);
         var otherKeys = Directory.CreateTempSubdirectory("bodystack-test-keys");
@@ -295,7 +295,8 @@ public sealed class DemoTests(ApiFixture fixture) : IDisposable
         });
 
         Assert.Equal("future", (await visitor.GetJsonAsync("/api/days/2090-01-01")).GetProperty("state").GetString());
-        Assert.Equal(0, (await visitor.GetJsonAsync("/api/suunto/workouts?from=2020-01-01&to=2020-02-01")).GetArrayLength());
+        var export = await visitor.GetJsonAsync("/api/tracking/export?from=2020-01-01&to=2020-02-01");
+        Assert.All(export.EnumerateArray(), d => Assert.Equal(JsonValueKind.Null, d.GetProperty("steps").ValueKind));
     }
 
     /// <summary>Every month of the story can be opened and exported, and its numbers add up.</summary>
