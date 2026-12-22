@@ -1,0 +1,79 @@
+@import '@fontsource-variable/bricolage-grotesque/wght.css';
+
+/*
+ * Colours follow `color-scheme`, which follows the system
+ * until the person picks a theme and `data-theme` is set on <html>.
+ */
+:root {
+  color-scheme: light dark;
+
+  --background: light-dark(#edf2fb, #10245c);
+  --panel: light-dark(#fff, #1b3479);
+  --ink: light-dark(#17357f, #edf2fb);
+  --line: light-dark(#c3d1ef, #38539f);
+  --field-border: light-dark(#5a74b8, #8babf2);
+
+  --eaten: #d2392a;
+  --on-eaten: #fff;
+  --resting: light-dark(#17357f, #5c84e2);
+  --on-resting: light-dark(#fff, #0b1a45);
+  --movement: light-dark(#3f67c8, #8babf2);
+  --on-movement: light-dark(#fff, #0b1a45);
+  --workout: light-dark(#a9c1f5, #c6d6fb);
+  --on-workout: light-dark(#17357f, #0b1a45);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+.bodystack {
+  min-height: 100dvh;
+  background: var(--background);
+  color: var(--ink);
+  font:
+    400 1rem/1.42 'Bricolage Grotesque Variable',
+    system-ui,
+    sans-serif;
+}
+
+/* :where() keeps these at zero specificity, so any component style wins over them. */
+:where(.bodystack, .bodystack *) {
+  box-sizing: border-box;
+}
+
+:where(.bodystack) :where(h1, h2, h3, p, ul, ol, dl, dd) {
+  margin: 0;
+  padding: 0;
+}
+
+:where(.bodystack) :where(ul, ol) {
+  list-style: none;
+}
+
+:where(.bodystack) :where(button, input) {
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+}
+
+:where(.bodystack) :where(button) {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+:where(.bodystack) :where(a) {
+  color: inherit;
+}
+
+:where(.bodystack) :where(a, button, input, [tabindex]):focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}

@@ -1,0 +1,176 @@
+.primary,
+.secondary {
+  font-weight: 600;
+}
+
+.primary {
+  display: inline-block;
+  padding: 11px 18px;
+  border-radius: 99px;
+  background: var(--ink);
+  color: var(--background);
+  text-decoration: none;
+}
+
+.secondary {
+  padding: 8px 0;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.primary:hover,
+.secondary:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+.primary[aria-disabled='true'],
+.secondary[aria-disabled='true'] {
+  cursor: progress;
+  opacity: 0.75;
+  text-decoration: none;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.switch {
+  display: flex;
+  width: fit-content;
+  padding: 3px;
+  border-radius: 99px;
+  background: var(--switch-background, var(--panel));
+}
+
+.switch button {
+  padding: 6px 15px;
+  border-radius: 99px;
+  font-weight: 600;
+}
+
+.switch [aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--background);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 14px;
+}
+
+.facts dt {
+  overflow-wrap: anywhere;
+}
+
+.facts dd {
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.pageHeading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 18px 0;
+}
+
+.pageHeading h1 {
+  margin-right: auto;
+  font-size: clamp(1.0625rem, 5.4vw, 1.5625rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.step {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--panel);
+}
+
+.step[aria-disabled='true'] {
+  opacity: 0.4;
+}
+
+.problem {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 12px;
+  max-width: 520px;
+  padding: 14px 16px;
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.problem > * {
+  grid-column: 2;
+}
+
+.problem > .problemMark {
+  display: grid;
+  grid-column: 1;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--eaten);
+  color: var(--on-eaten);
+  font-weight: 700;
+}
+
+.problemTitle {
+  font-weight: 700;
+}
+
+.field {
+  display: grid;
+  gap: 4px;
+}
+
+.field label {
+  font-weight: 600;
+}
+
+.field input {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 2px solid var(--field-border);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.field input[aria-invalid='true'] {
+  border-style: dashed;
+  border-color: var(--ink);
+}
+
+.hint,
+.fieldError {
+  font-size: 0.9375rem;
+}
+
+.fieldError {
+  font-weight: 600;
+}
