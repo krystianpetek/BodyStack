@@ -6,10 +6,13 @@ import { BrowserRouter } from 'react-router-dom'
 import { App } from './app/App'
 import { setUpLanguage } from './app/language'
 import { createQueryClient } from './app/queries'
+import { forget } from './ui/shared/storage'
 import { applyChosenTheme } from './ui/shared/useColorTheme'
 import './ui/theme.css'
 
 applyChosenTheme()
+// Older versions kept the Suunto token in the browser.
+forget('suunto.sstAuthorization')
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

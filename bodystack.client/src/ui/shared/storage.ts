@@ -8,6 +8,14 @@ export function readStored<T extends string>(key: string, allowed: readonly T[])
   }
 }
 
+export function forget(key: string) {
+  try {
+    localStorage.removeItem(key)
+  } catch {
+    // Then nothing could have been stored either.
+  }
+}
+
 export function store(key: string, value: string) {
   try {
     localStorage.setItem(key, value)
