@@ -43,7 +43,7 @@ test('plans the fuel for the demo race with the sliders', async ({ page }) => {
 
 test('adds a race from a GPX file, saves its plan and deletes it', async ({ page }) => {
   await page.goto('/races')
-  await page.getByLabel('Email').fill(process.env.E2E_EMAIL!)
+  await page.getByLabel('Email').fill(process.env.E2E_RACE_EMAIL!)
   await page.getByLabel('Password').fill(process.env.E2E_PASSWORD!)
   await page.getByRole('button', { name: 'Sign in' }).click()
   await page.getByRole('link', { name: 'Add a race' }).click()
