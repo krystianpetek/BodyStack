@@ -5,7 +5,8 @@ using BodyStack.Server.Domain.Days;
 
 namespace BodyStack.Server.Application.Days;
 
-public sealed record MonthRecalculation(Guid AccountId, YearMonth Month);
+/// <param name="ListenerId">Who gets the progress, see <see cref="Realtime.ListenerIdProvider"/>.</param>
+public sealed record MonthRecalculation(Guid AccountId, YearMonth Month, string ListenerId);
 
 public sealed class MonthRecalculationQueue
 {

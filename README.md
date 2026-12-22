@@ -1,126 +1,146 @@
 # BodyStack
 
-Monorepo dla aplikacji **BodyStack** (backend .NET + frontend React). Aplikacja łączy w jednym miejscu posiłki z **Fitatu** oraz aktywność, treningi i sen z **Suunto**, i liczy z nich dzienny bilans kalorii. Każda osoba ma własne konto, a dane kont są od siebie oddzielone.
+BodyStack puts food and movement on one scale. It takes a person's meals from **Fitatu** and their activity, workouts and sleep from the **Suunto** watch, and shows how much energy came in and how much went out, day by day.
 
-Pojęcia używane w kodzie opisuje [GLOSSARY.md](GLOSSARY.md), a ważniejsze decyzje [docs/adr](docs/adr).
+**Try it: [bodystack.smart-code.online](https://bodystack.smart-code.online)**. The demo opens without an account and shows only made-up data.
 
-## Stack
+A day can be read as two stacks of blocks, where equal heights always mean equal energy:
 
-- **Backend**: .NET 10 (minimal API), EF Core + PostgreSQL
-- **Konta**: ASP.NET Core Identity, logowanie ciasteczkiem
-- **Frontend**: React 19 + TypeScript, Vite, Tailwind CSS v4, React Router
-- **Realtime**: SignalR (postęp przeliczania miesiąca)
-- **i18n**: i18next (EN/PL)
-- **Theme**: light/dark (globalny `ThemeProvider`, zapis w `localStorage`)
+![A demo day as two stacks: meals on one side, burned energy on the other](docs/images/day.png)
 
-## Struktura repo
+The same day can be read as a sentence, in English or Polish:
 
-- `BodyStack.Server/` – API i SignalR hub
-  - `Api/` – endpointy, `Application/` – przypadki użycia, `Domain/` – obliczenia, `Integrations/` – klienci Fitatu i Suunto, `Infrastructure/` – baza, szyfrowanie, zadania w tle
-- `BodyStack.Server.Tests/` – testy backendu
-- `bodystack.client/` – aplikacja SPA (dashboard + landing)
+![The same demo day written as a sentence, with the eaten, burned and slept amounts highlighted](docs/images/sentence.png)
 
-## Uruchomienie (dev)
+*Both pictures come from the demo.*
 
-### Wymagania
+## What it does
 
-- .NET SDK 10
-- Node.js 22 lub nowszy
-- Docker (baza danych i testy backendu)
-- zaufany certyfikat deweloperski: `dotnet dev-certs https --trust`
+- **Counts every calorie once.** The watch reports a workout both on its own and as part of the whole day's movement. BodyStack removes the overlap.
+- **Keeps gaps visible.** A day without meals or watch data gets no balance and stays out of the averages.
+- **Recalculates a month live.** The work runs in the background, and its progress appears as each day is done.
+- **Keeps accounts apart.** Everything is scoped to one account, including live updates, and tests check every endpoint for it.
 
-### 1. Baza danych
+## How it is built
 
-```bash
-docker compose up -d
+| Part | Technology |
+| --- | --- |
+| Backend | .NET 10 minimal API, EF Core, PostgreSQL, ASP.NET Core Identity, SignalR |
+| Frontend | React 19, TypeScript, Vite, TanStack Query, i18next, CSS modules |
+| Tests | xUnit with a real PostgreSQL in Docker, Vitest, Playwright |
+
+```text
+BodyStack.Server/
+  Api/             endpoints
+  Application/     use cases
+  Domain/          calculations, without any framework
+  Integrations/    Fitatu and Suunto clients, and the made-up ones for the demo
+  Infrastructure/  database, encryption, background work
+bodystack.client/src/
+  api/             requests, live updates and the shapes they carry
+  app/             routes and data loading
+  ui/              components that only get props, texts and sentence templates
 ```
 
-PostgreSQL działa wtedy na `localhost:12334`, a `appsettings.Development.json` już na niego wskazuje. Aplikacja sama tworzy i aktualizuje tabele przy starcie (migracje EF Core). Tabele utworzone przez wersje sprzed wprowadzenia kont nie są już używane.
+Totals and balances are worked out on the server. The client only shows them.
 
-### 2. Sekret Fitatu
+The demo runs the same code as real accounts, down to the parsers and the database. Only the answers of Fitatu and Suunto are made up (`BodyStack.Server/Integrations/Demo`). It covers the current month and the three before it, and visitors can recalculate a month but change nothing.
 
-Połączenie z Fitatu wymaga sekretu API, którego nie ma w repozytorium. Lokalnie ustaw go przez user-secrets:
+More to read:
 
-```bash
-dotnet user-secrets set "Fitatu:ApiSecret" "<sekret>" --project BodyStack.Server
-```
+- [Glossary](GLOSSARY.md): the words used in the code
+- [Decisions](docs/adr): [why the demo has a backend](docs/adr/0001-demo-runs-through-the-backend.md), [why it is an ordinary account](docs/adr/0002-the-demo-is-an-ordinary-account.md), [where the encryption keys live](docs/adr/0003-data-protection-keys-live-outside-the-database.md), [what workout calories include](docs/adr/0004-workout-calories-include-resting-energy.md)
+- [Errors](BodyStack.Server/docs/EXCEPTIONS.md) and [live updates](docs/SIGNALR-ISOLATION.md)
 
-### 3. Konto
+## Run it
 
-Rejestracji nie ma. Konto zakłada polecenie, które pyta o hasło (co najmniej 12 znaków):
-
-```bash
-dotnet run --project BodyStack.Server -- create-account --email ty@example.com
-```
-
-Opcja `--time-zone` ustawia strefę czasową konta (domyślnie `Europe/Warsaw`). Hasło można też podać przez standardowe wejście, ale nigdy jako argument.
-
-### 4. Aplikacja
+You need the .NET 10 SDK, Node.js 24, Docker, and a trusted development certificate (`dotnet dev-certs https --trust`), because sign-in works only over HTTPS.
 
 ```bash
+docker compose up -d                    # PostgreSQL on localhost:12334
 npm install --prefix bodystack.client
 dotnet run --project BodyStack.Server
 ```
 
-API działa na `https://localhost:7225`, a frontend na `https://localhost:53559`. Frontend można też uruchomić osobno: `npm run dev` w `bodystack.client`. Logowanie działa tylko przez HTTPS.
+Open https://localhost:53559 and choose the demo. The server starts the frontend and creates the tables by itself.
 
-## Testy
+There is no registration. To make an account of your own, run this command, which asks for a password of at least 12 characters:
 
 ```bash
-dotnet test BodyStack.Server.Tests
-
-cd bodystack.client
-npm run test:run
-npm run lint
-npm run build
+dotnet run --project BodyStack.Server -- create-account --email you@example.com
 ```
 
-Testy API potrzebują PostgreSQL. Same uruchamiają tymczasową bazę w Dockerze i usuwają ją po sobie, więc wystarczy, że Docker działa. Te same kroki wykonuje GitHub Actions dla każdego pull requesta i na `main`.
+`--time-zone` sets the account's time zone (`Europe/Warsaw` by default). To change the password later, which also signs the account out everywhere within minutes:
 
-## Konfiguracja
+```bash
+dotnet run --project BodyStack.Server -- set-password --email you@example.com
+```
 
-Ustawienia można podać w zmiennych środowiskowych, z `__` zamiast `:`.
+Connecting a real Fitatu account also needs an API secret that is not in this repository:
 
-| Ustawienie | Znaczenie |
+```bash
+dotnet user-secrets set "Fitatu:ApiSecret" "<secret>" --project BodyStack.Server
+```
+
+While `npm run dev` is running in `bodystack.client`, `/preview.html` shows every state of the interface with made-up data.
+
+## Test it
+
+```bash
+dotnet test BodyStack.Server.Tests      # starts and removes its own PostgreSQL
+
+cd bodystack.client
+npm run lint
+npm run test:run
+npm run build
+npx playwright install chromium         # once
+npm run test:e2e                        # needs docker compose up -d
+```
+
+GitHub Actions runs all of this for every pull request.
+
+## Configuration
+
+Settings can come from environment variables, with `__` instead of `:`.
+
+| Setting | Meaning |
 | --- | --- |
-| `ConnectionStrings:Default` | Połączenie z PostgreSQL |
-| `Fitatu:ApiSecret` | Sekret API Fitatu |
-| `DataProtection:KeysPath` | Katalog na klucze szyfrujące tokeny i ciasteczka. Wymagany poza środowiskiem deweloperskim. Musi przetrwać przebudowę kontenera ([ADR 0003](docs/adr/0003-data-protection-keys-live-outside-the-database.md)) |
-| `ReverseProxy:TrustedNetworks:0` | Sieć, z której łączy się reverse proxy, np. `172.30.0.0/16` |
+| `ConnectionStrings:Default` | The PostgreSQL connection |
+| `Fitatu:ApiSecret` | The Fitatu API secret |
+| `DataProtection:KeysPath` | Folder for the keys that encrypt tokens and cookies. Required outside development, and it must survive a container rebuild ([ADR 0003](docs/adr/0003-data-protection-keys-live-outside-the-database.md)) |
+| `ReverseProxy:TrustedNetworks:0` | The network the reverse proxy connects from, such as `172.30.0.0/16` |
 
-### Za reverse proxy
-
-Gdy HTTPS kończy się na proxy (np. Cloudflare Tunnel), aplikacja dostaje zwykłe HTTP, a adres i protokół odwiedzającego poznaje z nagłówków `X-Forwarded-For` i `X-Forwarded-Proto`. Ufa im tylko wtedy, gdy przychodzą z tego samego komputera albo z sieci wpisanej w `ReverseProxy:TrustedNetworks`. Bez tego ustawienia logowanie za proxy nie zadziała. Wpisz tylko sieć proxy i nie wystawiaj portu aplikacji na zewnątrz, bo inaczej każdy mógłby podać zmyślony adres i ominąć limit prób logowania.
-
-## Widoki
-
-- `/` – landing page (publiczny)
-- `/dashboard/fitatu` – Fitatu
-- `/dashboard/suunto` – Suunto
+When HTTPS ends at a proxy, the app learns the visitor's address and scheme from `X-Forwarded-For` and `X-Forwarded-Proto`. It trusts them only from the same machine or from a network listed above, and sign-in does not work behind a proxy that is not listed. List only the proxy's network and do not expose the app's own port, or anyone could make up an address and get around the limits below.
 
 ## API
 
-Wszystko poza `/api/health` i logowaniem wymaga zalogowania. Kody błędów opisuje [EXCEPTIONS.md](BodyStack.Server/docs/EXCEPTIONS.md).
+Everything except `/api/health`, signing in and opening the demo needs a signed-in account.
 
-| Endpoint | Opis |
+| Endpoint | Description |
 | --- | --- |
-| `GET /api/account`, `POST /api/account/sign-in`, `POST /api/account/sign-out` | Konto i logowanie |
-| `GET /api/connections`, `PUT` i `DELETE /api/connections/{fitatu\|suunto}` | Połączenia konta |
-| `GET /api/days/{data}` | Jeden dzień: zjedzone, spalone, sen, bilans |
-| `GET /api/months/{miesiąc}` | Miesiąc dzień po dniu, ze średnimi |
-| `GET /api/months/{miesiąc}/meals` | Stan pobrania posiłków dla każdego dnia |
-| `POST /api/months/{miesiąc}/recalculate` | Pobiera posiłki miesiąca od nowa; postęp na hubie `/hubs/months` |
-| `GET /api/days/{data}/export.csv`, `GET /api/months/{miesiąc}/export.csv` | Eksport posiłków |
-| `GET /api/suunto/{activity\|sleep\|workouts}` | Dane z zegarka |
-| `GET /api/tracking/export`, `GET /api/tracking/export-weekly` | Zestawienie dzienne i tygodniowe (JSON lub `?format=csv`) |
+| `GET /api/account`, `POST /api/account/sign-in`, `POST /api/account/sign-out` | The account and signing in |
+| `POST /api/demo` | Opens the demo |
+| `GET /api/connections`, `PUT` and `DELETE /api/connections/{fitatu\|suunto}` | The account's connections |
+| `GET /api/days/{date}` | One day: eaten, burned, sleep and balance |
+| `GET /api/months/{month}` | A month day by day, with averages |
+| `POST /api/months/{month}/recalculate` | Fetches the month's meals again, with progress on `/hubs/months` |
+| `GET /api/days/{date}/export.csv`, `GET /api/months/{month}/export.csv` | Meals as CSV |
+| `GET /api/tracking/export`, `GET /api/tracking/export-weekly` | Daily and weekly summary, as JSON or with `?format=csv` |
 
-Żądania zmieniające dane muszą mieć nagłówek `X-XSRF-TOKEN` z wartością ciasteczka `XSRF-TOKEN`, które ustawia `GET /api/account`.
+Requests that change something need the header `X-XSRF-TOKEN` with the value of the `XSRF-TOKEN` cookie, which `GET /api/account` sets. A request can carry at most 64 KB. Signing out ends the account's sessions in other browsers within minutes, except in the demo, which visitors share.
 
-## i18n i motyw
+### Limits
 
-- język: `bodystack.client/src/i18n.ts`, zapisywany w `localStorage` pod `bodystack.language`
-- motyw: `bodystack.client/src/providers/ThemeProvider.tsx`, zapisywany pod `bodystack.theme`
+A request over a limit gets the status 429 and a `Retry-After` header. An IPv6 address counts together with its whole /64 network.
 
-## Licencja
+| What | Limit |
+| --- | --- |
+| Requests from one address | 20 a second, and 600 at once after a quiet moment |
+| Sign-in attempts from one address | 10 a minute, and 10 in 15 minutes for the same email |
+| Sign-in attempts for one email | Every address has 3 in 15 minutes of its own. After those, all addresses share 30. Wrong passwords from elsewhere never lock the account |
+| Exports running at once | 4 for an account, 2 of them from one address. Up to 8 more wait |
+| Days in a tracking export | 366. In the demo, only the months it covers |
+| Live connections from one address | 50 |
+| Recalculations in the demo | One at a time and 6 in 5 minutes for a visitor, 3 at a time and 30 in 5 minutes for an address |
 
-Brak (do uzupełnienia).
+BodyStack is not affiliated with Fitatu or Suunto.

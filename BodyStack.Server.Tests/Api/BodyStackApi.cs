@@ -1,6 +1,8 @@
 using System.Net;
 using BodyStack.Server.Application.Connections;
 using BodyStack.Server.Domain.Accounts;
+using BodyStack.Server.Integrations.Fitatu;
+using BodyStack.Server.Integrations.Suunto;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
@@ -12,12 +14,22 @@ using Xunit;
 
 namespace BodyStack.Server.Tests.Api;
 
-/// <summary>The real app on a real database. Only the Fitatu and Suunto clients are replaced.</summary>
-public sealed class BodyStackApi(string connectionString, string keysPath) : WebApplicationFactory<Program>
+/// <summary>
+/// The real app on a real database. Only the Fitatu and Suunto clients of ordinary accounts are replaced. The demo
+/// account keeps the clients the app chooses for it.
+/// </summary>
+public sealed class BodyStackApi(string connectionString, string keysPath, TimeProvider? clock = null) : WebApplicationFactory<Program>
 {
     public const string Password = "a long test password";
 
     public FakeServices FakeServices { get; } = new();
+
+    /// <summary>Uses the app's own choice of clients for every account, with <see cref="Network"/> in place of the internet.</summary>
+    public bool UseOwnClients { get; init; }
+
+    public BlockedNetwork Network { get; } = new();
+
+    public Action<IServiceCollection>? ConfigureServices { get; init; }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -27,12 +39,21 @@ public sealed class BodyStackApi(string connectionString, string keysPath) : Web
         builder.UseSetting("ReverseProxy:TrustedNetworks:0", ReverseProxyTests.TrustedNetwork);
         builder.ConfigureTestServices(services =>
         {
-            services.Replace(ServiceDescriptor.Singleton<IServiceClientFactory>(FakeServices));
+            if (!UseOwnClients)
+            {
+                services.Replace(ServiceDescriptor.Scoped<IServiceClientFactory>(provider => new FakesForOrdinaryAccounts(
+                    ActivatorUtilities.CreateInstance<ServiceClientFactory>(provider), FakeServices)));
+            }
+
+            services.ConfigureHttpClientDefaults(http => http.AddHttpMessageHandler(Network.CreateHandler));
+            services.Replace(ServiceDescriptor.Singleton(clock ?? TimeProvider.System));
             services.AddSingleton<IStartupFilter, ClientAddressFilter>();
+            ConfigureServices?.Invoke(services);
         });
     }
 
-    public TestClient CreateTestClient() => new(this);
+    /// <param name="address">Where the client seems to connect from. Left out, it gets an address of its own.</param>
+    public TestClient CreateTestClient(string? address = null) => new(this, address: address);
 
     public async Task<Account> CreateAccountAsync(string name)
     {
@@ -63,7 +84,25 @@ public sealed class BodyStackApi(string connectionString, string keysPath) : Web
         return client;
     }
 
-    /// <summary>Gives every test client its own address, because sign-in is rate limited per address.</summary>
+    /// <summary>A visitor who has just opened the demo.</summary>
+    public async Task<TestClient> OpenDemoAsync()
+    {
+        var client = CreateTestClient();
+        await client.Http.GetAsync("/api/account");
+        Assert.Equal(HttpStatusCode.NoContent, (await client.SendAsync(HttpMethod.Post, "/api/demo")).StatusCode);
+        return client;
+    }
+
+    private sealed class FakesForOrdinaryAccounts(ServiceClientFactory own, FakeServices fakes) : IServiceClientFactory
+    {
+        public IFitatuClient CreateFitatuClient(Account account) => Choose(account).CreateFitatuClient(account);
+
+        public ISuuntoClient CreateSuuntoClient(Account account) => Choose(account).CreateSuuntoClient(account);
+
+        private IServiceClientFactory Choose(Account account) => account.IsDemo ? own : fakes;
+    }
+
+    /// <summary>Gives every test client its own address, because requests are limited per address.</summary>
     private sealed class ClientAddressFilter : IStartupFilter
     {
         public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>

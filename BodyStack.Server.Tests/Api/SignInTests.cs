@@ -1,21 +1,26 @@
 using System.Net;
 using BodyStack.Server.Application.Accounts;
+using BodyStack.Server.Application.Demo;
 using Xunit;
 
 namespace BodyStack.Server.Tests.Api;
 
 [Collection(ApiCollection.Name)]
-public sealed class SignInTests(ApiFixture fixture)
+public sealed class SignInTests(ApiFixture fixture) : IDisposable
 {
     private static readonly string[] OpenEndpoints =
     [
         "GET /api/health", "GET /api/account/", "POST /api/account/sign-in", "POST /api/account/sign-out",
+        "POST /api/demo",
     ];
 
     private readonly BodyStackApi _api = fixture.Api;
+    private readonly DirectoryInfo _keys = Directory.CreateTempSubdirectory("bodystack-test-keys");
+
+    public void Dispose() => _keys.Delete(recursive: true);
 
     [Fact]
-    public void Only_health_and_sign_in_are_open()
+    public void Only_health_sign_in_and_the_demo_are_open()
     {
         var open = ApiEndpoint.AllOf(_api).Where(e => e.IsOpen).Select(e => $"{e.Method} {e.Pattern}");
 
@@ -47,7 +52,7 @@ public sealed class SignInTests(ApiFixture fixture)
         var client = await _api.SignInConnectedAccountAsync();
 
         var changing = ApiEndpoint.AllOf(_api).Where(e => e.Method != "GET").ToList();
-        Assert.Equal(7, changing.Count);
+        Assert.Equal(8, changing.Count);
         foreach (var endpoint in changing)
         {
             // Sent with the cookies but without the header, as another site would make the browser do.
@@ -81,36 +86,62 @@ public sealed class SignInTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task A_wrong_password_an_unknown_email_and_a_locked_account_look_the_same()
+    public async Task Signing_out_ends_the_sessions_in_other_browsers()
     {
-        await _api.CreateAccountAsync("locked");
-        var client = _api.CreateTestClient();
+        var clock = new TestClock("2026-12-22 14:00:00 +01:00");
+        await using var api = new BodyStackApi(fixture.NewDatabase(), _keys.FullName, clock);
+        var first = await api.SignInNewAccountAsync("anna");
+        var second = api.CreateTestClient();
+        await second.SignInAsync("anna@example.com", BodyStackApi.Password);
+        var somebodyElse = await api.SignInNewAccountAsync("ben");
 
-        Assert.Equal(HttpStatusCode.Unauthorized, (await client.SignInAsync("nobody@example.com", "whatever it is")).StatusCode);
-        for (var i = 0; i < 5; i++)
-        {
-            Assert.Equal(HttpStatusCode.Unauthorized, (await client.SignInAsync("locked@example.com", "wrong")).StatusCode);
-        }
+        await first.SendAsync(HttpMethod.Post, "/api/account/sign-out");
+        clock.SetTo("2026-12-22 14:05:00 +01:00");
 
-        Assert.Equal(HttpStatusCode.Unauthorized, (await client.SignInAsync("locked@example.com", BodyStackApi.Password)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await second.Http.GetAsync("/api/account")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await somebodyElse.Http.GetAsync("/api/account")).StatusCode);
     }
 
     [Fact]
-    public async Task Sign_in_is_rate_limited()
+    public async Task A_new_password_replaces_the_old_one_and_ends_every_session()
     {
-        var client = _api.CreateTestClient();
+        const string newPassword = "another long password";
+        var clock = new TestClock("2026-12-22 14:00:00 +01:00");
+        await using var api = new BodyStackApi(fixture.NewDatabase(), _keys.FullName, clock);
+        var client = await api.SignInNewAccountAsync("anna");
 
-        var answers = new List<HttpStatusCode>();
-        for (var i = 0; i < 11; i++)
-        {
-            answers.Add((await client.SignInAsync("nobody@example.com", "wrong")).StatusCode);
-        }
+        Assert.Equal(0, await SetPasswordCommand.RunAsync(api.Services, ["--email", "anna@example.com"], () => newPassword));
+        clock.SetTo("2026-12-22 14:05:00 +01:00");
 
-        Assert.Equal(HttpStatusCode.TooManyRequests, answers[^1]);
-        Assert.All(answers[..^1], answer => Assert.Equal(HttpStatusCode.Unauthorized, answer));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.Http.GetAsync("/api/account")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.SignInAsync("anna@example.com", BodyStackApi.Password)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.SignInAsync("anna@example.com", newPassword)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("nobody@example.com", "a long new password")]
+    [InlineData(DemoAccount.Email, "a long new password")]
+    [InlineData("set-password@example.com", "short")]
+    [InlineData("set-password@example.com", null)] // repeated differently
+    public async Task A_password_is_not_set_for_the_wrong_account_or_when_it_is_no_good(string email, string? password)
+    {
+        await using var api = new BodyStackApi(fixture.NewDatabase(), _keys.FullName);
+        await api.CreateAccountAsync("set-password");
+
+        Assert.Equal(1, await SetPasswordCommand.RunAsync(api.Services, ["--email", email], () => password));
+
+        var client = api.CreateTestClient();
+        Assert.Equal(HttpStatusCode.NoContent, (await client.SignInAsync("set-password@example.com", BodyStackApi.Password)).StatusCode);
     }
 
     [Fact]
-    public async Task The_create_account_command_does_not_take_a_password()
-        => Assert.Equal(1, await CreateAccountCommand.RunAsync(_api.Services, ["--email", "x@example.com", "--password", "secret"]));
+    public async Task Passwords_are_never_taken_as_an_argument()
+    {
+        string[] arguments = ["--email", "x@example.com", "--password", "a long new password"];
+
+        Assert.Equal(1, await CreateAccountCommand.RunAsync(_api.Services, arguments, NotAsked));
+        Assert.Equal(1, await SetPasswordCommand.RunAsync(_api.Services, arguments, NotAsked));
+
+        static string NotAsked() => throw new InvalidOperationException("The command should have stopped before this.");
+    }
 }

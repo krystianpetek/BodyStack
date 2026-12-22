@@ -40,6 +40,10 @@ public sealed class DayReader(
     {
         var fitatuStatus = await connections.GetStatusAsync(account.Id, ConnectionService.Fitatu, cancellationToken);
         var stored = await fitatu.GetStoredAsync(account.Id, from, to, cancellationToken);
+
+        // All meals of the demo are stored already, so a day without any is simply empty.
+        var canBePending = fitatuStatus != ConnectionStatus.Disconnected && !account.IsDemo;
+
         var watch = await suunto.TryGetDataAsync(account, cancellationToken);
         var now = clock.GetUtcNow();
         var timeZone = account.GetTimeZone();
@@ -48,7 +52,7 @@ public sealed class DayReader(
         for (var date = from; date <= to; date = date.AddDays(1))
         {
             var meals = stored.GetValueOrDefault(date)?.Meals;
-            var pending = meals is null && fitatuStatus != ConnectionStatus.Disconnected;
+            var pending = meals is null && canBePending;
             days.Add(Day.Create(date, now, timeZone, meals, pending, watch));
         }
 

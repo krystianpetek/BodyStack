@@ -1,12 +1,10 @@
-using System.Text;
 using BodyStack.Server.Domain.Accounts;
 using Microsoft.AspNetCore.Identity;
 
 namespace BodyStack.Server.Application.Accounts;
 
 /// <summary>
-/// Makes an account from the command line of the server. This is the only way to make one.
-/// The password is typed in or piped through standard input, so it never ends up in the shell history or process list.
+/// Makes an account from the command line of the server. This is the only way to make one; the demo account makes itself.
 /// </summary>
 public static class CreateAccountCommand
 {
@@ -15,7 +13,7 @@ public static class CreateAccountCommand
     private const string Usage = $"Usage: {Name} --email <email> [--time-zone <IANA time zone, default {Account.DefaultTimeZoneId}>]";
 
     /// <returns>The exit code for the process.</returns>
-    public static async Task<int> RunAsync(IServiceProvider services, string[] args)
+    public static async Task<int> RunAsync(IServiceProvider services, string[] args, Func<string?> readPassword)
     {
         if (!TryReadOptions(args, out var email, out var timeZoneId))
         {
@@ -29,7 +27,7 @@ public static class CreateAccountCommand
             return 1;
         }
 
-        var password = ReadPassword();
+        var password = readPassword();
         if (password is null)
         {
             Console.Error.WriteLine("The passwords are different.");
@@ -82,40 +80,5 @@ public static class CreateAccountCommand
         }
 
         return email.Length > 0;
-    }
-
-    private static string? ReadPassword()
-    {
-        if (Console.IsInputRedirected)
-        {
-            return Console.In.ReadLine() ?? "";
-        }
-
-        var password = Prompt("Password: ");
-        return Prompt("Repeat the password: ") == password ? password : null;
-    }
-
-    private static string Prompt(string label)
-    {
-        Console.Write(label);
-        var typed = new StringBuilder();
-        while (true)
-        {
-            var key = Console.ReadKey(intercept: true);
-            if (key.Key == ConsoleKey.Enter)
-            {
-                Console.WriteLine();
-                return typed.ToString();
-            }
-
-            if (key.Key == ConsoleKey.Backspace)
-            {
-                typed.Length = Math.Max(0, typed.Length - 1);
-            }
-            else if (key.KeyChar != '\0')
-            {
-                typed.Append(key.KeyChar);
-            }
-        }
     }
 }
