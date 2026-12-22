@@ -57,14 +57,14 @@ make_release() {
   (cd "$target" && sha256sum image.tar.gz compose.yml deploy.sh INSTRUKCJA.md release.conf migrations > SHA256SUMS)
 }
 
-# An app that changes the database like a real migration would: the older version cannot read the result.
+# An app that changes the database before it starts, like a real migration.
 migrating() {
   cat << DOCKERFILE
 USER root
 RUN apk add --no-cache postgresql16-client
 RUN printf '%s\n' '#!/bin/sh' \
   'export PGHOST=db PGUSER=bodystack PGDATABASE=bodystack PGPASSWORD="\${ConnectionStrings__Default##*Password=}"' \
-  'psql -v ON_ERROR_STOP=1 -c "ALTER TABLE \"EatenDays\" RENAME TO \"RenamedDays\"; INSERT INTO \"__EFMigrationsHistory\" VALUES ('"'"'$1'"'"', '"'"'10'"'"')"' \
+  'psql -v ON_ERROR_STOP=1 -c "CREATE TABLE added_by_test (); INSERT INTO \"__EFMigrationsHistory\" VALUES ('"'"'$1'"'"', '"'"'10'"'"')"' \
   '$2' > /start.sh && chmod +x /start.sh
 USER 1654
 ENTRYPOINT ["/start.sh"]
@@ -146,7 +146,7 @@ expect "is the demo" "$(demo "https://$HOST/api/account")" '"isDemo":true'
 month=$(date -d "$(date +%Y-%m-15) -1 month" +%Y-%m)
 expect "has complete days" "$(demo "https://$HOST/api/months/$month")" '"state":"complete"'
 hub="https://$HOST/hubs/months"
-hub=$hub?id=$(demo_post "$hub/negotiate?negotiateVersion=1" | jq -r .connectionToken)
+hub="$hub?id=$(demo_post "$hub/negotiate?negotiateVersion=1" | jq -r .connectionToken)"
 timeout 40 curl -sN -b ~/test/demo -H 'Accept: text/event-stream' "$hub" > ~/test/progress &
 sleep 1
 demo_post -o /dev/null --data-binary $'{"protocol":"json","version":1}\x1e' "$hub"
@@ -166,6 +166,7 @@ expect "backup made" "$(ls ~/bodystack/backups)" "przed-same-schema.dump"
 
 headline "Restart"
 python3 ~/test/fitatu.py &
+until curl -s -o /dev/null http://127.0.0.1:9000; do sleep 0.5; done
 expect "connecting Fitatu" "$(connect_fitatu)" 204
 expect_connection
 sudo docker restart bodystack-prod-db-1 bodystack-prod-app-1 > /dev/null
@@ -186,7 +187,7 @@ expect "exit code" "$status" 1
 expect "database restored" "$output" "Przywracam bazę danych"
 expect "says so" "$output" "Działa z powrotem wersja same-schema"
 expect "went back" "$(running_version)" "bodystack-app:same-schema healthy"
-expect "old table is back" "$(database "SELECT to_regclass('\"EatenDays\"')")" EatenDays
+expect "the change in the database is gone" "$(database "SELECT to_regclass('added_by_test') IS NULL")" t
 expect "still signed in" "$(account)" "$email"
 expect_connection
 
@@ -214,6 +215,7 @@ headline "Update that changes the database, then going back"
 deploy migrated < /dev/null
 expect "exit code" "$status" 0
 expect "running" "$(running_version)" "bodystack-app:migrated healthy"
+expect "the database is changed" "$(database "SELECT to_regclass('added_by_test') IS NOT NULL")" t
 deploy same-schema < /dev/null
 expect "an older package is refused" "$output" "Baza danych jest nowsza"
 expect "nothing changed" "$(running_version)" "bodystack-app:migrated healthy"
@@ -222,7 +224,7 @@ expect "without TAK nothing changes" "$(running_version)" "bodystack-app:migrate
 deploy migrated rollback <<< "TAK"
 expect "exit code" "$status" 0
 expect "went back" "$(running_version)" "bodystack-app:same-schema healthy"
-expect "old table is back" "$(database "SELECT to_regclass('\"EatenDays\"')")" EatenDays
+expect "the change in the database is gone" "$(database "SELECT to_regclass('added_by_test') IS NULL")" t
 expect "still signed in" "$(account)" "$email"
 expect_connection
 deploy migrated rollback < /dev/null
