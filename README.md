@@ -19,6 +19,7 @@ Pojęcia używane w kodzie opisuje [GLOSSARY.md](GLOSSARY.md), a ważniejsze dec
   - `Api/` – endpointy, `Application/` – przypadki użycia, `Domain/` – obliczenia, `Integrations/` – klienci Fitatu i Suunto, `Infrastructure/` – baza, szyfrowanie, zadania w tle
 - `BodyStack.Server.Tests/` – testy backendu
 - `bodystack.client/` – aplikacja SPA (dashboard + landing)
+- `deploy/` – paczka wdrożeniowa i jej test
 
 ## Uruchomienie (dev)
 
@@ -76,6 +77,10 @@ npm run build
 ```
 
 Testy API potrzebują PostgreSQL. Same uruchamiają tymczasową bazę w Dockerze i usuwają ją po sobie, więc wystarczy, że Docker działa. Te same kroki wykonuje GitHub Actions dla każdego pull requesta i na `main`.
+
+## Wdrożenie
+
+Wydanie buduje `deploy/build-release.sh`, a na serwerze instaluje je `deploy.sh` z paczki. Szczegóły są w [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Konfiguracja
 

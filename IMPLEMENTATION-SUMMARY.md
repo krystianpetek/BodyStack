@@ -214,7 +214,7 @@ For questions about:
 - **Exceptions**: See docs/EXCEPTIONS.md
 - **SignalR**: See docs/SIGNALR-ISOLATION.md
 - **Queries**: See docs/QUERY-OPTIMIZATION.md
-- **Deployment**: See docs/DEPLOYMENT-CHECKLIST.md
+- **Deployment**: See docs/DEPLOYMENT.md
 
 ---
 
