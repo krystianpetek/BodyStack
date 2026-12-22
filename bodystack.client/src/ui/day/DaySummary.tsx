@@ -1,4 +1,4 @@
-import type { Connection, DayView } from '../contract'
+import type { Connection, DayView } from '../../api/contract'
 import { clockTime } from '../shared/dates'
 import { Facts, type Fact } from '../shared/Facts'
 import { useTexts } from '../texts'

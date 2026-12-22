@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import type { Connection, DayView } from '../contract'
+import type { Connection, DayView } from '../../api/contract'
 import { dayBlocks } from './dayBlocks'
 import styles from './DayPicture.module.css'
 import { DayStacks } from './DayStacks'

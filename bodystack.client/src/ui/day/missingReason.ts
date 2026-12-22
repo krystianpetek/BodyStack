@@ -1,4 +1,4 @@
-import type { Connection, ConnectionStatus, MissingSide, Service } from '../contract'
+import type { Connection, ConnectionStatus, MissingSide, Service } from '../../api/contract'
 
 /**
  * Why a side of the day is missing: the connection is broken,

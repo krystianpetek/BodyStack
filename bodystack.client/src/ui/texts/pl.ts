@@ -28,6 +28,7 @@ export const pl = {
   landing: {
     title: 'Posiłki i ruch na jednej skali',
     lead: 'BodyStack bierze jedzenie z Fitatu, a treningi i sen z Suunto. Pokazuje, ile energii weszło i ile wyszło.',
+    openDay: 'Przejdź do swojego dnia',
     openDemo: 'Otwórz demo',
     openingDemo: 'Otwieranie demo…',
     signIn: 'Zaloguj się',
@@ -203,6 +204,8 @@ export const pl = {
     downloadCsv: 'Pobierz CSV',
     empty: 'W tym miesiącu nie ma jeszcze danych',
     emptyHelp: 'Połącz Fitatu i Suunto, a potem przelicz miesiąc.',
+    emptyDemoHelp: 'Demo pokazuje tylko ostatnie miesiące.',
+    openCurrent: 'Otwórz bieżący miesiąc',
     averageOf: 'Pełne dni w średniej',
     highest: 'Najwięcej, {{date}}',
     lowest: 'Najmniej, {{date}}',
@@ -226,7 +229,9 @@ export const pl = {
   },
   signIn: {
     title: 'Zaloguj się',
-    help: 'Konta zakłada właściciel BodyStack. Bez konta możesz obejrzeć demo.',
+    help: 'Konta zakłada właściciel BodyStack.',
+    returning: 'Zaloguj się, żeby wrócić do otwartej strony.',
+    noAccount: 'Bez konta możesz obejrzeć demo.',
     email: 'E-mail',
     password: 'Hasło',
     submit: 'Zaloguj się',
@@ -262,6 +267,11 @@ export const pl = {
     passwordRequired: 'Wpisz hasło Fitatu.',
     tokenRequired: 'Wklej token Suunto.',
   },
+  notFound: {
+    title: 'Nie ma takiej strony',
+    help: 'Adres jest niepełny albo strona została przeniesiona.',
+    today: 'Otwórz dzisiejszy dzień',
+  },
   problems: {
     unknown: {
       title: 'Coś poszło nie tak',
@@ -282,6 +292,14 @@ export const pl = {
     too_many_attempts: {
       title: 'Za dużo prób logowania',
       help: 'Odczekaj kilka minut i spróbuj ponownie.',
+    },
+    invalid_request: {
+      title: 'Te dane mają zły format',
+      help: 'Sprawdź, czy są kompletne, i spróbuj ponownie.',
+    },
+    month_partly_recalculated: {
+      title: 'Nie wszystkie dni udało się przeliczyć',
+      help: 'Fitatu nie odpowiedziało przy części dni. Przelicz miesiąc jeszcze raz za kilka minut.',
     },
     connection_rejected: {
       title: 'Nie udało się połączyć',

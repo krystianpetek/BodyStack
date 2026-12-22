@@ -1,4 +1,4 @@
-import type { MissingSide, Workout } from '../contract'
+import type { MissingSide, Workout } from '../../api/contract'
 import type { MissingReason } from '../day/missingReason'
 
 /**

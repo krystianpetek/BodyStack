@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { MonthView } from '../contract'
+import type { MonthView } from '../../api/contract'
 import { month, months } from '../preview/fixtures'
 import type { Language } from '../texts/format'
 import { monthSentence } from './monthSentence'

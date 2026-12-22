@@ -1,4 +1,4 @@
-import type { Workout } from '../contract'
+import type { Workout } from '../../api/contract'
 import type { Wording } from './wording'
 
 const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']

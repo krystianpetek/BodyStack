@@ -1,8 +1,8 @@
 import { Link } from 'react-router-dom'
-import type { Problem } from '../contract'
+import type { Problem } from '../../api/contract'
 import { DayPicture } from '../day/DayPicture'
 import { DaySentence } from '../day/DaySentence'
-import { paths, repositoryUrl } from '../paths'
+import { paths, repositoryUrl } from '../../app/paths'
 import { BusyButton } from '../shared/BusyButton'
 import { ProblemMessage } from '../shared/ProblemMessage'
 import { Settings } from '../shared/Settings'
@@ -10,17 +10,18 @@ import shared from '../shared/shared.module.css'
 import { useStoredView } from '../shared/useStoredView'
 import { ViewSwitch } from '../shared/ViewSwitch'
 import { useTexts } from '../texts'
-import '../theme.css'
 import { exampleDay } from './exampleDay'
 import styles from './LandingPage.module.css'
 
 interface Props {
+  /** Signed in to an account other than the demo. */
+  hasOwnAccount?: boolean
   onOpenDemo: () => void
   isOpeningDemo?: boolean
   demoProblem?: Problem | null
 }
 
-export function LandingPage({ onOpenDemo, isOpeningDemo = false, demoProblem = null }: Props) {
+export function LandingPage({ hasOwnAccount = false, onOpenDemo, isOpeningDemo = false, demoProblem = null }: Props) {
   const { t } = useTexts()
   const [view, setView] = useStoredView('landing', 'sentence')
 
@@ -36,12 +37,20 @@ export function LandingPage({ onOpenDemo, isOpeningDemo = false, demoProblem = n
           <h1 className={styles.title}>{t('landing.title')}</h1>
           <p className={styles.lead}>{t('landing.lead')}</p>
           <div className={shared.actions}>
-            <BusyButton isBusy={isOpeningDemo} busyText={t('landing.openingDemo')} onClick={onOpenDemo}>
-              {t('landing.openDemo')}
-            </BusyButton>
-            <Link className={shared.secondary} to={paths.signIn}>
-              {t('landing.signIn')}
-            </Link>
+            {hasOwnAccount ? (
+              <Link className={shared.primary} to={paths.days}>
+                {t('landing.openDay')}
+              </Link>
+            ) : (
+              <>
+                <BusyButton isBusy={isOpeningDemo} busyText={t('landing.openingDemo')} onClick={onOpenDemo}>
+                  {t('landing.openDemo')}
+                </BusyButton>
+                <Link className={shared.secondary} to={paths.signIn}>
+                  {t('landing.signIn')}
+                </Link>
+              </>
+            )}
           </div>
           {demoProblem ? (
             <div className={styles.problem}>

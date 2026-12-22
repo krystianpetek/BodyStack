@@ -1,4 +1,4 @@
-import type { Burned, DayView, Eaten, Meal, MonthDay, MonthView, Workout } from '../contract'
+import type { Burned, DayView, Eaten, Meal, MonthDay, MonthView, Workout } from '../../api/contract'
 import { addDays } from '../shared/dates'
 
 /** Made-up data for the preview page and the tests. None of it comes from a real person. */

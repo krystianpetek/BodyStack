@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import type { DayView, Meal, Workout } from '../contract'
+import type { DayView, Meal, Workout } from '../../api/contract'
 import { addDays, clockTime } from '../shared/dates'
 import { Facts, type Fact } from '../shared/Facts'
 import { useTexts } from '../texts'

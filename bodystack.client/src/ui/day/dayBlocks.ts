@@ -1,4 +1,4 @@
-import type { Burned, Eaten, Meal, Workout } from '../contract'
+import type { Burned, Eaten, Meal, Workout } from '../../api/contract'
 
 export type BlockSource =
   | { kind: 'meal'; meal: Meal }

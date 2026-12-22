@@ -1,4 +1,4 @@
-import type { MonthDay, MonthView } from '../contract'
+import type { MonthDay, MonthView } from '../../api/contract'
 
 /** A month is finished when none of its days is today or later. */
 export function isMonthFinished({ days }: MonthView): boolean {

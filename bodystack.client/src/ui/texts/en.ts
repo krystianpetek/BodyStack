@@ -30,6 +30,7 @@ export const en: Texts = {
   landing: {
     title: 'Food and movement on one scale',
     lead: 'BodyStack takes your meals from Fitatu and your workouts and sleep from Suunto, then shows how much energy came in and how much went out.',
+    openDay: 'Go to your day',
     openDemo: 'Open the demo',
     openingDemo: 'Opening the demo…',
     signIn: 'Sign in',
@@ -205,6 +206,8 @@ export const en: Texts = {
     downloadCsv: 'Download CSV',
     empty: 'There is no data for this month yet',
     emptyHelp: 'Connect Fitatu and Suunto, then recalculate the month.',
+    emptyDemoHelp: 'The demo only covers the last few months.',
+    openCurrent: 'Open the current month',
     averageOf: 'Complete days in the average',
     highest: 'Highest, {{date}}',
     lowest: 'Lowest, {{date}}',
@@ -228,7 +231,9 @@ export const en: Texts = {
   },
   signIn: {
     title: 'Sign in',
-    help: 'Accounts are created by the owner of BodyStack. You can explore the demo without one.',
+    help: 'Accounts are created by the owner of BodyStack.',
+    returning: 'Sign in to go back to the page you had open.',
+    noAccount: 'No account? You can still explore the demo.',
     email: 'Email',
     password: 'Password',
     submit: 'Sign in',
@@ -264,6 +269,11 @@ export const en: Texts = {
     passwordRequired: 'Enter your Fitatu password.',
     tokenRequired: 'Paste your Suunto token.',
   },
+  notFound: {
+    title: 'There is no such page',
+    help: 'The address is incomplete, or the page has moved.',
+    today: 'Open today',
+  },
   problems: {
     unknown: {
       title: 'Something went wrong',
@@ -284,6 +294,14 @@ export const en: Texts = {
     too_many_attempts: {
       title: 'Too many sign-in attempts',
       help: 'Wait a few minutes and try again.',
+    },
+    invalid_request: {
+      title: 'Those details do not look right',
+      help: 'Check that they are complete and try again.',
+    },
+    month_partly_recalculated: {
+      title: 'Some days could not be recalculated',
+      help: 'Fitatu did not respond for some of them. Recalculate the month again in a few minutes.',
     },
     connection_rejected: {
       title: 'Could not connect',

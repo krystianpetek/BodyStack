@@ -1,4 +1,4 @@
-import type { Meal, Workout } from '../contract'
+import type { Meal, Workout } from '../../api/contract'
 import { useTexts } from '../texts'
 import type { BlockSource } from './dayBlocks'
 

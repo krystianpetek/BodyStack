@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
-import type { Problem } from '../contract'
-import { paths } from '../paths'
+import type { Problem } from '../../api/contract'
+import { paths } from '../../app/paths'
 import { useTexts } from '../texts'
 import { pl } from '../texts/pl'
 import styles from './shared.module.css'

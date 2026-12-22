@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Connection, DayView } from '../contract'
+import type { Connection, DayView } from '../../api/contract'
 import { burned, day, days, workout } from '../preview/fixtures'
 import type { Language } from '../texts/format'
 import { daySentence } from './daySentence'

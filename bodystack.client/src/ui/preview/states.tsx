@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react'
 import { ConnectionsPage, type ConnectionRequest } from '../account/ConnectionsPage'
 import { SignInPage } from '../account/SignInPage'
-import type { Account, Connection, ConnectionStatus, DayView, MonthView, Problem } from '../contract'
+import type { Account, Connection, ConnectionStatus, DayView, MonthView, Problem } from '../../api/contract'
 import { DayPage } from '../day/DayPage'
 import { LandingPage } from '../landing/LandingPage'
 import type { MonthActionsProps } from '../month/MonthActions'
@@ -11,8 +11,8 @@ import type { Loadable } from '../shared/loadable'
 import { days, months } from './fixtures'
 
 const ignore = () => {}
-const demo: Account = { email: 'demo@example.com', isDemo: true }
-const person: Account = { email: 'ola@example.com', isDemo: false }
+const demo: Account = { email: 'demo@example.com', isDemo: true, today: '2026-12-22' }
+const person: Account = { email: 'ola@example.com', isDemo: false, today: '2026-12-22' }
 
 function ready<T>(data: T): Loadable<T> {
   return { status: 'ready', data }
@@ -78,7 +78,7 @@ function progress(done: number, total: number, error: string | null = null) {
 }
 
 function signIn(isSending: boolean, problem: Problem | null = null) {
-  return inApp(<SignInPage onSignIn={ignore} isSending={isSending} problem={problem} />, null)
+  return inApp(<SignInPage onSignIn={ignore} isSending={isSending} problem={problem} onOpenDemo={ignore} />, null)
 }
 
 function connectionsState(loaded: Loadable<Connection[]>, request: ConnectionRequest | null = null) {
@@ -146,6 +146,7 @@ export const states: Record<string, ReactElement> = {
   'month-loading': monthWithout({ status: 'loading' }),
   'month-unknown-error': monthWithout(failed('something_new')),
 
+  'landing-signed-in': <LandingPage hasOwnAccount onOpenDemo={ignore} />,
   'sign-in': signIn(false),
   'sign-in-sending': signIn(true),
   'sign-in-rejected': signIn(false, { code: 'invalid_credentials' }),

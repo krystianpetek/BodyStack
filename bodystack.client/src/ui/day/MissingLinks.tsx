@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
-import type { Connection, DayView } from '../contract'
-import { paths } from '../paths'
+import type { Connection, DayView } from '../../api/contract'
+import { paths } from '../../app/paths'
 import shared from '../shared/shared.module.css'
 import { useTexts } from '../texts'
 import { missingReason, serviceOf } from './missingReason'

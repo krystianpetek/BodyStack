@@ -1,0 +1,37 @@
+import { useMutation } from '@tanstack/react-query'
+import { Navigate, Outlet, useLocation } from 'react-router-dom'
+import { signOut } from '../api/bodyStackApi'
+import { problemOf } from '../api/client'
+import { AppShell } from '../ui/shared/AppShell'
+import { ProblemMessage } from '../ui/shared/ProblemMessage'
+import { paths } from './paths'
+import { useAccount } from './queries'
+import type { SignInState } from './SignInScreen'
+
+/** Lets only signed-in people and demo visitors through, and gives the screens their account. */
+export function SignedInLayout() {
+  const { pathname } = useLocation()
+  const { data: account, error, refetch } = useAccount()
+  const signingOut = useMutation({
+    mutationFn: signOut,
+    // Loading the page anew leaves nothing of the account in memory.
+    onSuccess: () => window.location.assign(paths.home),
+  })
+
+  if (account === null) {
+    return <Navigate to={paths.signIn} replace state={{ returnTo: pathname } satisfies SignInState} />
+  }
+  if (account === undefined) {
+    return (
+      <AppShell account={null}>
+        {error ? <ProblemMessage problem={problemOf(error)} onRetry={() => void refetch()} /> : null}
+      </AppShell>
+    )
+  }
+  return (
+    <AppShell account={account} onSignOut={() => signingOut.mutate()}>
+      {signingOut.error ? <ProblemMessage problem={problemOf(signingOut.error)} /> : null}
+      <Outlet context={account} />
+    </AppShell>
+  )
+}

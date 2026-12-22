@@ -1,6 +1,6 @@
 import { fireEvent, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import type { ConnectionStatus } from '../contract'
+import type { ConnectionStatus } from '../../api/contract'
 import { renderUi } from '../test/renderUi'
 import { ConnectionsPage, type ConnectionRequest } from './ConnectionsPage'
 import { SignInPage } from './SignInPage'

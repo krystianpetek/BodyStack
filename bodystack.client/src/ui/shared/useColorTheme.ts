@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import { readStored, store } from './storage'
 
 export type ColorTheme = 'light' | 'dark'
@@ -13,6 +13,11 @@ function subscribeToSystem(onChange: () => void) {
   return () => query.removeEventListener('change', onChange)
 }
 
+/** Run before the first render, so the page does not flash in the other theme. */
+export function applyChosenTheme(chosen = readStored(storageKey, themes)) {
+  if (chosen) document.documentElement.dataset.theme = chosen
+}
+
 /** Follows the system theme until the person chooses one. */
 export function useColorTheme() {
   const [chosen, setChosen] = useState<ColorTheme | null>(() => readStored(storageKey, themes))
@@ -21,16 +26,13 @@ export function useColorTheme() {
     () => window.matchMedia(systemDark).matches,
   )
 
-  useEffect(() => {
-    if (chosen) document.documentElement.dataset.theme = chosen
-  }, [chosen])
-
   const theme: ColorTheme = chosen ?? (systemIsDark ? 'dark' : 'light')
 
   const toggleTheme = () => {
     const next = theme === 'dark' ? 'light' : 'dark'
     setChosen(next)
     store(storageKey, next)
+    applyChosenTheme(next)
   }
 
   return { theme, toggleTheme }

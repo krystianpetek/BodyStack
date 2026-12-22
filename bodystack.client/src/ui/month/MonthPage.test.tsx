@@ -1,6 +1,6 @@
 import { fireEvent, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { MonthView } from '../contract'
+import type { MonthView } from '../../api/contract'
 import { months } from '../preview/fixtures'
 import { renderUi } from '../test/renderUi'
 import type { MonthActionsProps } from './MonthActions'

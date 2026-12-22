@@ -1,5 +1,5 @@
-import type { Connection, DayView } from '../contract'
-import { paths } from '../paths'
+import type { Connection, DayView } from '../../api/contract'
+import { paths } from '../../app/paths'
 import { addDays } from '../shared/dates'
 import type { Loadable } from '../shared/loadable'
 import { PageHeading } from '../shared/PageHeading'

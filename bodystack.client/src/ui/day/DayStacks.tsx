@@ -1,5 +1,5 @@
 import { useId, type CSSProperties, type ReactNode } from 'react'
-import type { Connection, DayView, MissingSide } from '../contract'
+import type { Connection, DayView, MissingSide } from '../../api/contract'
 import shared from '../shared/shared.module.css'
 import { useTexts } from '../texts'
 import { burnedBlocks, eatenBlocks, type Block } from './dayBlocks'

@@ -1,4 +1,4 @@
-import type { Burned, Connection, DayView, Eaten } from '../contract'
+import type { Burned, Connection, DayView, Eaten } from '../../api/contract'
 import { daySentence } from '../sentences/daySentence'
 import { Facts, type Fact } from '../shared/Facts'
 import { SentenceView } from '../shared/SentenceView'

@@ -1,4 +1,4 @@
-import type { MonthView } from '../contract'
+import type { MonthView } from '../../api/contract'
 import { isMonthFinished, monthBalance } from '../month/monthSummary'
 import { parseDate } from '../shared/dates'
 import { createFormat, type Language } from '../texts/format'

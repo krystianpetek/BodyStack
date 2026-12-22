@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
-import type { MonthView } from '../contract'
-import { paths } from '../paths'
+import type { MonthView } from '../../api/contract'
+import { paths } from '../../app/paths'
 import { monthSentence } from '../sentences/monthSentence'
 import { addMonths } from '../shared/dates'
 import { Facts, type Fact } from '../shared/Facts'
@@ -22,9 +22,10 @@ interface Props extends MonthActionsProps {
   view: Loadable<MonthView>
   /** The last month that can be opened, usually the current one. */
   lastMonth?: string
+  isDemo?: boolean
 }
 
-export function MonthPage({ month, view: loadable, lastMonth, ...actions }: Props) {
+export function MonthPage({ month, view: loadable, lastMonth, isDemo = false, ...actions }: Props) {
   const { t, format } = useTexts()
   const [view, setView] = useStoredView('app', 'picture')
   const isLast = lastMonth !== undefined && month >= lastMonth
@@ -50,7 +51,7 @@ export function MonthPage({ month, view: loadable, lastMonth, ...actions }: Prop
       ) : null}
       {loadable.status === 'ready' ? (
         <>
-          {hasNoData(loadable.data) ? <EmptyMonth /> : null}
+          {hasNoData(loadable.data) ? <EmptyMonth isDemo={isDemo} /> : null}
           {!hasNoData(loadable.data) && view === 'picture' ? <MonthPicture view={loadable.data} /> : null}
           {!hasNoData(loadable.data) && view === 'sentence' ? <MonthSentence view={loadable.data} /> : null}
           <MonthActions {...actions} />
@@ -60,15 +61,15 @@ export function MonthPage({ month, view: loadable, lastMonth, ...actions }: Prop
   )
 }
 
-function EmptyMonth() {
+function EmptyMonth({ isDemo }: { isDemo: boolean }) {
   const { t } = useTexts()
 
   return (
     <div className={styles.empty}>
       <h2 className={styles.result}>{t('month.empty')}</h2>
-      <p>{t('month.emptyHelp')}</p>
-      <Link className={shared.secondary} to={paths.connections}>
-        {t('problems.openConnections')}
+      <p>{t(isDemo ? 'month.emptyDemoHelp' : 'month.emptyHelp')}</p>
+      <Link className={shared.secondary} to={isDemo ? paths.months : paths.connections}>
+        {t(isDemo ? 'month.openCurrent' : 'problems.openConnections')}
       </Link>
     </div>
   )

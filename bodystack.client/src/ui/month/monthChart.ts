@@ -1,4 +1,4 @@
-import type { MonthDay } from '../contract'
+import type { MonthDay } from '../../api/contract'
 import { kindOf, type MonthDayKind } from './monthSummary'
 
 /** Keeps a month of tiny balances from looking dramatic. */

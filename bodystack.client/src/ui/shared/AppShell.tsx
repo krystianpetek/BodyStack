@@ -1,16 +1,15 @@
 import type { ReactNode } from 'react'
 import { Link, NavLink } from 'react-router-dom'
-import type { Account } from '../contract'
-import { paths } from '../paths'
+import type { Account } from '../../api/contract'
+import { paths } from '../../app/paths'
 import { useTexts } from '../texts'
-import '../theme.css'
 import styles from './AppShell.module.css'
 import { Settings } from './Settings'
 
 interface Props {
   /** Null when nobody is signed in. */
   account: Account | null
-  onSignOut: () => void
+  onSignOut?: () => void
   children: ReactNode
 }
 

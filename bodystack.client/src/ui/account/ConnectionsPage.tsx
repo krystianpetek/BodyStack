@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { Connection, ConnectionStatus, Problem, Service } from '../contract'
+import type { Connection, ConnectionStatus, Problem, Service } from '../../api/contract'
 import { BusyButton } from '../shared/BusyButton'
 import type { Loadable } from '../shared/loadable'
 import { ProblemMessage } from '../shared/ProblemMessage'

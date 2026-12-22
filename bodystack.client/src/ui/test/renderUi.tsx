@@ -1,24 +1,14 @@
 import { render } from '@testing-library/react'
-import { createInstance } from 'i18next'
 import type { ReactElement } from 'react'
-import { I18nextProvider, initReactI18next } from 'react-i18next'
+import { I18nextProvider } from 'react-i18next'
 import { MemoryRouter } from 'react-router-dom'
-import { registerTexts } from '../texts'
+import { createTexts } from '../texts'
 import type { Language } from '../texts/format'
 
 /** Renders with texts and a router, the way the app will. */
 export function renderUi(ui: ReactElement, language: Language = 'pl') {
-  const i18n = createInstance()
-  void i18n.use(initReactI18next).init({
-    lng: language,
-    resources: {},
-    initAsync: false,
-    interpolation: { escapeValue: false },
-  })
-  registerTexts(i18n)
-
   return render(
-    <I18nextProvider i18n={i18n}>
+    <I18nextProvider i18n={createTexts(language)}>
       <MemoryRouter>{ui}</MemoryRouter>
     </I18nextProvider>,
   )

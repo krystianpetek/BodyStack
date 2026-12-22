@@ -1,6 +1,6 @@
 import { fireEvent, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { DayView } from '../contract'
+import type { DayView } from '../../api/contract'
 import { days } from '../preview/fixtures'
 import { renderUi } from '../test/renderUi'
 import { DayPage } from './DayPage'

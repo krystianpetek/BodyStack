@@ -1,4 +1,4 @@
-import type { DayView } from '../contract'
+import type { DayView } from '../../api/contract'
 
 /** A made-up day for the landing page, so it works without the server. */
 export const exampleDay: DayView = {

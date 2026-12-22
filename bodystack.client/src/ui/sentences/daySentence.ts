@@ -1,4 +1,4 @@
-import type { Connection, DayView, Workout } from '../contract'
+import type { Connection, DayView, Workout } from '../../api/contract'
 import { missingReason } from '../day/missingReason'
 import { clockTime, parseDate } from '../shared/dates'
 import { createFormat, type Format, type Language } from '../texts/format'
