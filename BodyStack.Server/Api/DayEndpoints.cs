@@ -9,10 +9,6 @@ namespace BodyStack.Server.Api;
 
 public static class DayEndpoints
 {
-    public sealed record MonthMealsResponse(IReadOnlyList<DayMealsResponse> Days);
-
-    public sealed record DayMealsResponse(DateOnly Date, EatenDayStatus Status, Nutrients? Totals);
-
     public static void MapDayEndpoints(this IEndpointRouteBuilder api)
     {
         api.MapGet("/days/{date}", async (
@@ -36,21 +32,6 @@ public static class DayEndpoints
             var account = await current.GetAsync();
             var (range, _) = await days.ReadRangeAsync(account, month.Value.FirstDay, month.Value.LastDay, cancellationToken);
             return MonthView.From(month.Value, range);
-        });
-
-        // How fetching each day went, with the nutrients of the days that were fetched.
-        api.MapGet("/months/{month}/meals", async (
-            RouteMonth month, CurrentAccount current, FitatuMeals fitatu, CancellationToken cancellationToken) =>
-        {
-            var account = await current.GetAsync();
-            var stored = await fitatu.GetStoredAsync(account.Id, month.Value.FirstDay, month.Value.LastDay, cancellationToken);
-            return new MonthMealsResponse(stored.Values
-                .OrderBy(day => day.Date)
-                .Select(day => new DayMealsResponse(
-                    day.Date,
-                    day.Status,
-                    day.Meals is null ? null : Nutrients.Sum(day.Meals.Select(meal => meal.GetTotals()))))
-                .ToList());
         });
 
         api.MapPost("/months/{month}/recalculate", async (

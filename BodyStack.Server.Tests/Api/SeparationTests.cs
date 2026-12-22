@@ -15,11 +15,7 @@ public sealed class SeparationTests(ApiFixture fixture)
         "/api/days/{date}",
         "/api/days/{date}/export.csv",
         "/api/months/{month}",
-        "/api/months/{month}/meals",
         "/api/months/{month}/export.csv",
-        "/api/suunto/activity",
-        "/api/suunto/sleep",
-        "/api/suunto/workouts",
         "/api/tracking/export",
         "/api/tracking/export-weekly",
     ];
@@ -77,9 +73,8 @@ public sealed class SeparationTests(ApiFixture fixture)
 
         var month = await newcomer.GetJsonAsync("/api/months/2025-05");
         Assert.All(month.GetProperty("days").EnumerateArray(), d => Assert.Equal("null", d.GetProperty("eaten").GetRawText()));
-        Assert.Empty((await newcomer.GetJsonAsync("/api/months/2025-05/meals")).GetProperty("days").EnumerateArray());
 
-        foreach (var url in new[] { "/api/days/2025-05-12/export.csv", "/api/months/2025-05/export.csv", "/api/suunto/workouts" })
+        foreach (var url in new[] { "/api/days/2025-05-12/export.csv", "/api/months/2025-05/export.csv" })
         {
             Assert.Equal(HttpStatusCode.Conflict, (await newcomer.Http.GetAsync(url)).StatusCode);
         }
@@ -109,8 +104,8 @@ public sealed class SeparationTests(ApiFixture fixture)
 
         await alice.RecalculateAsync("2025-06");
 
-        Assert.Equal(30, (await alice.GetJsonAsync("/api/months/2025-06/meals")).GetProperty("days").GetArrayLength());
-        Assert.Equal(0, (await bob.GetJsonAsync("/api/months/2025-06/meals")).GetProperty("days").GetArrayLength());
+        Assert.Equal(0, await CountPendingDaysAsync(alice, "2025-06"));
+        Assert.Equal(30, await CountPendingDaysAsync(bob, "2025-06"));
         Assert.All(
             _api.FakeServices.UsedTokens.Where(used => used.AccountId == alice.AccountId),
             used => Assert.StartsWith(alice.Name, used.Token));
@@ -150,6 +145,10 @@ public sealed class SeparationTests(ApiFixture fixture)
 
         Assert.Contains("Method does not exist", error.Message);
     }
+
+    private static async Task<int> CountPendingDaysAsync(TestClient client, string month)
+        => (await client.GetJsonAsync($"/api/months/{month}")).GetProperty("days").EnumerateArray()
+            .Count(day => day.GetProperty("pending").GetBoolean());
 
     private static async Task<string> ReadAsync(TestClient client, string url)
     {

@@ -70,7 +70,6 @@ api.MapGet("/health", () => new { status = "ok" }).AllowAnonymous();
 api.MapAccountEndpoints();
 api.MapConnectionEndpoints();
 api.MapDayEndpoints();
-api.MapSuuntoEndpoints();
 api.MapTrackingEndpoints();
 api.MapFallback(() => Results.NotFound());
 

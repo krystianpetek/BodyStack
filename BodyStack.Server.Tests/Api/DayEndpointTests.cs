@@ -112,16 +112,17 @@ public sealed class DayEndpointTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Recalculating_without_service_marks_days_as_failed_and_keeps_going()
+    public async Task Recalculating_without_service_tries_every_day_and_reports_none_as_ready()
     {
         var client = await _api.SignInConnectedAccountAsync();
         _api.FakeServices.TakeDown(client.Name);
 
-        await client.RecalculateAsync("2025-02");
+        await using var updates = await client.ListenAsync();
+        await client.SendAsync(HttpMethod.Post, "/api/months/2025-02/recalculate");
+        var last = await updates.WaitUntilFinishedAsync("2025-02");
 
-        var days = (await client.GetJsonAsync("/api/months/2025-02/meals")).GetProperty("days").EnumerateArray().ToList();
-        Assert.Equal(28, days.Count);
-        Assert.All(days, d => Assert.Equal("error", d.GetProperty("status").GetString()));
+        Assert.Equal((28, 28, null), (last.Done, last.Total, last.Error));
+        Assert.Empty(updates.DaysReady);
     }
 
     [Fact]
