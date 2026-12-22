@@ -26,7 +26,7 @@ public static class AccountEndpoints
                 : Results.Unauthorized();
         });
 
-        account.MapPost("/sign-in", SignInAsync).RequireRateLimiting(SignInRateLimit);
+        account.MapPost("/sign-in", SignInAsync).RequireRateLimiting(SignInRateLimit).AllowInDemo();
 
         account.MapPost("/sign-out", async (HttpContext http, IAntiforgery antiforgery, SignInManager<Account> signIn) =>
         {
@@ -34,7 +34,7 @@ public static class AccountEndpoints
             http.User = new();
             Csrf.SendToken(http, antiforgery);
             return Results.NoContent();
-        });
+        }).AllowInDemo();
     }
 
     private static async Task<IResult> SignInAsync(
@@ -46,9 +46,9 @@ public static class AccountEndpoints
     {
         var password = request.Password ?? "";
         var account = await accounts.FindByEmailAsync(request.Email ?? "");
-        if (account is null)
+        if (account is null or { IsDemo: true })
         {
-            // Spend as long as a real check, so the response time does not reveal which emails have an account.
+            // The demo is only opened through its own endpoint. Spend as long as a real check, so the response time does not reveal which emails have an account.
             accounts.PasswordHasher.HashPassword(new Account(), password);
             return Results.Unauthorized();
         }

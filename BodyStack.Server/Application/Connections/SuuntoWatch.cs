@@ -1,6 +1,7 @@
 using BodyStack.Server.Domain.Accounts;
 using BodyStack.Server.Domain.Exceptions;
 using BodyStack.Server.Domain.Watch;
+using BodyStack.Server.Integrations.Demo;
 using Microsoft.Extensions.Caching.Memory;
 
 namespace BodyStack.Server.Application.Connections;
@@ -13,14 +14,15 @@ public sealed class SuuntoWatch(
     ConnectionStore connections,
     IServiceClientFactory clients,
     AccountLocks locks,
-    IMemoryCache cache)
+    IMemoryCache cache,
+    TimeProvider clock)
 {
     private const ConnectionService Service = ConnectionService.Suunto;
     private static readonly TimeSpan CacheTime = TimeSpan.FromMinutes(15);
 
     private sealed record CacheKey(Guid AccountId);
 
-    private sealed record CacheEntry(DateTimeOffset ConnectedAt, WatchData Data);
+    private sealed record CacheEntry(DateTimeOffset ConnectedAt, DateTimeOffset FreshUntil, WatchData Data);
 
     public async Task ConnectAsync(Account account, string token, CancellationToken cancellationToken)
     {
@@ -52,9 +54,12 @@ public sealed class SuuntoWatch(
 
         var credentials = await connections.GetCredentialsAsync(account.Id, Service, cancellationToken);
         var key = new CacheKey(account.Id);
+        var now = clock.GetUtcNow();
 
         // Data fetched through an earlier connection must not survive reconnecting.
-        if (cache.TryGetValue(key, out CacheEntry? cached) && cached!.ConnectedAt == credentials.ConnectedAt)
+        if (cache.TryGetValue(key, out CacheEntry? cached)
+            && cached!.ConnectedAt == credentials.ConnectedAt
+            && now < cached.FreshUntil)
         {
             return cached.Data;
         }
@@ -69,7 +74,10 @@ public sealed class SuuntoWatch(
             await Task.WhenAll(activity, workouts, sleep, profile);
 
             var data = new WatchData(await activity, await workouts, await sleep, await profile);
-            cache.Set(key, new CacheEntry(credentials.ConnectedAt, data), CacheTime);
+
+            // The demo costs nothing to ask again, so its current day always reaches up to now.
+            var freshUntil = account.IsDemo ? DemoStory.NextSampleAfter(now) : now + CacheTime;
+            cache.Set(key, new CacheEntry(credentials.ConnectedAt, freshUntil, data), freshUntil - now);
             return data;
         }
         catch (ServiceUnauthorizedException)
