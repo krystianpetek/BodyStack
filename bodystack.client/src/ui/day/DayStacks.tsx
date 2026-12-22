@@ -1,5 +1,7 @@
 import { useId, type CSSProperties, type ReactNode } from 'react'
 import type { Connection, DayView, MissingSide } from '../../api/contract'
+import { NumberLink } from '../explain/NumberLink'
+import type { NumberName } from '../explain/numbers'
 import { wordings } from '../sentences/sentence'
 import shared from '../shared/shared.module.css'
 import { useTexts } from '../texts'
@@ -35,6 +37,7 @@ export function DayStacks({ day, connections, selectedId, onSelect, detailsId }:
       <div className={styles.stacks}>
         {eaten ? (
           <Stack
+            name="eaten"
             total={format.number(eaten.kcal)}
             unit={wordings[language].eaten(eaten.kcal)}
             blocks={eatenBlocks(eaten)}
@@ -47,6 +50,7 @@ export function DayStacks({ day, connections, selectedId, onSelect, detailsId }:
         )}
         {burned ? (
           <Stack
+            name="burned"
             total={format.number(burned.kcal)}
             unit={wordings[language].burned(burned.kcal)}
             blocks={burnedBlocks(burned)}
@@ -66,6 +70,7 @@ export function DayStacks({ day, connections, selectedId, onSelect, detailsId }:
 }
 
 interface StackProps {
+  name: NumberName
   total: string
   unit: string
   blocks: Block[]
@@ -77,7 +82,7 @@ interface StackProps {
   detailsId: string
 }
 
-function Stack({ total, unit, blocks, shortBy, scale, selectedId, onSelect, detailsId }: StackProps) {
+function Stack({ name, total, unit, blocks, shortBy, scale, selectedId, onSelect, detailsId }: StackProps) {
   const { t, format } = useTexts()
   const { blockName } = useDayNames()
   const headingId = useId()
@@ -87,7 +92,7 @@ function Stack({ total, unit, blocks, shortBy, scale, selectedId, onSelect, deta
   return (
     <section className={styles.stack} aria-labelledby={headingId}>
       <div className={styles.column}>
-        <Total id={headingId} value={total} unit={unit} hasKcal />
+        <Total id={headingId} value={total} unit={unit} number={name} />
         {shortBy > 0 ? (
           <div className={styles.difference} style={{ height: blockHeight(shortBy, scale) }}>
             {fitsLabel(shortBy, scale) ? t('day.less', { amount: format.number(shortBy) }) : null}
@@ -175,13 +180,21 @@ interface TotalProps {
   id: string
   value: string
   unit: string
-  hasKcal?: boolean
+  /** The number to explain. Left out when there is no number. */
+  number?: NumberName
 }
 
-function Total({ id, value, unit, hasKcal = false }: TotalProps) {
+function Total({ id, value, unit, number }: TotalProps) {
   return (
     <h2 id={id} className={styles.total}>
-      {value} {hasKcal ? <span className={shared.visuallyHidden}>kcal</span> : null}{' '}
+      {number ? (
+        <NumberLink name={number}>
+          {value}
+          <span className={shared.visuallyHidden}> kcal</span>
+        </NumberLink>
+      ) : (
+        value
+      )}{' '}
       <small>{unit}</small>
     </h2>
   )

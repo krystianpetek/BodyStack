@@ -7,7 +7,7 @@ import * as api from '../api/bodyStackApi'
 import { ApiError } from '../api/client'
 import type { Account } from '../api/contract'
 import { createMonthHub } from '../api/monthHub'
-import { days, months } from '../ui/preview/fixtures'
+import { days, historyImports, months } from '../ui/preview/fixtures'
 import { stubSystemTheme } from '../ui/test/renderUi'
 import { createTexts } from '../ui/texts'
 import { App } from './App'
@@ -20,7 +20,8 @@ const person: Account = { email: 'ola@example.com', isDemo: false, today: '2026-
 const demo: Account = { email: 'demo@example.com', isDemo: true, today: '2026-12-22' }
 
 function Address() {
-  return <output data-testid="address">{useLocation().pathname}</output>
+  const { pathname, search } = useLocation()
+  return <output data-testid="address">{pathname + search}</output>
 }
 
 function openApp(address: string) {
@@ -47,6 +48,7 @@ describe('App', () => {
     vi.mocked(api.getDay).mockImplementation(async date => ({ ...days.deficit, date }))
     vi.mocked(api.getMonth).mockResolvedValue(months.usual)
     vi.mocked(api.getConnections).mockResolvedValue([])
+    vi.mocked(api.getHistoryImport).mockResolvedValue(historyImports.none)
     vi.mocked(createMonthHub).mockReturnValue({ start: async () => {}, stop: async () => {} })
   })
 
@@ -126,7 +128,7 @@ describe('App', () => {
   })
 
   describe('recalculating', () => {
-    const hub = () => vi.mocked(createMonthHub).mock.lastCall![0]
+    const hub = () => vi.mocked(createMonthHub).mock.lastCall![0] as Required<Parameters<typeof createMonthHub>[0]>
     const month = '2026-12'
 
     async function startRecalculating() {
@@ -165,6 +167,73 @@ describe('App', () => {
       await startRecalculating()
 
       expect(await screen.findByRole('alert')).toHaveTextContent('You can try again in 2 min.')
+    })
+  })
+
+  describe('explaining a number', () => {
+    it('opens from the number and gives the focus back on closing', async () => {
+      openApp('/days/2026-12-21')
+
+      fireEvent.click(await screen.findByRole('link', { name: /^3,310\s?kcal/ }))
+      expect(address()).toBe('/days/2026-12-21?number=burned')
+      expect(screen.getByRole('heading', { level: 2 })).toHaveFocus()
+      expect(document.title).toContain('Burned, Monday 21 December')
+
+      fireEvent.click(screen.getByRole('link', { name: 'The whole day' }))
+      expect(address()).toBe('/days/2026-12-21')
+      expect(screen.getByRole('link', { name: /^3,310\s?kcal/ })).toHaveFocus()
+    })
+
+    it('stays open while moving between days', async () => {
+      openApp('/days/2026-12-20?number=eaten')
+
+      fireEvent.click(await screen.findByRole('link', { name: 'Next day' }))
+
+      expect(address()).toBe('/days/2026-12-21?number=eaten')
+    })
+
+    it('stays open when the address names today', async () => {
+      openApp('/days/2026-12-22?number=eaten')
+
+      expect(await screen.findByRole('heading', { name: /The products from Fitatu add up to/ })).toBeInTheDocument()
+      expect(address()).toBe('/days?number=eaten')
+    })
+
+    it('shows the day when the address names something else', async () => {
+      openApp('/days/2026-12-21?number=steps')
+
+      expect(await screen.findByRole('link', { name: /^3,310\s?kcal/ })).toBeInTheDocument()
+    })
+  })
+
+  describe('fetching the whole history', () => {
+    const hub = () => vi.mocked(createMonthHub).mock.lastCall![0] as Required<Parameters<typeof createMonthHub>[0]>
+
+    it('starts and follows it live', async () => {
+      vi.mocked(api.getConnections).mockResolvedValue([{ service: 'suunto', status: 'connected' }])
+      openApp('/connections')
+      const start = await screen.findByRole('button', { name: 'Fetch the whole history' })
+
+      vi.mocked(api.getHistoryImport).mockResolvedValue(historyImports.running)
+      fireEvent.click(start)
+      expect(await screen.findByText('Days of this month: 12 of 31')).toBeInTheDocument()
+      expect(api.startHistoryImport).toHaveBeenCalledOnce()
+
+      act(() => hub().onHistoryProgress({ ...historyImports.running, daysDone: 13 }))
+      expect(await screen.findByText('Days of this month: 13 of 31')).toBeInTheDocument()
+
+      act(() => hub().onHistoryProgress(historyImports.finished))
+      expect(await screen.findByText('The whole history has been fetched.')).toBeInTheDocument()
+    })
+
+    it('says why it did not start', async () => {
+      vi.mocked(api.getConnections).mockResolvedValue([{ service: 'suunto', status: 'connected' }])
+      vi.mocked(api.startHistoryImport).mockRejectedValue(new ApiError({ code: 'connection_expired' }))
+      openApp('/connections')
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Fetch the whole history' }))
+
+      expect(await screen.findByText('A connection has expired')).toBeInTheDocument()
     })
   })
 })

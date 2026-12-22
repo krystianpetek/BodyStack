@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react'
 import type { DayView, Meal, Workout } from '../../api/contract'
-import { addDays, clockTime } from '../shared/dates'
+import { clockTime } from '../shared/dates'
 import { Facts, type Fact } from '../shared/Facts'
 import { useTexts } from '../texts'
+import { crossesMidnight } from './crossesMidnight'
 import type { Block } from './dayBlocks'
 import styles from './DaySummary.module.css'
 import { useDayNames } from './useDayNames'
@@ -66,16 +67,8 @@ function WorkoutDetails({ workout, date }: { workout: Workout; date: string }) {
   return (
     <>
       <Facts facts={facts} />
-      {workout.kcal === 0 ? <p>{t('details.noWorkoutKcal')}</p> : null}
+      {!workout.wholeKcal ? <p>{t('details.noWorkoutKcal')}</p> : null}
       {crossesMidnight(workout, date) ? <p>{t('details.pastMidnight')}</p> : null}
     </>
   )
-}
-
-function crossesMidnight({ startTime, durationSeconds }: Workout, date: string): boolean {
-  const startDate = startTime.slice(0, 10)
-  if (startDate !== date) return true
-  const start = new Date(`${startTime.slice(0, 16)}Z`).getTime()
-  const nextMidnight = new Date(`${addDays(date, 1)}T00:00Z`).getTime()
-  return start + durationSeconds * 1000 > nextMidnight
 }

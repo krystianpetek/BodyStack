@@ -68,6 +68,27 @@
   width: 100%;
 }
 
+.history {
+  grid-column: 1 / -1;
+}
+
+.history p {
+  max-width: 64ch;
+}
+
+.history > :has(progress) {
+  width: 100%;
+}
+
+.historyMonth {
+  font-weight: 600;
+}
+
+.historyFacts {
+  width: 100%;
+  max-width: 430px;
+}
+
 @media (max-width: 640px) {
   .services {
     grid-template-columns: minmax(0, 1fr);

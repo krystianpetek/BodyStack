@@ -7,6 +7,7 @@ import { ConnectionsPage } from '../ui/account/ConnectionsPage'
 import { useTexts } from '../ui/texts'
 import { paths } from './paths'
 import { toLoadable, useConnections } from './queries'
+import { useHistoryImport } from './useHistoryImport'
 import { usePageTitle } from './usePageTitle'
 import { useSignedInAccount } from './useSignedInAccount'
 
@@ -20,6 +21,7 @@ export function ConnectionsScreen() {
   const { isDemo } = useSignedInAccount()
   const client = useQueryClient()
   const connections = useConnections(!isDemo)
+  const history = useHistoryImport(!isDemo)
   usePageTitle(t('connections.title'))
 
   // A changed connection changes every day and month too, so everything but the account is fetched again.
@@ -33,6 +35,7 @@ export function ConnectionsScreen() {
   return (
     <ConnectionsPage
       connections={toLoadable(connections)}
+      history={history}
       request={
         change.variables
           ? {

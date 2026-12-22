@@ -1,5 +1,5 @@
 import { ApiError, getJson, request } from './client'
-import type { Account, Connection, DayView, MonthView, Service } from './contract'
+import type { Account, Connection, DayView, HistoryImport, MonthView, Service } from './contract'
 
 /** Null when nobody is signed in. Also brings the CSRF token that every change needs. */
 export async function getAccount(signal?: AbortSignal): Promise<Account | null> {
@@ -60,6 +60,19 @@ export async function connectFitatu(credentials: { username: string; password: s
 
 export async function connectSuunto(credentials: { token: string }) {
   await request('/api/connections/suunto', { method: 'PUT', body: credentials })
+}
+
+export function getHistoryImport(signal?: AbortSignal) {
+  return getJson<HistoryImport>('/api/history-import', { signal })
+}
+
+/** Starts fetching the whole history, or goes on from where it stopped. */
+export async function startHistoryImport() {
+  await request('/api/history-import', { method: 'POST' })
+}
+
+export async function stopHistoryImport() {
+  await request('/api/history-import/stop', { method: 'POST' })
 }
 
 export async function disconnect(service: Service) {
