@@ -2,7 +2,7 @@
 # Docker that runs the test.
 FROM ubuntu:24.04
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        ca-certificates curl dbus docker-compose-v2 docker.io iproute2 jq nftables nginx-light openssl python3 sudo \
+        ca-certificates curl dbus docker-compose-v2 docker.io iproute2 jq nftables nginx-light openssl python3 rsyslog sudo \
         systemd-sysv \
     && rm -rf /var/lib/apt/lists/* \
     && systemctl disable nginx && systemctl enable docker \

@@ -2,13 +2,16 @@
 # Installs and updates BodyStack on the server. The owner's guide is in INSTRUKCJA.md.
 #
 # Docker comes from a snap there, which cannot read every file, not even with sudo. So Docker never gets a path:
-# images, backups and the Compose file go through a pipe, and secrets through the environment.
+# images, backups and the Compose file go through a pipe.
+#
+# sudo writes its arguments, and every variable it is told to pass on, to the system log. So secrets and the account's
+# email go through a pipe as well.
 set -euo pipefail
 umask 077
 
 # Always "return 0", never a bare "return": inside the EXIT trap, bash would return the status from before the trap.
 
-DOCKER=(sudo "--preserve-env=POSTGRES_PASSWORD,APP_DB_PASSWORD,FITATU_API_SECRET" /snap/bin/docker)
+DOCKER=(sudo /snap/bin/docker)
 PROJECT=bodystack-prod
 LOCAL_URL=http://127.0.0.1:8013
 START_SECONDS=180
@@ -45,10 +48,22 @@ save_state() {
 
 # --- Docker ----------------------------------------------------------------------------------------------------------
 
+# The first three lines of the input are the secrets, and Docker reads the rest.
+# shellcheck disable=SC2016
+WITH_SECRETS='
+  IFS= read -r POSTGRES_PASSWORD
+  IFS= read -r APP_DB_PASSWORD
+  IFS= read -r FITATU_API_SECRET
+  export POSTGRES_PASSWORD APP_DB_PASSWORD FITATU_API_SECRET
+  exec /snap/bin/docker "$@"'
+
 compose() {
   local version=$1
   shift
-  "${DOCKER[@]}" compose --project-name "$PROJECT" --project-directory / -f - "$@" < <(cat "$VERSIONS/$version/compose.yml")
+  sudo bash -c "$WITH_SECRETS" bash compose --project-name "$PROJECT" --project-directory / -f - "$@" < <(
+    printf '%s\n' "$POSTGRES_PASSWORD" "$APP_DB_PASSWORD" "$FITATU_API_SECRET"
+    cat "$VERSIONS/$version/compose.yml"
+  )
 }
 
 container() {
@@ -119,6 +134,8 @@ check_public() {
 # The app signs in as a user that owns its own database and nothing else. Changes nothing when that is already so.
 create_app_user() {
   in_database psql -U postgres -X -q -v ON_ERROR_STOP=1 > /dev/null <<SQL
+-- A statement that fails must not end up in the log, because one of them has the password.
+SET log_min_error_statement = panic;
 SELECT 'CREATE ROLE bodystack' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'bodystack') \gexec
 ALTER ROLE bodystack LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION PASSWORD '$APP_DB_PASSWORD';
 SELECT 'CREATE DATABASE bodystack OWNER bodystack' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'bodystack') \gexec
@@ -288,7 +305,6 @@ read_secrets() {
   POSTGRES_PASSWORD='' APP_DB_PASSWORD='' FITATU_API_SECRET=''
   # shellcheck source=/dev/null
   if [[ -f $SECRETS ]]; then source "$SECRETS"; fi
-  export POSTGRES_PASSWORD APP_DB_PASSWORD FITATU_API_SECRET
 }
 
 save_secrets() {
@@ -421,9 +437,9 @@ give_password() {
   [[ ${#password} -ge 12 ]] || die "Hasło jest za krótkie. $failed"
 
   id=$(container app) || die "Aplikacja nie działa. Uruchom najpierw ./deploy.sh"
-  # Through a pipe, so the password does not show up in the list of processes.
-  printf '%s\n' "$password" |
-    "${DOCKER[@]}" exec -i "$id" dotnet BodyStack.Server.dll "$command" --email "$email" > /dev/null ||
+  # shellcheck disable=SC2016
+  printf '%s\n' "$email" "$password" |
+    "${DOCKER[@]}" exec -i "$id" sh -c 'IFS= read -r email; exec dotnet BodyStack.Server.dll "$1" --email "$email"' sh "$command" > /dev/null ||
     die "$failed Powód jest podany wyżej, po angielsku."
 }
 

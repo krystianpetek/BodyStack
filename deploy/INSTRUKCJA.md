@@ -100,7 +100,31 @@ W panelu Cloudflare wybierz swoją domenę, potem **Caching** → **Cache Rules*
 
 Zapisz przyciskiem **Deploy**.
 
-### 6. Dodaj rekord DNS
+### 6. Włącz zaporę (zalecane)
+
+Zrób to, zanim strona będzie dostępna z internetu. Gdyby ktoś kiedyś włamał się do aplikacji, zapora nie pozwoli mu przejść z niej na serwer ani do Twojej sieci domowej. Najpierw zobacz, co się zmieni. To polecenie nic nie robi:
+
+```bash
+./firewall.sh
+```
+
+Potem włącz ją:
+
+```bash
+./firewall.sh on
+```
+
+Skrypt sprawdzi, czy aplikacja nadal odpowiada i ma dostęp do internetu, a jeśli nie, sam usunie zaporę. W tym celu aplikacja raz pobierze małą stronę z cloudflare.com. Zapora włącza się sama po restarcie serwera i po restarcie usługi `nftables`, i nie zmienia reguł innych usług. Czy działa, sprawdzisz poleceniem `./firewall.sh status`.
+
+Jeśli skrypt powie, że brakuje programu `nft`, zainstaluj go poleceniem `sudo apt install nftables`.
+
+Gdyby coś przestało działać, jedno polecenie cofa wszystko i usuwa zaporę w całości:
+
+```bash
+./firewall.sh off
+```
+
+### 7. Dodaj rekord DNS
 
 Odczytaj identyfikator tunelu z linii `tunnel:`:
 
@@ -117,7 +141,7 @@ W panelu Cloudflare wybierz swoją domenę, potem **DNS** → **Records** → **
 
 W **SSL/TLS** → **Edge Certificates** sprawdź też, czy włączone jest **Always Use HTTPS**. Logowanie działa tylko przez HTTPS.
 
-### 7. Sprawdź, czy wszystko działa
+### 8. Sprawdź, czy wszystko działa
 
 ```bash
 ./deploy.sh status
@@ -128,30 +152,6 @@ Powinno pojawić się `Aplikacja odpowiada poprawnie na serwerze.` i `Adres http
 W panelu Cloudflare sprawdź też, czy reguła `BodyStack API` z kroku 5 jest włączona.
 
 Na koniec otwórz https://__HOST__ w przeglądarce, obejrzyj demo i zaloguj się na swoje konto.
-
-### 8. Włącz zaporę (opcjonalnie, ale warto)
-
-Gdyby ktoś kiedyś włamał się do aplikacji, zapora nie pozwoli mu przejść z niej na serwer ani do Twojej sieci domowej. Najpierw zobacz, co się zmieni. To polecenie nic nie robi:
-
-```bash
-./firewall.sh
-```
-
-Potem włącz ją:
-
-```bash
-./firewall.sh on
-```
-
-Skrypt sprawdzi, czy aplikacja nadal odpowiada i ma dostęp do internetu, a jeśli nie, sam usunie zaporę. W tym celu aplikacja raz pobierze małą stronę z cloudflare.com. Zapora włącza się sama po restarcie serwera i nie zmienia reguł innych usług.
-
-Jeśli skrypt powie, że brakuje programu `nft`, zainstaluj go poleceniem `sudo apt install nftables`.
-
-Zaporę usuwa w całości jedno polecenie:
-
-```bash
-./firewall.sh off
-```
 
 ## Nowe hasło
 

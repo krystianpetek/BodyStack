@@ -8,6 +8,15 @@ device=$1 # the address of another machine on the server's network
 email=owner@example.com
 password='a long test password'
 
+# Every secret and the account's email, one on each line. Only grep reads it, because sudo would log an argument.
+remember_secrets() { printf '%s\n' "$@" >> ~/test/secrets; }
+system_logs() { sudo journalctl --sync; sudo journalctl --no-pager -o cat; sudo find /var/log -type f -not -name '*.journal' -exec cat {} +; }
+expect_no_secrets_logged() {
+  system_logs > ~/test/logs
+  expect "sudo's log is readable here" "$(sudo grep -q 'COMMAND=/snap/bin/docker' /var/log/auth.log && echo yes)" yes
+  expect "no secrets in the system log after $1" "$(grep -q -a -F -f ~/test/secrets ~/test/logs && echo found || echo none)" none
+}
+
 headline() { printf '\n######## %s\n' "$*"; }
 fail() { printf '\nTEST FAILED: %s\n' "$*"; exit 1; }
 expect() { [[ $2 == *"$3"* ]] || fail "$1: expected '$3', got '$2'"; echo "ok: $1"; }

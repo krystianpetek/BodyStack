@@ -57,6 +57,10 @@ expect "the database has no way out" \
   "$(sudo docker exec bodystack-prod-db-1 sh -c 'nc -w 3 1.1.1.1 443 < /dev/null 2>&1 && echo open || echo blocked')" blocked
 expect "not root" "$(sudo docker exec bodystack-prod-app-1 id -u)" 1654
 
+( source ~/bodystack/secrets; remember_secrets "$POSTGRES_PASSWORD" "$APP_DB_PASSWORD" 'made-up $ecret' "$email" "$password" )
+expect "three secrets, two for the account" "$(wc -l < ~/test/secrets)" 5
+expect_no_secrets_logged "the first install"
+
 headline "Second run"
 deploy "$first" < /dev/null
 expect "exit code" "$status" 0
@@ -71,6 +75,8 @@ deploy "$first" create-account <<< "$email"$'\n'"$password"$'\n'"$password"
 expect "the same email again" "$status" 1
 deploy "$first" create-account <<< "x@example.com"$'\n'"short"$'\n'"short"
 expect "a short password" "$output" "za krótkie"
+
+expect_no_secrets_logged "create-account"
 
 headline "The tunnel starts working"
 start_tunnel
@@ -174,10 +180,13 @@ expect "running" "$(running_version)" "bodystack-app:same-schema healthy"
 expect "still signed in" "$(account)" "$email"
 expect "backup made" "$(ls ~/bodystack/backups)" "przed-same-schema.dump"
 
+expect_no_secrets_logged "an update"
+
 headline "A new password"
 cp ~/test/cookies ~/test/old-session
 old_password=$password
 password='another long test password'
+remember_secrets "$password"
 deploy "$first" set-password <<< "nobody@example.com"$'\n'"$password"$'\n'"$password"
 expect "an unknown account" "$status" 1
 deploy "$first" set-password <<< "$email"$'\n'"$password"$'\n'"different password"
@@ -190,6 +199,7 @@ expect "the new password works" "$(sign_in)" "204 after 0 redirects"
 cp ~/test/cookies ~/test/new-session
 expect "the old one does not" "$(password=$old_password sign_in)" "401 after"
 cp ~/test/new-session ~/test/cookies
+expect_no_secrets_logged "set-password"
 
 headline "Restart"
 start_fitatu
@@ -216,6 +226,8 @@ expect "went back" "$(running_version)" "bodystack-app:same-schema healthy"
 expect "the change in the database is gone" "$(database "SELECT to_regclass('added_by_test') IS NULL")" t
 expect "still signed in" "$(account)" "$email"
 expect_connection
+
+expect_no_secrets_logged "failed updates"
 
 headline "Update that breaks only the public address"
 ( until [[ $(running_version 2> /dev/null) == *migrated* ]]; do sleep 0.1; done; sudo nginx -c ~/test/tunnel.conf -s stop ) &
@@ -256,6 +268,8 @@ expect_connection
 deploy migrated rollback < /dev/null
 expect "a second rollback changes nothing" "$output" "Nic nie zmieniam"
 
+expect_no_secrets_logged "a rollback with a restored database"
+
 headline "Rollback without a change in the database keeps newer data"
 deploy "$first" < /dev/null
 expect "running" "$(running_version)" "bodystack-app:$first healthy"
@@ -263,6 +277,8 @@ deploy "$first" create-account <<< "later@example.com"$'\n'"$password"$'\n'"$pas
 deploy "$first" rollback < /dev/null
 expect "went back" "$(running_version)" "bodystack-app:same-schema healthy"
 expect "the later account is still there" "$(database 'SELECT "Email" FROM "Accounts"')" later@example.com
+
+expect_no_secrets_logged "a rollback"
 
 headline "The session from before the new password has ended"
 old_session() { curl -s -o /dev/null -w '%{http_code}' -b ~/test/old-session "https://$HOST/api/connections"; }
@@ -300,4 +316,19 @@ expect "the tunnel works" "$(account)" "$email"
 expect "other services reach the home network" \
   "$(sudo docker exec neighbour wget -q -T 5 -O /dev/null "http://$device" && echo open)" open
 expect "rules of other services are the same" "$(other_rules)" "$rules_before"
+# Usually nobody has started nftables on Ubuntu, so the first start is a case of its own.
+rules_loaded() { sudo nft list table inet bodystack 2>&1 | grep -c daddr || true; }
+expect "nftables has not run yet" "$(systemctl is-active nftables || true)" inactive
+for actions in start restart reload "stop start"; do
+  for action in $actions; do sudo systemctl "$action" nftables; done
+  for _ in $(seq 20); do [[ $(rules_loaded) == 1 ]] && break; sleep 0.5; done
+  expect "the rules come back after nftables: $actions" "$(rules_loaded)" 1
+  expect "and the service says so" "$(systemctl is-active bodystack-firewall.service)" active
+done
+# nftables also cleared Docker's rules, and Docker puts them back when it restarts.
+sudo systemctl restart docker
+until [[ $(running_version 2> /dev/null) == *" healthy" ]]; do sleep 1; done
+expect "the tunnel works again" "$(account)" "$email"
+expect "the internet works again" "$(reach https://www.cloudflare.com/cdn-cgi/trace)" open
+expect "the home network is still blocked" "$(reach "http://$device")" blocked
 kill %?fitatu

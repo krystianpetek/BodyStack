@@ -8,6 +8,8 @@ set -euo pipefail
 RULES=/etc/bodystack-firewall.nft
 UNIT=/etc/systemd/system/bodystack-firewall.service
 SERVICE=bodystack-firewall.service
+RESTORE_UNIT=/etc/systemd/system/bodystack-firewall-restore.service
+RESTORE_SERVICE=bodystack-firewall-restore.service
 APP_URL=http://127.0.0.1:8013/api/health
 
 say() { printf '%s\n' "$*"; }
@@ -42,20 +44,40 @@ table inet bodystack {
 NFT
 }
 
+# Starting, restarting or reloading nftables clears every rule, so the service follows it and puts these back.
 unit() {
   cat <<UNIT
 [Unit]
 Description=Keeps BodyStack away from the server and the home network
 After=nftables.service
+PartOf=nftables.service
+ReloadPropagatedFrom=nftables.service
 
 [Service]
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=/usr/sbin/nft -f $RULES
-ExecStop=/usr/sbin/nft delete table inet bodystack
+ExecReload=/usr/sbin/nft -f $RULES
+ExecStop=-/usr/sbin/nft delete table inet bodystack
 
 [Install]
-WantedBy=multi-user.target
+WantedBy=multi-user.target nftables.service
+UNIT
+}
+
+# When nftables starts for the first time, the service above is already active and systemd would not run it again.
+restore_unit() {
+  cat <<UNIT
+[Unit]
+Description=Puts BodyStack's firewall back after nftables has started
+After=nftables.service $SERVICE
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/nft -f $RULES
+
+[Install]
+WantedBy=nftables.service
 UNIT
 }
 
@@ -71,13 +93,16 @@ show() {
   say "  - do sieci domowej i innych adresów prywatnych."
   say "Nadal działają: tunel, zapytania DNS (port 53) oraz internet, czyli Fitatu i Suunto."
   say ""
-  say "Polecenie ./firewall.sh on doda tylko te dwa pliki i uruchomi usługę $SERVICE:"
+  say "Polecenie ./firewall.sh on doda tylko te trzy pliki i uruchomi usługę $SERVICE:"
   say ""
   say "--- $RULES"
   rules
   say ""
   say "--- $UNIT"
   unit
+  say ""
+  say "--- $RESTORE_UNIT (przywraca reguły, gdy usługa nftables wystartuje i je skasuje)"
+  restore_unit
   say ""
   say "Reguły są w osobnej tabeli nftables o nazwie bodystack. Reguły innych usług się nie zmieniają."
   say "Wszystko cofa jedno polecenie: ./firewall.sh off"
@@ -93,6 +118,10 @@ app_works() {
 }
 
 remove() {
+  if [[ -e $RESTORE_UNIT ]]; then
+    sudo systemctl disable "$RESTORE_SERVICE"
+    sudo rm "$RESTORE_UNIT"
+  fi
   if [[ -e $UNIT ]]; then
     sudo systemctl disable --now "$SERVICE"
     sudo rm "$UNIT"
@@ -116,8 +145,9 @@ turn_on() {
   rules | sudo tee "$RULES" > /dev/null
   sudo nft --check -f "$RULES"
   unit | sudo tee "$UNIT" > /dev/null
+  restore_unit | sudo tee "$RESTORE_UNIT" > /dev/null
   sudo systemctl daemon-reload
-  sudo systemctl enable "$SERVICE"
+  sudo systemctl enable "$SERVICE" "$RESTORE_SERVICE"
   sudo systemctl restart "$SERVICE"
   app_works
   trap - EXIT

@@ -22,7 +22,7 @@ The first command builds the image and puts the package in `artifacts/bodystack-
 | `image.tar.gz` | The app's image |
 | `compose.yml` | From [deploy/compose.yml](../deploy/compose.yml) |
 | `deploy.sh` | Installs, updates and goes back ([source](../deploy/deploy.sh)) |
-| `firewall.sh` | Optional firewall for the server ([source](../deploy/firewall.sh)) |
+| `firewall.sh` | Recommended firewall for the server ([source](../deploy/firewall.sh)) |
 | `INSTRUKCJA.md` | The owner's guide, in Polish ([source](../deploy/INSTRUKCJA.md)) |
 | `migrations` | The database migrations this version knows |
 | `release.conf`, `SHA256SUMS` | Version and host name, and checksums of everything |
@@ -51,7 +51,7 @@ Everything it keeps is in `~/bodystack` on the server: the secrets (readable onl
 - **The app runs as an ordinary user** with no capabilities and a read-only file system.
 - **Cloudflare must not cache the API.** The guide has a cache rule that bypasses `/api/*` for the public host. It is a second layer, because the app already forbids caching in every answer of the API.
 - **The owner's email should not be public.** Make the account with an address that appears nowhere, including the commits of this repository.
-- **The firewall is optional.** `./firewall.sh` shows the rules, `on` turns them on and `off` removes them. The containers can then no longer open connections to the server or to private addresses, except for DNS. The tunnel and the internet keep working. The rules are in an nftables table of their own, loaded by a systemd service. No other rule is changed, and none can let through what this table refuses. `deploy.sh` never runs it.
+- **The firewall is optional, but recommended** before the site goes public. `./firewall.sh` shows the rules, `on` turns them on and `off` removes them. The containers can then no longer open connections to the server or to private addresses, except for DNS. The tunnel and the internet keep working. The rules are in an nftables table of their own, loaded by a systemd service that also puts them back when the `nftables` service starts, restarts or reloads. No other rule is changed, and none can let through what this table refuses. `deploy.sh` never runs it.
 
 ## The database and older versions
 
@@ -68,5 +68,5 @@ A restore goes into a new database that replaces the old one only when it is com
 - **Encryption keys.** They are in the volume `bodystack-prod-keys` and not in the backups, for the reason in [ADR 0003](adr/0003-data-protection-keys-live-outside-the-database.md). If they are lost, people have to sign in and connect their services again.
 - **Backups.** They are made only when versions change, and stay on the same server. They do not protect against losing it.
 - **Forwarded headers.** The app's Docker network has a fixed subnet, because requests from the tunnel reach the app from its gateway. Only that one address is trusted, so the app sees each visitor's real address and its limits count by it. Any program on the server itself can also use the gateway.
-- **Snap.** Docker installed as a snap cannot read every file, so the script hands it everything through pipes. It also cannot start containers with `no-new-privileges`, which is why the Compose file leaves it out.
+- **Snap.** Docker installed as a snap cannot read every file, so the script hands it everything through pipes. That also keeps secrets out of the system log, where `sudo` writes its arguments and the variables it passes on. It also cannot start containers with `no-new-privileges`, which is why the Compose file leaves it out.
 - **PostgreSQL.** The image is pinned by digest and downloaded on the first install. To update it, change the digest in `deploy/compose.yml`. A new major version needs a dump and restore, which the script does not do.
