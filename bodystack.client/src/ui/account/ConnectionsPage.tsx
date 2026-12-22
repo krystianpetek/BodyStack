@@ -1,0 +1,171 @@
+import type { ReactNode } from 'react'
+import type { Connection, ConnectionStatus, Problem, Service } from '../contract'
+import { BusyButton } from '../shared/BusyButton'
+import type { Loadable } from '../shared/loadable'
+import { ProblemMessage } from '../shared/ProblemMessage'
+import { TextField } from '../shared/TextField'
+import { useTexts } from '../texts'
+import styles from './account.module.css'
+import { useFormFields } from './useFormFields'
+
+export interface ConnectionRequest {
+  service: Service
+  isSending: boolean
+  problem: Problem | null
+}
+
+interface Props {
+  connections: Loadable<Connection[]>
+  /** The latest attempt to connect or disconnect, if there was one. */
+  request: ConnectionRequest | null
+  onConnectFitatu: (credentials: { username: string; password: string }) => void
+  onConnectSuunto: (credentials: { token: string }) => void
+  onDisconnect: (service: Service) => void
+}
+
+export function ConnectionsPage({
+  connections,
+  request,
+  onConnectFitatu,
+  onConnectSuunto,
+  onDisconnect,
+}: Props) {
+  const { t } = useTexts()
+
+  const serviceProps = (service: Service, loaded: Connection[]) => ({
+    service,
+    status: loaded.find(connection => connection.service === service)?.status ?? 'disconnected',
+    request: request?.service === service ? request : null,
+    onDisconnect: () => onDisconnect(service),
+  })
+
+  return (
+    <>
+      <h1 className={styles.title}>{t('connections.title')}</h1>
+      <p className={styles.help}>{t('connections.help')}</p>
+
+      {connections.status === 'loading' ? <p role="status">{t('connections.loading')}</p> : null}
+      {connections.status === 'failed' ? (
+        <ProblemMessage problem={connections.problem} onRetry={connections.onRetry} />
+      ) : null}
+      {connections.status === 'ready' ? (
+        <div className={styles.services}>
+          <ServiceSection {...serviceProps('fitatu', connections.data)} name="Fitatu">
+            {submitButton => <FitatuForm onConnect={onConnectFitatu}>{submitButton}</FitatuForm>}
+          </ServiceSection>
+          <ServiceSection {...serviceProps('suunto', connections.data)} name="Suunto">
+            {submitButton => <SuuntoForm onConnect={onConnectSuunto}>{submitButton}</SuuntoForm>}
+          </ServiceSection>
+        </div>
+      ) : null}
+    </>
+  )
+}
+
+interface ServiceSectionProps {
+  service: Service
+  name: string
+  status: ConnectionStatus
+  request: ConnectionRequest | null
+  onDisconnect: () => void
+  /** Renders the form, which is shown until the service is connected. */
+  children: (submitButton: ReactNode) => ReactNode
+}
+
+function ServiceSection({ service, name, status, request, onDisconnect, children }: ServiceSectionProps) {
+  const { t } = useTexts()
+  const isSending = request?.isSending ?? false
+  const headingId = `connection-${service}`
+
+  return (
+    <section className={styles.service} aria-labelledby={headingId}>
+      <div className={styles.serviceHeading}>
+        <h2 id={headingId}>{name}</h2>
+        <p className={styles.status}>
+          <StatusIcon status={status} />
+          {t(`connections.status.${status}`)}
+        </p>
+      </div>
+      <p>{t(`connections.${service}.${status}`)}</p>
+      {request?.problem ? <ProblemMessage problem={request.problem} /> : null}
+      {status === 'connected' ? (
+        <BusyButton
+          variant="secondary"
+          isBusy={isSending}
+          busyText={t('connections.disconnecting')}
+          onClick={onDisconnect}
+        >
+          {t('connections.disconnect', { service: name })}
+        </BusyButton>
+      ) : (
+        children(
+          <BusyButton isBusy={isSending} busyText={t('connections.connecting')}>
+            {t(status === 'expired' ? 'connections.reconnect' : 'connections.connect', { service: name })}
+          </BusyButton>,
+        )
+      )}
+    </section>
+  )
+}
+
+const iconPaths: Record<ConnectionStatus, string> = {
+  connected: 'm5.5 10.5 3 3 6-7',
+  expired: 'M10 5.5v5M10 14v.5',
+  disconnected: 'M6 10h8',
+}
+
+function StatusIcon({ status }: { status: ConnectionStatus }) {
+  return (
+    <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+      <circle cx="10" cy="10" r="8.5" strokeDasharray={status === 'connected' ? undefined : '3 3'} />
+      <path d={iconPaths[status]} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+interface FormProps<T> {
+  onConnect: (credentials: T) => void
+  children: ReactNode
+}
+
+function FitatuForm({ onConnect, children }: FormProps<{ username: string; password: string }>) {
+  const { t } = useTexts()
+  const { submit, field } = useFormFields({ username: '', password: '' }, onConnect)
+
+  return (
+    <form className={styles.form} onSubmit={submit} noValidate>
+      <TextField
+        {...field('username', t('connections.usernameRequired'))}
+        label={t('connections.username')}
+        autoComplete="off"
+        autoCapitalize="none"
+        spellCheck={false}
+      />
+      <TextField
+        {...field('password', t('connections.passwordRequired'))}
+        label={t('connections.password')}
+        type="password"
+        autoComplete="off"
+      />
+      {children}
+    </form>
+  )
+}
+
+function SuuntoForm({ onConnect, children }: FormProps<{ token: string }>) {
+  const { t } = useTexts()
+  const { submit, field } = useFormFields({ token: '' }, onConnect)
+
+  return (
+    <form className={styles.form} onSubmit={submit} noValidate>
+      <TextField
+        {...field('token', t('connections.tokenRequired'))}
+        label={t('connections.token')}
+        hint={t('connections.tokenHint')}
+        type="password"
+        autoComplete="off"
+      />
+      {children}
+    </form>
+  )
+}
