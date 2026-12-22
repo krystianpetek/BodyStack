@@ -1,0 +1,58 @@
+import { parseDate } from '../shared/dates'
+
+export type Language = 'pl' | 'en'
+
+const locales: Record<Language, string> = { pl: 'pl-PL', en: 'en-GB' }
+const space = '\u00a0'
+const minus = '\u2212'
+
+/** Numbers, units and dates, written the way each language writes them. */
+export function createFormat(language: Language) {
+  const locale = locales[language]
+  const date = (value: string, options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(locale, { timeZone: 'UTC', ...options }).format(parseDate(value))
+
+  const number = (value: number, maximumFractionDigits = 0) =>
+    new Intl.NumberFormat(locale, { maximumFractionDigits }).format(value)
+
+  const signed = (value: number) => {
+    const sign = value < 0 ? minus : value > 0 ? '+' : ''
+    return sign + number(Math.abs(value))
+  }
+
+  return {
+    number,
+    signed,
+    kcal: (value: number) => `${number(value)}${space}kcal`,
+    signedKcal: (value: number) => `${signed(value)}${space}kcal`,
+    grams: (value: number) => `${number(value, value < 10 ? 1 : 0)}${space}g`,
+    percent: (fraction: number) => `${number(fraction * 100)}%`,
+    meters: (value: number) => `${number(value)}${space}m`,
+
+    distance: (meters: number) =>
+      meters < 1000 ? `${number(meters)}${space}m` : `${number(meters / 1000, 1)}${space}km`,
+
+    duration: (seconds: number) => {
+      const totalMinutes = Math.round(seconds / 60)
+      const hours = Math.floor(totalMinutes / 60)
+      const minutes = totalMinutes % 60
+      if (hours === 0) return `${minutes}${space}min`
+      if (minutes === 0) return `${hours}${space}h`
+      return `${hours}${space}h${space}${minutes}${space}min`
+    },
+
+    /** "poniedziałek, 21 grudnia" */
+    fullDay: (value: string) => date(value, { weekday: 'long', day: 'numeric', month: 'long' }),
+    /** "21 grudnia" */
+    dayAndMonth: (value: string) => date(value, { day: 'numeric', month: 'long' }),
+    /** "pon." */
+    shortWeekday: (value: string) => date(value, { weekday: 'short' }),
+    /** "Grudzień 2026" */
+    month: (month: string) => {
+      const text = date(`${month}-01`, { month: 'long', year: 'numeric' })
+      return text.charAt(0).toLocaleUpperCase(locale) + text.slice(1)
+    },
+  }
+}
+
+export type Format = ReturnType<typeof createFormat>
