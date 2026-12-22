@@ -10,12 +10,13 @@ public sealed class SignInTests(ApiFixture fixture)
     private static readonly string[] OpenEndpoints =
     [
         "GET /api/health", "GET /api/account/", "POST /api/account/sign-in", "POST /api/account/sign-out",
+        "POST /api/demo",
     ];
 
     private readonly BodyStackApi _api = fixture.Api;
 
     [Fact]
-    public void Only_health_and_sign_in_are_open()
+    public void Only_health_sign_in_and_the_demo_are_open()
     {
         var open = ApiEndpoint.AllOf(_api).Where(e => e.IsOpen).Select(e => $"{e.Method} {e.Pattern}");
 
@@ -47,7 +48,7 @@ public sealed class SignInTests(ApiFixture fixture)
         var client = await _api.SignInConnectedAccountAsync();
 
         var changing = ApiEndpoint.AllOf(_api).Where(e => e.Method != "GET").ToList();
-        Assert.Equal(7, changing.Count);
+        Assert.Equal(8, changing.Count);
         foreach (var endpoint in changing)
         {
             // Sent with the cookies but without the header, as another site would make the browser do.
