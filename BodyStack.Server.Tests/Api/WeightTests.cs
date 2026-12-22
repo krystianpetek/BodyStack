@@ -20,12 +20,12 @@ public sealed class WeightTests(ApiFixture fixture)
 
         Assert.Equal(HttpStatusCode.NoContent, await SetAsync(client, "2026-03-02", 74.456));
         Assert.Equal(HttpStatusCode.NoContent, await SetAsync(client, "2026-03-01", 74));
-        Assert.Equal("""[{"date":"2026-03-01","kg":74.00},{"date":"2026-03-02","kg":74.46}]""", await ReadAsync(client));
+        Assert.Equal("""[{"date":"2026-03-01","kg":74.00,"source":"manual"},{"date":"2026-03-02","kg":74.46,"source":"manual"}]""", await ReadAsync(client));
 
         await SetAsync(client, "2026-03-01", 73.5);
         await client.SendAsync(HttpMethod.Delete, "/api/weights/2026-03-02");
         await client.SendAsync(HttpMethod.Delete, "/api/weights/2026-03-02");
-        Assert.Equal("""[{"date":"2026-03-01","kg":73.50}]""", await ReadAsync(client));
+        Assert.Equal("""[{"date":"2026-03-01","kg":73.50,"source":"manual"}]""", await ReadAsync(client));
     }
 
     [Theory]
@@ -51,7 +51,7 @@ public sealed class WeightTests(ApiFixture fixture)
         var response = await ImportAsync(client, "Data;Waga\n01.03.2026;74,5\n02.03.2026;brak\n03.03.2026;74,1\n");
 
         Assert.Equal("""{"imported":2,"skipped":1,"skippedLines":[3]}""", await response.Content.ReadAsStringAsync());
-        Assert.Equal("""[{"date":"2026-03-01","kg":74.50},{"date":"2026-03-03","kg":74.10}]""", await ReadAsync(client));
+        Assert.Equal("""[{"date":"2026-03-01","kg":74.50,"source":"file"},{"date":"2026-03-03","kg":74.10,"source":"file"}]""", await ReadAsync(client));
     }
 
     [Fact]
@@ -69,6 +69,24 @@ public sealed class WeightTests(ApiFixture fixture)
     }
 
     [Fact]
+    public async Task A_preview_shows_what_was_read_and_stores_nothing()
+    {
+        var client = await _api.SignInNewAccountAsync();
+        await SetAsync(client, "2026-03-01", 80);
+        const string file = "date,weight\n2026-03-01,74.5\n2026-03-02,none\n2026-03-03,74.1\n2026-02-01,75\n";
+
+        var preview = await client.SendAsync(HttpMethod.Post, "/api/weights/import/preview", new StringContent(file, Encoding.UTF8, "text/csv"));
+
+        Assert.Equal(
+            """{"count":3,"from":"2026-02-01","to":"2026-03-03","lowestKg":74.1,"highestKg":75,"newest":[{"date":"2026-03-03","kg":74.1},{"date":"2026-03-01","kg":74.5},{"date":"2026-02-01","kg":75}],"replaced":1,"skipped":1,"skippedLines":[3]}""",
+            await preview.Content.ReadAsStringAsync());
+        Assert.Equal("""[{"date":"2026-03-01","kg":80.00,"source":"manual"}]""", await ReadAsync(client));
+
+        var unreadable = await client.SendAsync(HttpMethod.Post, "/api/weights/import/preview", new StringContent("nothing here", Encoding.UTF8, "text/csv"));
+        Assert.Contains("weights_unreadable", await unreadable.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
     public async Task Changing_weights_leaves_other_accounts_alone()
     {
         var alice = await _api.SignInNewAccountAsync();
@@ -78,10 +96,10 @@ public sealed class WeightTests(ApiFixture fixture)
 
         await SetAsync(alice, "2026-03-01", 62);
         await ImportAsync(alice, "2026-03-01;63");
-        Assert.Equal("""[{"date":"2026-03-01","kg":82.00}]""", await ReadAsync(bob));
+        Assert.Equal("""[{"date":"2026-03-01","kg":82.00,"source":"manual"}]""", await ReadAsync(bob));
 
         await alice.SendAsync(HttpMethod.Delete, "/api/weights/2026-03-01");
-        Assert.Equal("""[{"date":"2026-03-01","kg":82.00}]""", await ReadAsync(bob));
+        Assert.Equal("""[{"date":"2026-03-01","kg":82.00,"source":"manual"}]""", await ReadAsync(bob));
     }
 
     [Fact]

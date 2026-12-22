@@ -2,6 +2,7 @@ using System.Net;
 using BodyStack.Server.Application.Connections;
 using BodyStack.Server.Domain.Accounts;
 using BodyStack.Server.Integrations.Fitatu;
+using BodyStack.Server.Integrations.Intervals;
 using BodyStack.Server.Integrations.Suunto;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -98,6 +99,8 @@ public sealed class BodyStackApi(string connectionString, string keysPath, TimeP
         public IFitatuClient CreateFitatuClient(Account account) => Choose(account).CreateFitatuClient(account);
 
         public ISuuntoClient CreateSuuntoClient(Account account) => Choose(account).CreateSuuntoClient(account);
+
+        public IIntervalsClient CreateIntervalsClient(Account account) => Choose(account).CreateIntervalsClient(account);
 
         private IServiceClientFactory Choose(Account account) => account.IsDemo ? own : fakes;
     }

@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using BodyStack.Server.Api;
 using BodyStack.Server.Application.Accounts;
+using BodyStack.Server.Application.Checks;
 using BodyStack.Server.Application.Connections;
 using BodyStack.Server.Application.Days;
 using BodyStack.Server.Application.Demo;
@@ -15,6 +16,7 @@ using BodyStack.Server.Infrastructure.Background;
 using BodyStack.Server.Infrastructure.Persistence;
 using BodyStack.Server.Infrastructure.Security;
 using BodyStack.Server.Integrations.Fitatu;
+using BodyStack.Server.Integrations.Intervals;
 using BodyStack.Server.Integrations.Suunto;
 using BodyStack.Server.Realtime;
 using BodyStack.Server.Security;
@@ -96,6 +98,7 @@ api.MapConnectionEndpoints();
 api.MapDayEndpoints();
 api.MapTrackingEndpoints();
 api.MapWeightEndpoints();
+api.MapCheckEndpoints();
 api.MapHistoryImportEndpoints();
 api.MapFallback(() => Results.NotFound());
 
@@ -233,6 +236,9 @@ static void AddConnections(WebApplicationBuilder builder)
             AutomaticDecompression = DecompressionMethods.All,
         });
 
+    builder.Services.AddHttpClient<IntervalsClient>(IntervalsClient.Configure)
+        .ConfigurePrimaryHttpMessageHandler(IntervalsClient.CreateHandler);
+
     builder.Services.AddMemoryCache();
     builder.Services.AddSingleton<AccountLocks>();
     builder.Services.AddSingleton<ConnectionTokenProtector>();
@@ -240,6 +246,8 @@ static void AddConnections(WebApplicationBuilder builder)
     builder.Services.AddScoped<ConnectionStore>();
     builder.Services.AddScoped<FitatuMeals>();
     builder.Services.AddScoped<SuuntoWatch>();
+    builder.Services.AddSingleton<IntervalsPauses>();
+    builder.Services.AddScoped<IntervalsWeights>();
 }
 
 static void AddDays(WebApplicationBuilder builder)
@@ -257,6 +265,7 @@ static void AddHistory(WebApplicationBuilder builder)
 {
     builder.Services.AddScoped<WatchHistory>();
     builder.Services.AddScoped<WeightStore>();
+    builder.Services.AddScoped<CheckReader>();
 
     builder.Services.AddOptions<HistoryImportOptions>().BindConfiguration("HistoryImport");
     builder.Services.AddSingleton<HistoryImportSignal>();

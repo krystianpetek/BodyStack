@@ -87,7 +87,8 @@ public sealed class DemoTests(ApiFixture fixture) : IDisposable
         var ordinary = await api.SignInNewAccountAsync();
         await ordinary.SendAsync(HttpMethod.Put, "/api/connections/fitatu", new { username = "x", password = "x" });
         await ordinary.SendAsync(HttpMethod.Put, "/api/connections/suunto", new { token = "x" });
-        Assert.Equal(2, api.Network.Calls.Count);
+        await ordinary.SendAsync(HttpMethod.Put, "/api/connections/intervals", new { apiKey = "x" });
+        Assert.Equal(3, api.Network.Calls.Count);
     }
 
     [Fact]

@@ -113,6 +113,9 @@ namespace BodyStack.Server.Infrastructure.Persistence.Migrations
                     b.Property<string>("ExternalUserId")
                         .HasColumnType("text");
 
+                    b.Property<DateTimeOffset?>("FetchedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("ProtectedRefreshToken")
                         .HasColumnType("text");
 
@@ -307,11 +310,15 @@ namespace BodyStack.Server.Infrastructure.Persistence.Migrations
                     b.Property<DateOnly>("Date")
                         .HasColumnType("date");
 
+                    b.Property<string>("Source")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
                     b.Property<decimal>("Kilograms")
                         .HasPrecision(5, 2)
                         .HasColumnType("numeric(5,2)");
 
-                    b.HasKey("AccountId", "Date");
+                    b.HasKey("AccountId", "Date", "Source");
 
                     b.ToTable("Weights");
                 });

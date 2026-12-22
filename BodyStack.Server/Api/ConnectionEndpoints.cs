@@ -10,6 +10,8 @@ public static class ConnectionEndpoints
 
     public sealed record ConnectSuuntoRequest(string? Token);
 
+    public sealed record ConnectIntervalsRequest(string? ApiKey);
+
     public sealed record ConnectionResponse(ConnectionService Service, ConnectionStatus Status);
 
     public static void MapConnectionEndpoints(this IEndpointRouteBuilder api)
@@ -49,14 +51,7 @@ public static class ConnectionEndpoints
         connections.MapPut("/suunto", async (
             ConnectSuuntoRequest request, CurrentAccount current, SuuntoWatch suunto, CancellationToken cancellationToken) =>
         {
-            // The token travels in a header, so it may only hold printable ASCII.
-            var token = request.Token?.Trim();
-            if (string.IsNullOrEmpty(token) || token.Any(c => c is < '!' or > '~'))
-            {
-                throw new BadHttpRequestException("A valid token is required.");
-            }
-
-            await suunto.ConnectAsync(await current.GetAsync(), token, cancellationToken);
+            await suunto.ConnectAsync(await current.GetAsync(), RequireToken(request.Token), cancellationToken);
             return Results.NoContent();
         });
 
@@ -65,5 +60,35 @@ public static class ConnectionEndpoints
             await suunto.DisconnectAsync((await current.GetAsync()).Id, cancellationToken);
             return Results.NoContent();
         });
+
+        connections.MapPut("/intervals", async (
+            ConnectIntervalsRequest request, CurrentAccount current, IntervalsWeights intervals, CancellationToken cancellationToken) =>
+        {
+            await intervals.ConnectAsync(await current.GetAsync(), RequireToken(request.ApiKey), cancellationToken);
+            return Results.NoContent();
+        });
+
+        connections.MapPost("/intervals/refresh", async (
+            CurrentAccount current, IntervalsWeights intervals, CancellationToken cancellationToken) =>
+        {
+            await intervals.RefreshAsync(await current.GetAsync(), cancellationToken);
+            return Results.NoContent();
+        });
+
+        connections.MapDelete("/intervals", async (
+            CurrentAccount current, IntervalsWeights intervals, CancellationToken cancellationToken) =>
+        {
+            await intervals.DisconnectAsync((await current.GetAsync()).Id, cancellationToken);
+            return Results.NoContent();
+        });
+    }
+
+    /// <summary>Tokens travel in a header, so they may only hold printable ASCII.</summary>
+    private static string RequireToken(string? text)
+    {
+        var token = text?.Trim();
+        return string.IsNullOrEmpty(token) || token.Any(c => c is < '!' or > '~')
+            ? throw new BadHttpRequestException("A valid token is required.")
+            : token;
     }
 }

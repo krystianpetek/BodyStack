@@ -1,0 +1,65 @@
+using BodyStack.Server.Application.Connections;
+using BodyStack.Server.Application.Days;
+using BodyStack.Server.Application.Weights;
+using BodyStack.Server.Domain.Accounts;
+using BodyStack.Server.Domain.Checks;
+using BodyStack.Server.Domain.Days;
+using BodyStack.Server.Domain.Exceptions;
+
+namespace BodyStack.Server.Application.Checks;
+
+/// <summary>Gathers a person's own data for the questions of the Check page.</summary>
+public sealed class CheckReader(
+    DayReader days,
+    SuuntoWatch suunto,
+    WatchHistory history,
+    WeightStore weights,
+    ConnectionStore connections,
+    TimeProvider clock)
+{
+    /// <summary>A year holds every season once. Older nights say less about the person of today.</summary>
+    private const int NightDays = 365;
+
+    /// <exception cref="ConnectionUnavailableException">A connection the question depends on is missing or expired.</exception>
+    public async Task<NightCheck> CompareNightsAsync(Account account, NightQuestion question, CancellationToken cancellationToken)
+    {
+        await RequireConnectionsAsync(account, question.NeedsMeals, cancellationToken);
+
+        var today = Today(account);
+        var from = today.AddDays(1 - NightDays);
+        var (range, _) = await days.ReadRangeAsync(account, from.AddDays(-1), today.AddDays(-1), cancellationToken);
+        var sleep = await history.GetSleepAsync(account, from.AddDays(-1), today, cancellationToken);
+        var workouts = await history.GetWorkoutsAsync(account, from.AddDays(-1), today.AddDays(-1), cancellationToken);
+        return NightCheck.Run(question, new NightHistory(range, sleep, workouts), from, today);
+    }
+
+    /// <inheritdoc cref="CompareNightsAsync" path="/exception"/>
+    public async Task<WatchCheck> CheckWatchAsync(Account account, int weeks, CancellationToken cancellationToken)
+    {
+        await RequireConnectionsAsync(account, needsMeals: true, cancellationToken);
+
+        var today = Today(account);
+        var from = today.AddDays(-7 * weeks);
+        var (range, _) = await days.ReadRangeAsync(account, from, today.AddDays(-1), cancellationToken);
+        var stored = await weights.GetAsync(account.Id, from, today, cancellationToken);
+        return WatchCheck.Run(
+            weeks,
+            today,
+            range.Where(day => day.Balance is not null).Select(day => new EnergyDay(day.Date, day.EatenKilocalories!.Value, day.Burned!.Kilocalories)),
+            stored.Select(weight => new Weighing(weight.Date, (double)weight.Kilograms)));
+    }
+
+    /// <summary>Without a connection every day would look like one without data, which hides what to do about it.</summary>
+    private async Task RequireConnectionsAsync(Account account, bool needsMeals, CancellationToken cancellationToken)
+    {
+        await suunto.GetDataAsync(account, cancellationToken);
+
+        // Meals fetched earlier stay when Fitatu's connection expires, so only a missing one is in the way.
+        if (needsMeals && await connections.GetStatusAsync(account.Id, ConnectionService.Fitatu, cancellationToken) == ConnectionStatus.Disconnected)
+        {
+            throw new ConnectionUnavailableException(ConnectionService.Fitatu, ConnectionStatus.Disconnected);
+        }
+    }
+
+    private DateOnly Today(Account account) => DayCalendar.DateOf(clock.GetUtcNow(), account.GetTimeZone());
+}
