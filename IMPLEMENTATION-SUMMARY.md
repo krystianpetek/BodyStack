@@ -1,5 +1,8 @@
 # BodyStack Refactoring - Implementation Complete ✅
 
+> This is the record of an earlier refactoring. Accounts, sign-in and the new calorie calculation have since replaced
+> much of what it describes, including its database, SignalR and exception sections. See the README for the current state.
+
 ## Final Status: 77/78 Tasks Complete (98.7%)
 
 All code-level implementation tasks have been completed. Only manual testing tasks remain.

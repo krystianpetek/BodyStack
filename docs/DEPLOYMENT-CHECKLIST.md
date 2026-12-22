@@ -10,15 +10,14 @@
 ### Testing
 - [ ] All existing tests pass (`dotnet test`)
 - [ ] New exception tests pass
-- [ ] Repository tests pass with in-memory database
 - [ ] Integration tests pass (if environment available)
 - [ ] Frontend tests pass (`npm run test:run` in bodystack.client)
 - [ ] Manual testing completed (see below)
 
 ### Database
-- [ ] No schema migrations required (confirmed)
-- [ ] Review query execution plans for optimized queries
-- [ ] Verify indexes on `FitatuSessions.UpdatedAt`
+- [ ] Migrations run when the app starts; take a backup first
+- [ ] `DataProtection:KeysPath` points at a volume that survives a container rebuild
+- [ ] Behind a proxy, `ReverseProxy:TrustedNetworks` lists only the proxy's network
 
 ## Deployment Steps
 
@@ -30,23 +29,23 @@
 
 ### Phase 2: Frontend (After backend stable)
 1. Deploy updated frontend code
-2. Verify SignalR group joining works correctly
+2. Verify live progress of a recalculation arrives
 3. Check browser console for errors
 
 ## Manual Testing
 
 ### Exception Handling
-- [ ] Fitatu session expired → triggers login flow
+- [ ] Fitatu connection expired → asks to connect again
 - [ ] Month export incomplete → shows missing days
 - [ ] API errors → user-friendly messages
 
 ### SignalR Isolation
 - [ ] User A recalculation → User A sees progress
 - [ ] User B (different browser) → doesn't see User A's progress
-- [ ] Reconnection → automatically rejoins group
+- [ ] Reconnection → progress keeps arriving
 
 ### Database Queries
-- [ ] Load Fitatu page → sessions load quickly
+- [ ] Load Fitatu page → loads quickly
 - [ ] Month recalculation → no timeout errors
 - [ ] Export CSV → completes in reasonable time
 
@@ -60,9 +59,8 @@
 
 ### If Issues Detected
 1. **Immediate**: Revert to previous deployment
-2. **SignalR issues**: Can temporarily revert to broadcast mode
-3. **Database issues**: Rollback code (no schema changes to revert)
-4. **Frontend issues**: Revert client build
+2. **Database issues**: Restore the backup if the release contained a migration
+3. **Frontend issues**: Revert client build
 
 ### Monitoring (Post-Deployment)
 - [ ] SignalR connection errors (should be minimal)
