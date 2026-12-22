@@ -1,4 +1,4 @@
-export type IntegrationKey = 'fitatu' | 'suunto' | 'template'
+export type IntegrationKey = 'fitatu' | 'suunto'
 
 export type IntegrationSelectorProps = {
   activeIntegration: IntegrationKey
@@ -8,7 +8,6 @@ export type IntegrationSelectorProps = {
 const integrations: { key: IntegrationKey; label: string }[] = [
   { key: 'fitatu', label: 'Fitatu' },
   { key: 'suunto', label: 'Suunto' },
-  { key: 'template', label: 'Template' },
 ]
 
 export default function IntegrationSelector({

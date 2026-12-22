@@ -1,91 +1,70 @@
 using System.Net.Http.Headers;
-using System.Reactive;
-using System.Reactive.Linq;
 using System.Text.Json;
+using BodyStack.Server.Domain.Accounts;
+using BodyStack.Server.Domain.Meals;
+using BodyStack.Server.Infrastructure.Http;
+using BodyStack.Server.Security;
 using Microsoft.Extensions.Options;
-using BodyStack.Server.Infrastructure.Http.Resilience;
 
 namespace BodyStack.Server.Integrations.Fitatu;
 
-public sealed class FitatuClient : IFitatuClient
+public sealed class FitatuClient(HttpClient http, IOptions<FitatuOptions> options, JwtParser jwtParser) : IFitatuClient
 {
-    private readonly HttpClient _httpClient;
-    private readonly FitatuOptions _options;
+    public Task<FitatuLogin> LoginAsync(string username, string password, CancellationToken cancellationToken)
+        => SignInAsync("/api/login", new() { ["_username"] = username, ["_password"] = password }, cancellationToken);
 
-    public FitatuClient(HttpClient httpClient, IOptions<FitatuOptions> options)
-    {
-        _httpClient = httpClient;
-        _options = options.Value;
-    }
+    public Task<FitatuLogin> RefreshTokenAsync(string userId, string refreshToken, CancellationToken cancellationToken)
+        => SignInAsync("/api/token/refresh", new() { ["_user_id"] = userId, ["refresh_token"] = refreshToken }, cancellationToken);
 
-    public IObservable<FitatuLoginResult> LoginAsync(
-        string username,
-        string password,
-        CancellationToken cancellationToken = default)
-    {
-        return Observable.FromAsync(async ct =>
-        {
-            var policy = ResiliencePolicyFactory.CreateStreamingPolicy();
-            
-            return await policy.ExecuteAsync(async innerCt =>
+    public Task<IReadOnlyList<Meal>> GetMealsAsync(
+        string userId, DateOnly date, string token, CancellationToken cancellationToken)
+        => ServiceCall.RunAsync(
+            ConnectionService.Fitatu,
+            async () => await RetryPolicy.ForReads.ExecuteAsync(
+                async ct =>
+                {
+                    var path = $"/api/diet-and-activity-plan/{Uri.EscapeDataString(userId)}/day/{date:yyyy-MM-dd}";
+                    using var request = CreateRequest(HttpMethod.Get, path);
+                    request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+                    using var json = await SendAsync(request, ct);
+                    return FitatuDayParser.Parse(json.RootElement);
+                },
+                cancellationToken),
+            cancellationToken);
+
+    private Task<FitatuLogin> SignInAsync(string path, Dictionary<string, string> form, CancellationToken cancellationToken)
+        => ServiceCall.RunAsync(
+            ConnectionService.Fitatu,
+            async () =>
             {
-                using var request = new HttpRequestMessage(HttpMethod.Post, "/api/login")
+                using var request = CreateRequest(HttpMethod.Post, path);
+                request.Content = new FormUrlEncodedContent(form);
+
+                using var json = await SendAsync(request, cancellationToken);
+                var token = json.RootElement.GetProperty("token").GetString();
+                var refreshToken = json.RootElement.GetProperty("refresh_token").GetString();
+                if (string.IsNullOrWhiteSpace(token) || string.IsNullOrWhiteSpace(refreshToken))
                 {
-                    Content = new FormUrlEncodedContent(
-                    [
-                        new KeyValuePair<string, string>("_username", username),
-                        new KeyValuePair<string, string>("_password", password),
-                    ])
-                };
-
-                request.Headers.TryAddWithoutValidation("api-key", _options.ApiKey);
-                request.Headers.TryAddWithoutValidation("api-secret", _options.ApiSecret ?? string.Empty);
-
-                using var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, innerCt);
-                response.EnsureSuccessStatusCode();
-
-                await using var responseStream = await response.Content.ReadAsStreamAsync(innerCt);
-                using var json = await JsonDocument.ParseAsync(responseStream, cancellationToken: innerCt);
-
-                var root = json.RootElement;
-                var authToken = root.TryGetProperty("token", out var tokenElement) ? tokenElement.GetString() : null;
-                var refreshToken = root.TryGetProperty("refresh_token", out var refreshTokenElement) ? refreshTokenElement.GetString() : null;
-
-                if (string.IsNullOrWhiteSpace(authToken) || string.IsNullOrWhiteSpace(refreshToken))
-                {
-                    throw new InvalidOperationException("Fitatu login response did not contain token and refresh_token.");
+                    throw new JsonException("The Fitatu answer has no token or refresh token.");
                 }
 
-                return new FitatuLoginResult(authToken, refreshToken);
-            }, ct);
-        });
+                return new FitatuLogin(jwtParser.ExtractUserId(token), token, refreshToken);
+            },
+            cancellationToken);
+
+    private HttpRequestMessage CreateRequest(HttpMethod method, string path)
+    {
+        var request = new HttpRequestMessage(method, path);
+        request.Headers.TryAddWithoutValidation("api-key", options.Value.ApiKey);
+        request.Headers.TryAddWithoutValidation("api-secret", options.Value.ApiSecret ?? "");
+        return request;
     }
 
-    public IObservable<JsonDocument> GetDietAndActivityPlanDayAsync(
-        string userId,
-        DateOnly date,
-        string token,
-        CancellationToken cancellationToken = default)
+    private async Task<JsonDocument> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        var url = $"/api/diet-and-activity-plan/{Uri.EscapeDataString(userId)}/day/{date:yyyy-MM-dd}";
-
-        return Observable.FromAsync(async ct =>
-        {
-            var policy = ResiliencePolicyFactory.CreateStreamingPolicy();
-            
-            return await policy.ExecuteAsync(async innerCt =>
-            {
-                using var request = new HttpRequestMessage(HttpMethod.Get, url);
-                request.Headers.TryAddWithoutValidation("api-key", _options.ApiKey);
-                request.Headers.TryAddWithoutValidation("api-secret", _options.ApiSecret ?? string.Empty);
-                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-
-                using var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, innerCt);
-                response.EnsureSuccessStatusCode();
-
-                await using var responseStream = await response.Content.ReadAsStreamAsync(innerCt);
-                return await JsonDocument.ParseAsync(responseStream, cancellationToken: innerCt);
-            }, ct);
-        });
+        using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        return await ServiceCall.ReadJsonAsync(response, cancellationToken);
     }
 }

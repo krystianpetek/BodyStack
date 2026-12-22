@@ -11,7 +11,6 @@ export default function TopBar() {
   const title = useMemo(() => {
     if (pathname.startsWith('/dashboard/fitatu')) return t('nav.fitatu')
     if (pathname.startsWith('/dashboard/suunto')) return t('nav.suunto')
-    if (pathname.startsWith('/dashboard/template')) return t('nav.template')
     if (pathname.startsWith('/dashboard')) return t('dashboard.title')
     return t('app.title')
   }, [pathname, t])

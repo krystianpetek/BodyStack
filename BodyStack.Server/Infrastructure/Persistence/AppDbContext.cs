@@ -1,47 +1,50 @@
-using BodyStack.Server.Infrastructure.Persistence.Entities;
+using System.Text.Json;
+using BodyStack.Server.Domain.Accounts;
+using BodyStack.Server.Domain.Meals;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 namespace BodyStack.Server.Infrastructure.Persistence;
 
-public sealed class AppDbContext : DbContext
+public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
+    : IdentityUserContext<Account, Guid>(options)
 {
-    public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
-    {
-    }
-
-    public DbSet<FitatuSession> FitatuSessions => Set<FitatuSession>();
-    public DbSet<MonthDaySummary> MonthDaySummaries => Set<MonthDaySummary>();
+    public DbSet<Connection> Connections => Set<Connection>();
+    public DbSet<EatenDay> EatenDays => Set<EatenDay>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        modelBuilder.Entity<FitatuSession>(entity =>
+        base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<Account>(account =>
         {
-            entity.HasKey(x => x.Id);
-            entity.HasIndex(x => x.FitatuUserId).IsUnique();
-            // Index for GetLatestAsync query optimization
-            entity.HasIndex(x => x.UpdatedAt);
-            entity.Property(x => x.FitatuUserId).IsRequired();
-            entity.Property(x => x.TokenProtected).IsRequired();
-            entity.Property(x => x.RefreshTokenProtected).IsRequired();
-            entity.Property(x => x.UpdatedAt).IsRequired();
+            account.ToTable("Accounts");
+            account.Property(x => x.TimeZoneId).HasMaxLength(64);
         });
 
-        modelBuilder.Entity<MonthDaySummary>(entity =>
+        modelBuilder.Entity<Connection>(connection =>
         {
-            entity.HasKey(x => x.Id);
-            entity.HasIndex(x => new { x.FitatuUserId, x.Date }).IsUnique();
-            entity.Property(x => x.FitatuUserId).IsRequired();
-            entity.Property(x => x.YearMonth).IsRequired();
-            entity.Property(x => x.Date).IsRequired();
-            entity.Property(x => x.Energy).HasPrecision(18, 2);
-            entity.Property(x => x.Protein).HasPrecision(18, 2);
-            entity.Property(x => x.Fat).HasPrecision(18, 2);
-            entity.Property(x => x.Carbohydrate).HasPrecision(18, 2);
-            entity.Property(x => x.Fiber).HasPrecision(18, 2);
-            entity.Property(x => x.Sugars).HasPrecision(18, 2);
-            entity.Property(x => x.Salt).HasPrecision(18, 2);
-            entity.Property(x => x.Status).IsRequired();
-            entity.Property(x => x.UpdatedAt).IsRequired();
+            connection.HasKey(x => new { x.AccountId, x.Service });
+            connection.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
+            connection.Property(x => x.Service).HasConversion<string>().HasMaxLength(16);
+        });
+
+        modelBuilder.Entity<EatenDay>(day =>
+        {
+            day.HasKey(x => new { x.AccountId, x.Date });
+            day.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
+            day.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
+            day.Property(x => x.Meals)
+                .HasColumnType("jsonb")
+                .HasConversion(
+                    meals => JsonSerializer.Serialize(meals, JsonSerializerOptions.Default),
+                    json => JsonSerializer.Deserialize<List<Meal>>(json, JsonSerializerOptions.Default)!,
+                    // Meals are always replaced as a whole, never edited in place.
+                    new ValueComparer<IReadOnlyList<Meal>>(
+                        (a, b) => ReferenceEquals(a, b),
+                        meals => meals.Count,
+                        meals => meals));
         });
     }
 }

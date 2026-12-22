@@ -63,23 +63,6 @@ export default function SidebarNav() {
           </button>
         ) : null}
       </div>
-
-      <div className="space-y-1">
-        <NavLink
-          to="/dashboard/template"
-          className={({ isActive }) =>
-            linkBase +
-            ' ' +
-            (isActive
-              ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
-              : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800')
-          }
-        >
-          <span className="h-2.5 w-2.5 rounded-full bg-violet-500" aria-hidden="true" />
-          <span className="flex-1">Template</span>
-          <Badge variant="neutral">N/A</Badge>
-        </NavLink>
-      </div>
     </nav>
   )
 }

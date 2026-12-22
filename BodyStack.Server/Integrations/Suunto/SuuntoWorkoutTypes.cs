@@ -1,0 +1,71 @@
+namespace BodyStack.Server.Integrations.Suunto;
+
+/// <summary>Stable names for the numbers Suunto uses for kinds of sport.</summary>
+public static class SuuntoWorkoutTypes
+{
+    public const string Other = "other";
+
+    private static readonly Dictionary<int, string> Keys = new()
+    {
+        [0] = "walking",
+        [1] = "running",
+        [2] = "cycling",
+        [3] = "cross_country_skiing",
+        [10] = "mountain_biking",
+        [11] = "hiking",
+        [12] = "roller_skating",
+        [13] = "downhill_skiing",
+        [14] = "paddling",
+        [15] = "rowing",
+        [16] = "golf",
+        [19] = "ball_games",
+        [20] = "outdoor_gym",
+        [21] = "swimming",
+        [22] = "trail_running",
+        [23] = "gym",
+        [24] = "nordic_walking",
+        [25] = "horseback_riding",
+        [29] = "climbing",
+        [30] = "snowboarding",
+        [31] = "ski_touring",
+        [32] = "fitness_class",
+        [33] = "soccer",
+        [34] = "tennis",
+        [35] = "basketball",
+        [36] = "badminton",
+        [38] = "volleyball",
+        [40] = "table_tennis",
+        [42] = "squash",
+        [49] = "ice_skating",
+        [50] = "ice_hockey",
+        [51] = "yoga",
+        [52] = "indoor_cycling",
+        [53] = "treadmill",
+        [54] = "crossfit",
+        [55] = "cross_trainer",
+        [57] = "indoor_rowing",
+        [58] = "stretching",
+        [60] = "orienteering",
+        [61] = "stand_up_paddling",
+        [62] = "combat_sport",
+        [63] = "kettlebell",
+        [64] = "dancing",
+        [65] = "snowshoeing",
+        [68] = "multisport",
+        [69] = "aerobics",
+        [70] = "trekking",
+        [71] = "sailing",
+        [72] = "kayaking",
+        [73] = "circuit_training",
+        [74] = "triathlon",
+        [75] = "padel",
+        [77] = "boxing",
+        [81] = "gymnastics",
+        [82] = "canoeing",
+        [83] = "mountaineering",
+        [85] = "open_water_swimming",
+        [104] = "calisthenics",
+    };
+
+    public static string GetKey(int suuntoId) => Keys.GetValueOrDefault(suuntoId, Other);
+}

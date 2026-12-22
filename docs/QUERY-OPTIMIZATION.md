@@ -6,7 +6,7 @@ This document describes the query optimization patterns used in BodyStack to ens
 
 ### Problem
 
-The following pattern was found in the codebase:
+The following pattern was once found in the codebase (the table no longer exists):
 
 ```csharp
 // ❌ BAD: Loads ALL records into memory, then filters
@@ -143,7 +143,7 @@ For optimal performance, ensure appropriate indexes exist:
 
 ```sql
 -- For UpdatedAt sorting
-CREATE INDEX idx_fitat sessions_updated_at ON "FitatuSessions"("UpdatedAt" DESC);
+CREATE INDEX idx_sessions_updated_at ON "Sessions"("UpdatedAt" DESC);
 
 -- For Status filtering
 CREATE INDEX idx_items_status ON "Items"("Status") WHERE "Status" = 'Active';

@@ -4,7 +4,6 @@ import Card from '../components/ui/Card'
 import FitatuPage from './FitatuPage'
 import SuuntoPage from './suunto/SuuntoPage'
 import { useIntegrationsAuth } from '../hooks/useIntegrationsAuth'
-import TemplatePage from './template/TemplatePage'
 import IntegrationSelector, { type IntegrationKey } from '../components/integration/IntegrationSelector'
 import FitatuInlineLogin from '../components/integration/FitatuInlineLogin'
 import SuuntoInlineLogin from '../components/integration/SuuntoInlineLogin'
@@ -21,7 +20,6 @@ export default function DashboardShell({ defaultIntegration }: DashboardShellPro
   const initial = useMemo<IntegrationKey>(() => {
     if (location.pathname.startsWith('/dashboard/suunto')) return 'suunto'
     if (location.pathname.startsWith('/dashboard/fitatu')) return 'fitatu'
-    if (location.pathname.startsWith('/dashboard/template')) return 'template'
     return defaultIntegration
   }, [defaultIntegration, location.pathname])
 
@@ -34,8 +32,7 @@ export default function DashboardShell({ defaultIntegration }: DashboardShellPro
   const onSelect = (key: IntegrationKey) => {
     setIntegration(key)
     if (key === 'fitatu') navigate('/dashboard/fitatu', { replace: true })
-    else if (key === 'suunto') navigate('/dashboard/suunto', { replace: true })
-    else navigate('/dashboard/template', { replace: true })
+    else navigate('/dashboard/suunto', { replace: true })
   }
 
   return (
@@ -61,12 +58,10 @@ export default function DashboardShell({ defaultIntegration }: DashboardShellPro
             <FitatuPage />
           )}
         </div>
-      ) : integration === 'suunto' ? (
+      ) : (
         <div className="space-y-4">
           {auth.suunto.status === 'disconnected' ? <SuuntoInlineLogin /> : <SuuntoPage />}
         </div>
-      ) : (
-        <TemplatePage />
       )}
     </div>
   )

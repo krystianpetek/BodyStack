@@ -8,9 +8,9 @@ context: |
   ## Tech Stack
   - Backend: .NET 10 (ASP.NET Core Web), C# 13
   - Frontend: React 19, TypeScript 5.9, Vite 7, Tailwind CSS v4
-  - Database: SQLite with Entity Framework Core 10
+  - Database: PostgreSQL with Entity Framework Core 10
   - Real-time: SignalR for background job progress updates
-  - Authentication: JWT tokens with data protection
+  - Authentication: ASP.NET Core Identity with cookie sign-in; connection tokens encrypted with Data Protection
   
   ## Architecture
   - Clean Architecture with separation:
