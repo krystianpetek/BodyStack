@@ -1,547 +1,211 @@
-using Microsoft.EntityFrameworkCore;
-using BodyStack.Server.Domain.Exceptions;
-using BodyStack.Server.Integrations.Fitatu;
-using Microsoft.Extensions.Options;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
+using BodyStack.Server.Api;
+using BodyStack.Server.Application.Accounts;
+using BodyStack.Server.Application.Connections;
+using BodyStack.Server.Application.Days;
+using BodyStack.Server.Application.Tracking;
+using BodyStack.Server.Domain.Accounts;
 using BodyStack.Server.Infrastructure.Background;
-using BodyStack.Server.Application.Fitatu;
-using BodyStack.Server.Infrastructure.Security;
 using BodyStack.Server.Infrastructure.Persistence;
-using BodyStack.Server.Application.Suunto;
+using BodyStack.Server.Infrastructure.Security;
+using BodyStack.Server.Integrations.Fitatu;
 using BodyStack.Server.Integrations.Suunto;
-using BodyStack.Server.Domain.Services;
+using BodyStack.Server.Realtime;
 using BodyStack.Server.Security;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
-namespace BodyStack.Server;
-
-public class Program
+var builder = WebApplication.CreateBuilder(new WebApplicationOptions
 {
-    public static void Main(string[] args)
+    Args = args,
+    ContentRootPath = AppContext.BaseDirectory,
+});
+
+AddDatabase(builder);
+AddAccounts(builder);
+AddConnections(builder);
+AddDays(builder);
+AddApi(builder);
+
+var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+{
+    await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
+}
+
+if (args is [CreateAccountCommand.Name, .. var options])
+{
+    return await CreateAccountCommand.RunAsync(app.Services, options);
+}
+
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+app.UseHttpsRedirection();
+app.UseAuthentication();
+app.UseRateLimiter();
+app.UseAuthorization();
+
+app.MapStaticAssets().AllowAnonymous();
+app.MapFallbackToFile("/index.html").AllowAnonymous();
+
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
+}
+
+app.MapHub<MonthHub>(MonthHub.Path, hub => hub.CloseOnAuthenticationExpiration = true);
+
+var api = app.MapGroup("/api").RequireCsrfToken();
+api.MapGet("/health", () => new { status = "ok" }).AllowAnonymous();
+api.MapAccountEndpoints();
+api.MapConnectionEndpoints();
+api.MapDayEndpoints();
+api.MapSuuntoEndpoints();
+api.MapTrackingEndpoints();
+api.MapFallback(() => Results.NotFound());
+
+await app.RunAsync();
+return 0;
+
+static void AddDatabase(WebApplicationBuilder builder)
+{
+    builder.Services.AddDbContext<AppDbContext>((services, options) =>
     {
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        var connectionString = services.GetRequiredService<IConfiguration>().GetConnectionString("Default");
+        if (string.IsNullOrWhiteSpace(connectionString))
         {
-            Args = args,
-            ContentRootPath = AppContext.BaseDirectory
-        });
-
-        // Add services to the container.
-        builder.Services.AddAuthorization();
-
-        builder.Services.AddMemoryCache();
-
-        builder.Services.AddSignalR();
-
-        builder.Services.AddDataProtection();
-
-        builder.Services.AddDbContext<AppDbContext>(options =>
-            options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
-
-        builder.Services.AddScoped<ITokenProtector, TokenProtector>();
-        builder.Services.AddScoped<IFitatuSessionRepository, FitatuSessionRepository>();
-        builder.Services.AddScoped<IMonthDaySummaryRepository, MonthDaySummaryRepository>();
-        builder.Services.AddScoped<FitatuLoginUseCase>();
-        builder.Services.AddScoped<FitatuGetDayUseCase>();
-        builder.Services.AddScoped<FitatuStartMonthRecalculationUseCase>();
-        builder.Services.AddScoped<FitatuExportDayCsvUseCase>();
-        builder.Services.AddScoped<FitatuExportMonthCsvUseCase>();
-
-        builder.Services.AddSingleton<Domain.Fitatu.FitatuDayPlanTotalsCalculator>();
-
-        builder.Services.AddSingleton<IBackgroundTaskQueue<FitatuMonthRecalculationRequest>, BackgroundTaskQueue<FitatuMonthRecalculationRequest>>();
-        builder.Services.AddHostedService<FitatuMonthRecalculationWorker>();
-
-        builder.Services.AddOptions<FitatuOptions>()
-            .Bind(builder.Configuration.GetSection("Fitatu"))
-            .Validate(o => !string.IsNullOrWhiteSpace(o.BaseUrl), "Fitatu:BaseUrl is required")
-            .Validate(o => !string.IsNullOrWhiteSpace(o.ApiKey), "Fitatu:ApiKey is required")
-            .ValidateOnStart();
-
-        builder.Services.AddHttpClient<IFitatuClient, FitatuClient>((sp, httpClient) =>
-        {
-            var options = sp.GetRequiredService<IOptions<FitatuOptions>>().Value;
-            httpClient.BaseAddress = new Uri(options.BaseUrl, UriKind.Absolute);
-        });
-
-        builder.Services.AddSingleton<JwtParser>();
-
-        builder.Services.AddHttpClient<ISuuntoActivityExportClient, SuuntoActivityExportClient>(httpClient =>
-        {
-            httpClient.BaseAddress = new Uri("https://247.sports-tracker.com", UriKind.Absolute);
-        });
-
-        builder.Services.AddHttpClient<ISuuntoSleepExportClient, SuuntoSleepExportClient>(httpClient =>
-        {
-            httpClient.BaseAddress = new Uri("https://247.sports-tracker.com", UriKind.Absolute);
-        });
-
-        builder.Services.AddScoped<SuuntoGetDailyActivitySummaryUseCase>();
-        builder.Services.AddScoped<SuuntoGetDailySleepSummaryUseCase>();
-        
-        // Suunto Workouts & BMR
-        builder.Services.AddHttpClient<ISuuntoWorkoutClient, SuuntoWorkoutClient>();
-        builder.Services.AddScoped<SuuntoGetWorkoutsUseCase>();
-        builder.Services.AddScoped<SuuntoGetDailySummaryUseCase>();
-        builder.Services.AddSingleton<BmrCalculator>();
-        
-        // Suunto User Profile
-        builder.Services.AddHttpClient<ISuuntoUserClient, SuuntoUserClient>();
-        builder.Services.AddScoped<SuuntoGetUserProfileUseCase>();
-
-        // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-        builder.Services.AddOpenApi();
-
-        var app = builder.Build();
-
-        using (var scope = app.Services.CreateScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            db.Database.EnsureCreated();
+            throw new InvalidOperationException("ConnectionStrings:Default is not set. The README explains how to set it.");
         }
 
-        app.UseDefaultFiles();
-        app.MapStaticAssets();
+        options.UseNpgsql(connectionString);
+    });
+}
 
-        // Configure the HTTP request pipeline.
-        if (app.Environment.IsDevelopment())
-        {
-            app.MapOpenApi();
-        }
-
-        app.UseHttpsRedirection();
-
-        app.UseAuthorization();
-
-        app.MapHub<Realtime.FitatuMonthHub>("/hubs/fitatu-month");
-
-        app.MapGet("/api/fitatu/session", async (
-                IFitatuSessionRepository repository,
-                CancellationToken cancellationToken) =>
-            {
-                var session = await repository.GetLatestAsync(cancellationToken);
-                if (session is null)
-                {
-                    return Results.Unauthorized();
-                }
-
-                return Results.Ok(new
-                {
-                    fitatuUserId = session.FitatuUserId,
-                    updatedAt = session.UpdatedAt
-                });
-            })
-            .WithName("FitatuSession");
-
-        app.MapPost("/api/fitatu/login", async (
-                Api.Fitatu.FitatuLoginRequest request,
-                FitatuLoginUseCase useCase,
-                CancellationToken cancellationToken) =>
-            {
-                try
-                {
-                    await useCase.ExecuteAsync(request.Username, request.Password, cancellationToken);
-                    return TypedResults.Ok(new Api.Fitatu.FitatuLoginResponse("ok"));
-                }
-                catch (Exception ex)
-                {
-                    return Results.Problem(ex.Message);
-                }
-            })
-            .WithName("FitatuLogin");
-
-        app.MapPost("/api/fitatu/logout", async (
-                IFitatuSessionRepository repository,
-                CancellationToken cancellationToken) =>
-            {
-                await repository.ClearAsync(cancellationToken);
-                return TypedResults.Ok(new { status = "ok" });
-            })
-            .WithName("FitatuLogout");
-
-        app.MapGet("/api/fitatu/day/{date}", async (
-                string date,
-                FitatuGetDayUseCase useCase,
-                CancellationToken cancellationToken) =>
-            {
-                if (!DateOnly.TryParseExact(date, "yyyy-MM-dd", out var day))
-                {
-                    return Results.BadRequest(new { error = "Invalid date format. Expected yyyy-MM-dd." });
-                }
-
-                try
-                {
-                    var computed = await useCase.ExecuteAsync(day, cancellationToken);
-
-                    var response = new Api.Fitatu.FitatuDayResponse(
-                        Date: day.ToString("yyyy-MM-dd"),
-                        Totals: Api.Fitatu.FitatuTotals.From(computed.Totals),
-                        Meals: computed.Meals.Select(Api.Fitatu.FitatuMealTotals.From).ToArray());
-
-                    return Results.Ok(response);
-                }
-                catch (FitatuSessionNotFoundException)
-                {
-                    return Results.Unauthorized();
-                }
-                catch (Exception ex)
-                {
-                    return Results.Problem(ex.Message);
-                }
-            })
-            .WithName("FitatuGetDay");
-
-        app.MapPost("/api/fitatu/month/{yearMonth}/recalculate", async (
-                string yearMonth,
-                FitatuStartMonthRecalculationUseCase useCase,
-                CancellationToken cancellationToken) =>
-            {
-                try
-                {
-                    await useCase.ExecuteAsync(yearMonth, cancellationToken);
-                    return Results.Accepted();
-                }
-                catch (FitatuSessionNotFoundException)
-                {
-                    return Results.Unauthorized();
-                }
-                catch (MonthExportIncompleteException ex)
-                {
-                    return Results.Conflict(new { error = ex.Message, missingDays = ex.MissingDays });
-                }
-                catch (ArgumentException ex)
-                {
-                    return Results.BadRequest(new { error = ex.Message });
-                }
-                catch (Exception ex)
-                {
-                    return Results.Problem(ex.Message);
-                }
-            })
-            .WithName("FitatuRecalculateMonth");
-
-        app.MapGet("/api/fitatu/month/{yearMonth}/statuses", async (
-                string yearMonth,
-                IFitatuSessionRepository sessionRepository,
-                IMonthDaySummaryRepository summaryRepository,
-                CancellationToken cancellationToken) =>
-            {
-                var session = await sessionRepository.GetLatestAsync(cancellationToken);
-                if (session is null)
-                {
-                    return Results.Unauthorized();
-                }
-
-                try
-                {
-                    var summaries = await summaryRepository.GetByYearMonthAsync(session.FitatuUserId, yearMonth, cancellationToken);
-                    var statuses = summaries.Select(s => new
-                    {
-                        date = s.Date,
-                        status = s.Status.ToLowerInvariant(),
-                        energy = s.Energy,
-                        protein = s.Protein,
-                        fat = s.Fat,
-                        carbohydrate = s.Carbohydrate,
-                        fiber = s.Fiber,
-                        sugars = s.Sugars,
-                        salt = s.Salt
-                    }).ToList();
-
-                    return Results.Ok(new { statuses });
-                }
-                catch (Exception ex)
-                {
-                    return Results.Problem(ex.Message);
-                }
-            })
-            .WithName("FitatuGetMonthStatuses");
-
-        app.MapGet("/api/fitatu/export/day/{date}", async (
-                string date,
-                FitatuExportDayCsvUseCase useCase,
-                CancellationToken cancellationToken) =>
-            {
-                if (!DateOnly.TryParseExact(date, "yyyy-MM-dd", out var day))
-                {
-                    return Results.BadRequest(new { error = "Invalid date format. Expected yyyy-MM-dd." });
-                }
-
-                try
-                {
-                    var csv = await useCase.ExecuteAsync(day, cancellationToken);
-                    return Results.Text(csv, "text/csv");
-                }
-                catch (FitatuSessionNotFoundException)
-                {
-                    return Results.Unauthorized();
-                }
-            })
-            .WithName("FitatuExportDayCsv");
-
-        app.MapGet("/api/fitatu/export/month/{yearMonth}", async (
-                string yearMonth,
-                FitatuExportMonthCsvUseCase useCase,
-                CancellationToken cancellationToken) =>
-            {
-                try
-                {
-                    var csv = await useCase.ExecuteAsync(yearMonth, cancellationToken);
-                    return Results.Text(csv, "text/csv");
-                }
-                catch (MonthExportIncompleteException ex)
-                {
-                    return Results.Conflict(new { error = ex.Message, missingDays = ex.MissingDays });
-                }
-                catch (FitatuSessionNotFoundException)
-                {
-                    return Results.Unauthorized();
-                }
-                catch (ArgumentException ex)
-                {
-                    return Results.BadRequest(new { error = ex.Message });
-                }
-            })
-            .WithName("FitatuExportMonthCsv");
-
-        app.MapFallbackToFile("/index.html");
-
-        app.MapGet("/api/health", () => TypedResults.Ok(new { status = "ok" }))
-        .WithName("GetHealth");
-
-        app.MapGet("/api/suunto/activity/daily", async (
-                HttpRequest request,
-                string? from,
-                string? to,
-                int? ttlMinutes,
-                SuuntoGetDailyActivitySummaryUseCase useCase,
-                CancellationToken cancellationToken) =>
-            {
-                if (!request.Headers.TryGetValue("sttauthorization", out var authHeader) || string.IsNullOrWhiteSpace(authHeader.ToString()))
-                {
-                    return Results.Unauthorized();
-                }
-
-                DateOnly? fromDate = null;
-                DateOnly? toDate = null;
-
-                if (!string.IsNullOrWhiteSpace(from))
-                {
-                    if (!DateOnly.TryParseExact(from, "yyyy-MM-dd", out var parsedFrom))
-                    {
-                        return Results.BadRequest(new { error = "Invalid from date format. Expected yyyy-MM-dd." });
-                    }
-                    fromDate = parsedFrom;
-                }
-
-                if (!string.IsNullOrWhiteSpace(to))
-                {
-                    if (!DateOnly.TryParseExact(to, "yyyy-MM-dd", out var parsedTo))
-                    {
-                        return Results.BadRequest(new { error = "Invalid to date format. Expected yyyy-MM-dd." });
-                    }
-                    toDate = parsedTo;
-                }
-
-                var ttl = TimeSpan.FromMinutes(ttlMinutes.GetValueOrDefault(15));
-                if (ttl < TimeSpan.FromMinutes(1)) ttl = TimeSpan.FromMinutes(1);
-                if (ttl > TimeSpan.FromHours(24)) ttl = TimeSpan.FromHours(24);
-
-                var days = await useCase.ExecuteAsync(authHeader.ToString(), ttl, fromDate, toDate, cancellationToken);
-
-                var responseDays = days
-                    .Select(d => new Api.Suunto.SuuntoDailyActivityResponse(d.Date, d.Steps, d.EnergyConsumption, d.AvgHr, d.AvgHrv, d.Samples))
-                    .ToArray();
-
-                var response = new Api.Suunto.SuuntoDailyActivitySummaryResponse(
-                    Days: responseDays,
-                    TotalSteps: responseDays.Sum(d => d.Steps),
-                    TotalEnergyConsumption: responseDays.Sum(d => d.EnergyConsumption));
-
-                return Results.Ok(response);
-            })
-            .WithName("SuuntoActivityDaily");
-
-        app.MapGet("/api/suunto/sleep/daily", async (
-                HttpRequest request,
-                string? from,
-                string? to,
-                int? ttlMinutes,
-                SuuntoGetDailySleepSummaryUseCase useCase,
-                CancellationToken cancellationToken) =>
-            {
-                if (!request.Headers.TryGetValue("sttauthorization", out var authHeader) || string.IsNullOrWhiteSpace(authHeader.ToString()))
-                {
-                    return Results.Unauthorized();
-                }
-
-                DateOnly? fromDate = null;
-                DateOnly? toDate = null;
-
-                if (!string.IsNullOrWhiteSpace(from))
-                {
-                    if (!DateOnly.TryParseExact(from, "yyyy-MM-dd", out var parsedFrom))
-                    {
-                        return Results.BadRequest(new { error = "Invalid from date format. Expected yyyy-MM-dd." });
-                    }
-                    fromDate = parsedFrom;
-                }
-
-                if (!string.IsNullOrWhiteSpace(to))
-                {
-                    if (!DateOnly.TryParseExact(to, "yyyy-MM-dd", out var parsedTo))
-                    {
-                        return Results.BadRequest(new { error = "Invalid to date format. Expected yyyy-MM-dd." });
-                    }
-                    toDate = parsedTo;
-                }
-
-                var ttl = TimeSpan.FromMinutes(ttlMinutes.GetValueOrDefault(15));
-                if (ttl < TimeSpan.FromMinutes(1)) ttl = TimeSpan.FromMinutes(1);
-                if (ttl > TimeSpan.FromHours(24)) ttl = TimeSpan.FromHours(24);
-
-                var days = await useCase.ExecuteAsync(authHeader.ToString(), ttl, fromDate, toDate, cancellationToken);
-
-                var responseDays = days
-                    .Select(d => new Api.Suunto.SuuntoDailySleepResponse(
-                        d.Date,
-                        d.TotalSleepSeconds,
-                        d.NightSleepSeconds,
-                        d.NapSleepSeconds,
-                        d.SleepSessionsCount,
-                        d.NapSessionsCount))
-                    .ToArray();
-
-                var response = new Api.Suunto.SuuntoDailySleepSummaryResponse(
-                    Days: responseDays,
-                    TotalSleepSeconds: responseDays.Sum(d => d.TotalSleepSeconds));
-
-                return Results.Ok(response);
-            })
-            .WithName("SuuntoSleepDaily");
-
-        // Suunto Workouts Endpoint
-        app.MapGet("/api/suunto/workouts", async (
-                HttpRequest request,
-                string? from,
-                string? to,
-                int? ttlMinutes,
-                SuuntoGetWorkoutsUseCase useCase,
-                CancellationToken cancellationToken) =>
-            {
-                if (!request.Headers.TryGetValue("sttauthorization", out var authHeader) || string.IsNullOrWhiteSpace(authHeader.ToString()))
-                {
-                    return Results.Unauthorized();
-                }
-
-                DateOnly? fromDate = null;
-                DateOnly? toDate = null;
-
-                if (!string.IsNullOrWhiteSpace(from))
-                {
-                    if (!DateOnly.TryParseExact(from, "yyyy-MM-dd", out var parsedFrom))
-                    {
-                        return Results.BadRequest(new { error = "Invalid from date format. Expected yyyy-MM-dd." });
-                    }
-                    fromDate = parsedFrom;
-                }
-
-                if (!string.IsNullOrWhiteSpace(to))
-                {
-                    if (!DateOnly.TryParseExact(to, "yyyy-MM-dd", out var parsedTo))
-                    {
-                        return Results.BadRequest(new { error = "Invalid to date format. Expected yyyy-MM-dd." });
-                    }
-                    toDate = parsedTo;
-                }
-
-                var ttl = TimeSpan.FromMinutes(ttlMinutes.GetValueOrDefault(15));
-                if (ttl < TimeSpan.FromMinutes(1)) ttl = TimeSpan.FromMinutes(1);
-                if (ttl > TimeSpan.FromHours(24)) ttl = TimeSpan.FromHours(24);
-
-                try
-                {
-                    var result = await useCase.ExecuteAsync(authHeader.ToString(), ttl, fromDate, toDate, cancellationToken);
-                    return Results.Ok(result);
-                }
-                catch (Exception ex)
-                {
-                    return Results.Problem(ex.Message);
-                }
-            })
-            .WithName("SuuntoWorkouts");
-
-        // Suunto Daily Summary Endpoint
-        app.MapGet("/api/suunto/daily-summary", async (
-                HttpRequest request,
-                string date,
-                double weightKg,
-                double heightCm,
-                int age,
-                string gender,
-                int? ttlMinutes,
-                SuuntoGetDailySummaryUseCase useCase,
-                CancellationToken cancellationToken) =>
-            {
-                if (!request.Headers.TryGetValue("sttauthorization", out var authHeader) || string.IsNullOrWhiteSpace(authHeader.ToString()))
-                {
-                    return Results.Unauthorized();
-                }
-
-                if (!DateOnly.TryParseExact(date, "yyyy-MM-dd", out var parsedDate))
-                {
-                    return Results.BadRequest(new { error = "Invalid date format. Expected yyyy-MM-dd." });
-                }
-
-                if (weightKg <= 0 || heightCm <= 0 || age <= 0)
-                {
-                    return Results.BadRequest(new { error = "Weight, height, and age must be positive values." });
-                }
-
-                var ttl = TimeSpan.FromMinutes(ttlMinutes.GetValueOrDefault(15));
-                if (ttl < TimeSpan.FromMinutes(1)) ttl = TimeSpan.FromMinutes(1);
-                if (ttl > TimeSpan.FromHours(24)) ttl = TimeSpan.FromHours(24);
-
-                try
-                {
-                    var result = await useCase.ExecuteAsync(
-                        authHeader.ToString(),
-                        parsedDate,
-                        weightKg,
-                        heightCm,
-                        age,
-                        gender,
-                        ttl,
-                        cancellationToken);
-                    return Results.Ok(result);
-                }
-                catch (Exception ex)
-                {
-                    return Results.Problem(ex.Message);
-                }
-            })
-            .WithName("SuuntoDailySummary");
-
-        // Suunto User Profile Endpoint
-        app.MapGet("/api/suunto/user/profile", async (
-                HttpRequest request,
-                SuuntoGetUserProfileUseCase useCase,
-                CancellationToken cancellationToken) =>
-            {
-                if (!request.Headers.TryGetValue("sttauthorization", out var authHeader) || string.IsNullOrWhiteSpace(authHeader.ToString()))
-                {
-                    return Results.Unauthorized();
-                }
-
-                try
-                {
-                    var profile = await useCase.ExecuteAsync(authHeader.ToString(), cancellationToken);
-                    return Results.Ok(profile);
-                }
-                catch (Exception ex)
-                {
-                    return Results.Problem(ex.Message);
-                }
-            })
-            .WithName("SuuntoUserProfile");
-
-        app.Run();
+static void AddAccounts(WebApplicationBuilder builder)
+{
+    // The keys encrypt connection tokens and sign-in cookies. They live outside the database on purpose (ADR 0003).
+    var dataProtection = builder.Services.AddDataProtection().SetApplicationName("BodyStack");
+    var keysPath = builder.Configuration["DataProtection:KeysPath"];
+    if (!string.IsNullOrWhiteSpace(keysPath))
+    {
+        dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keysPath));
     }
+    else if (!builder.Environment.IsDevelopment())
+    {
+        throw new InvalidOperationException("DataProtection:KeysPath is not set. The README explains how to set it.");
+    }
+
+    builder.Services
+        .AddIdentityCore<Account>(options =>
+        {
+            options.User.RequireUniqueEmail = true;
+
+            // A long password beats a short one with odd characters.
+            options.Password.RequiredLength = 12;
+            options.Password.RequireDigit = false;
+            options.Password.RequireLowercase = false;
+            options.Password.RequireUppercase = false;
+            options.Password.RequireNonAlphanumeric = false;
+
+            options.Lockout.MaxFailedAccessAttempts = 5;
+            options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+        })
+        .AddEntityFrameworkStores<AppDbContext>()
+        .AddSignInManager();
+
+    builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();
+    builder.Services.ConfigureApplicationCookie(options =>
+    {
+        options.Cookie.Name = "__Host-BodyStack";
+        options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+        options.Cookie.SameSite = SameSiteMode.Strict;
+        options.ExpireTimeSpan = TimeSpan.FromDays(14);
+
+        // This is an API, so answer with a status code instead of sending people to a sign-in page.
+        options.Events.OnRedirectToLogin = context => Reject(context.Response, StatusCodes.Status401Unauthorized);
+        options.Events.OnRedirectToAccessDenied = context => Reject(context.Response, StatusCodes.Status403Forbidden);
+    });
+
+    // Endpoints need a signed-in account unless they say otherwise.
+    builder.Services.AddAuthorizationBuilder()
+        .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+
+    builder.Services.AddAntiforgery(options =>
+    {
+        options.HeaderName = Csrf.HeaderName;
+        options.Cookie.Name = "__Host-BodyStack.Csrf";
+        options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+        options.Cookie.SameSite = SameSiteMode.Strict;
+    });
+
+    builder.Services.AddRateLimiter(options =>
+    {
+        options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+        options.AddPolicy(AccountEndpoints.SignInRateLimit, http => RateLimitPartition.GetFixedWindowLimiter(
+            http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
+    });
+
+    builder.Services.AddHttpContextAccessor();
+    builder.Services.AddScoped<CurrentAccount>();
+
+    static Task Reject(HttpResponse response, int statusCode)
+    {
+        response.StatusCode = statusCode;
+        return Task.CompletedTask;
+    }
+}
+
+static void AddConnections(WebApplicationBuilder builder)
+{
+    builder.Services.AddOptions<FitatuOptions>()
+        .BindConfiguration("Fitatu")
+        .Validate(o => !string.IsNullOrWhiteSpace(o.BaseUrl), "Fitatu:BaseUrl is required")
+        .Validate(o => !string.IsNullOrWhiteSpace(o.ApiKey), "Fitatu:ApiKey is required")
+        .ValidateOnStart();
+
+    builder.Services.AddSingleton<JwtParser>();
+    builder.Services.AddHttpClient<FitatuClient>((services, http) =>
+        http.BaseAddress = new Uri(services.GetRequiredService<IOptions<FitatuOptions>>().Value.BaseUrl));
+
+    builder.Services.AddSingleton<SuuntoParser>();
+    builder.Services.AddHttpClient<SuuntoClient>()
+        .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+        {
+            AutomaticDecompression = System.Net.DecompressionMethods.All,
+        });
+
+    builder.Services.AddMemoryCache();
+    builder.Services.AddSingleton<AccountLocks>();
+    builder.Services.AddSingleton<ConnectionTokenProtector>();
+    builder.Services.AddScoped<IServiceClientFactory, LiveServiceClientFactory>();
+    builder.Services.AddScoped<ConnectionStore>();
+    builder.Services.AddScoped<FitatuMeals>();
+    builder.Services.AddScoped<SuuntoWatch>();
+}
+
+static void AddDays(WebApplicationBuilder builder)
+{
+    builder.Services.AddSingleton(TimeProvider.System);
+    builder.Services.AddScoped<DayReader>();
+    builder.Services.AddScoped<GenerateDailyTrackingExportUseCase>();
+    builder.Services.AddScoped<GenerateWeeklyTrackingExportUseCase>();
+    builder.Services.AddSingleton<MonthRecalculationQueue>();
+    builder.Services.AddHostedService<MonthRecalculationWorker>();
+}
+
+static void AddApi(WebApplicationBuilder builder)
+{
+    builder.Services.ConfigureHttpJsonOptions(options =>
+        options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)));
+    builder.Services.AddProblemDetails();
+    builder.Services.AddExceptionHandler<ApiErrorHandler>();
+    builder.Services.AddSignalR();
+    builder.Services.AddOpenApi();
 }

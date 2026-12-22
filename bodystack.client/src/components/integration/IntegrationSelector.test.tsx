@@ -10,7 +10,6 @@ describe('IntegrationSelector', () => {
 
     expect(screen.getByRole('button', { name: 'Fitatu' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Suunto' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Template' })).toBeInTheDocument()
   })
 
   it('marks active integration as selected', () => {
@@ -21,10 +20,10 @@ describe('IntegrationSelector', () => {
     const suuntoButton = screen.getByRole('button', { name: 'Suunto' })
 
     // Fitatu should have active styling (bg-slate-900)
-    expect(fitatuButton.className).toContain('bg-slate-900')
+    expect(fitatuButton).toHaveClass('bg-slate-900')
     // Suunto should not
-    expect(suuntoButton.className).toContain('border')
-    expect(suuntoButton.className).not.toContain('bg-slate-900')
+    expect(suuntoButton).toHaveClass('border')
+    expect(suuntoButton).not.toHaveClass('bg-slate-900')
   })
 
   it('calls onIntegrationChange when tab clicked', () => {
@@ -37,7 +36,7 @@ describe('IntegrationSelector', () => {
   })
 
   it('renders correct styling for each integration', () => {
-    const integrations: IntegrationKey[] = ['fitatu', 'suunto', 'template']
+    const integrations: IntegrationKey[] = ['fitatu', 'suunto']
 
     integrations.forEach((integration) => {
       const onChange = vi.fn()
@@ -46,7 +45,7 @@ describe('IntegrationSelector', () => {
       )
 
       const activeButton = screen.getByRole('button', { name: integration.charAt(0).toUpperCase() + integration.slice(1) })
-      expect(activeButton.className).toContain('bg-slate-900')
+      expect(activeButton).toHaveClass('bg-slate-900')
 
       unmount()
     })

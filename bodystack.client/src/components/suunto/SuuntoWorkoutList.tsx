@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SuuntoWorkoutCard } from './SuuntoWorkoutCard';
 import { getSuuntoWorkouts } from '../../api/suuntoApi';
@@ -19,13 +19,7 @@ export const SuuntoWorkoutList: React.FC = () => {
     setSttAuthorization(getSuuntoKey());
   }, [suunto, getSuuntoKey]);
 
-  useEffect(() => {
-    if (!sttAuthorization) return;
-
-    loadWorkouts();
-  }, [sttAuthorization]);
-
-  const loadWorkouts = async () => {
+  const loadWorkouts = useCallback(async () => {
     if (!sttAuthorization) return;
     
     setIsLoading(true);
@@ -50,7 +44,11 @@ export const SuuntoWorkoutList: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [sttAuthorization]);
+
+  useEffect(() => {
+    void loadWorkouts();
+  }, [loadWorkouts]);
   
   if (!sttAuthorization) {
     return (

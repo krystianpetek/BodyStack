@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useCallback, useEffect, useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getSuuntoWorkouts, getSuuntoUserProfile } from '../../api/suuntoApi';
 import { useIntegrationsAuth } from '../../hooks/useIntegrationsAuth';
@@ -30,13 +30,7 @@ export const DailySummaryWithWorkouts: React.FC<DailySummaryWithWorkoutsProps> =
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!sttAuthorization) return;
-
-    loadData();
-  }, [sttAuthorization]);
-
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     if (!sttAuthorization) return;
 
     setIsLoading(true);
@@ -64,7 +58,11 @@ export const DailySummaryWithWorkouts: React.FC<DailySummaryWithWorkoutsProps> =
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [sttAuthorization]);
+
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
 
   // Grupuj workouty po dacie
   const workoutsByDate = useMemo(() => {

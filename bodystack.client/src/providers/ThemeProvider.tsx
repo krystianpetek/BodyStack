@@ -1,6 +1,5 @@
 import React from 'react'
-
-type Theme = 'light' | 'dark'
+import { ThemeContext, type Theme, type ThemeContextValue } from './themeContext'
 
 const storageKey = 'bodystack.theme'
 
@@ -11,14 +10,6 @@ function readInitialTheme(): Theme {
   const prefersDark = window.matchMedia?.('(prefers-color-scheme: dark)').matches
   return prefersDark ? 'dark' : 'light'
 }
-
-type ThemeContextValue = {
-  theme: Theme
-  setTheme: React.Dispatch<React.SetStateAction<Theme>>
-  toggleTheme: () => void
-}
-
-const ThemeContext = React.createContext<ThemeContextValue | null>(null)
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setTheme] = React.useState<Theme>(() => readInitialTheme())
@@ -36,13 +27,5 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     [theme],
   )
 
-  return React.createElement(ThemeContext.Provider, { value }, children)
-}
-
-export function useThemeContext() {
-  const ctx = React.useContext(ThemeContext)
-  if (!ctx) {
-    throw new Error('useTheme must be used within ThemeProvider')
-  }
-  return ctx
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
 }
