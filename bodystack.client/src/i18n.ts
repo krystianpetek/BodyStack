@@ -22,7 +22,6 @@ const resources = {
         pricing: 'Pricing',
         faq: 'FAQ',
         contact: 'Contact',
-        template: 'Template',
       },
       login: {
         title: 'Login to Fitatu',
@@ -158,7 +157,6 @@ const resources = {
         pricing: 'Cennik',
         faq: 'FAQ',
         contact: 'Kontakt',
-        template: 'Template',
       },
       login: {
         title: 'Logowanie do Fitatu',
