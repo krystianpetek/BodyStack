@@ -98,17 +98,17 @@ describe('App', () => {
 
   it('keeps the demo within its months', async () => {
     vi.mocked(api.getAccount).mockResolvedValue(demo)
-    openApp('/days/2026-09-01')
+    openApp('/days/2025-12-01')
 
     expect(await screen.findByRole('link', { name: 'Previous day' })).toHaveAttribute('aria-disabled', 'true')
   })
 
-  it.each(['/days/2026-08-31', '/months/2026-08'])('says that the demo starts after %s', async old => {
+  it.each(['/days/2025-11-30', '/months/2025-11'])('says that the demo starts after %s', async old => {
     vi.mocked(api.getAccount).mockResolvedValue(demo)
     openApp(old)
 
     expect(await screen.findByRole('heading', { name: 'The demo starts later' })).toBeInTheDocument()
-    expect(screen.getByText(/1 September 2026/)).toBeInTheDocument()
+    expect(screen.getByText(/1 December 2025/)).toBeInTheDocument()
   })
 
   it('hides connections in the demo', async () => {

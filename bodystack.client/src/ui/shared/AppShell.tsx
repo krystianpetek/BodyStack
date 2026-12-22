@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import type { Account } from '../../api/contract'
+import { navigation, type NavigationEntry } from '../../app/navigation'
 import { paths } from '../../app/paths'
 import { useTexts } from '../texts'
 import styles from './AppShell.module.css'
@@ -10,11 +11,13 @@ interface Props {
   /** Null when nobody is signed in. */
   account: Account | null
   onSignOut?: () => void
+  /** Only the preview page shows others, to check the ones that are still to come. */
+  entries?: NavigationEntry[]
   children: ReactNode
 }
 
 /** The frame around every screen except the landing page. */
-export function AppShell({ account, onSignOut, children }: Props) {
+export function AppShell({ account, onSignOut, entries = navigation, children }: Props) {
   const { t } = useTexts()
   const isOwnAccount = account !== null && !account.isDemo
 
@@ -30,20 +33,25 @@ export function AppShell({ account, onSignOut, children }: Props) {
           </Link>
           {account ? (
             <nav aria-label={t('nav.label')}>
-              <NavLink to={paths.days}>{t('nav.day')}</NavLink>
-              <NavLink to={paths.months}>{t('nav.month')}</NavLink>
-              {isOwnAccount ? <NavLink to={paths.connections}>{t('nav.connections')}</NavLink> : null}
+              {entries.map(({ to, name }) => (
+                <NavLink key={name} to={to}>
+                  {t(`nav.${name}`)}
+                </NavLink>
+              ))}
             </nav>
           ) : null}
-          {isOwnAccount ? (
-            <button type="button" className={`${styles.right} ${styles.signOut}`} onClick={onSignOut}>
-              {t('nav.signOut')}
-            </button>
-          ) : (
-            <NavLink className={styles.right} to={paths.signIn}>
-              {t('nav.signIn')}
-            </NavLink>
-          )}
+          <div className={styles.account}>
+            {isOwnAccount ? (
+              <>
+                <NavLink to={paths.connections}>{t('nav.connections')}</NavLink>
+                <button type="button" className={styles.signOut} onClick={onSignOut}>
+                  {t('nav.signOut')}
+                </button>
+              </>
+            ) : (
+              <NavLink to={paths.signIn}>{t('nav.signIn')}</NavLink>
+            )}
+          </div>
           {account?.isDemo ? <p className={styles.demo}>{t('nav.demo')}</p> : null}
         </header>
         <main id="content" className={styles.main} tabIndex={-1}>

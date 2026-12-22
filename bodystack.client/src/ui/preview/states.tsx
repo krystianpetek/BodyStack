@@ -2,6 +2,8 @@ import type { ReactElement } from 'react'
 import { ConnectionsPage, type ConnectionRequest } from '../account/ConnectionsPage'
 import { SignInPage } from '../account/SignInPage'
 import type { Account, Connection, ConnectionStatus, DayView, MonthView, Problem } from '../../api/contract'
+import type { NavigationEntry } from '../../app/navigation'
+import { paths } from '../../app/paths'
 import { DayPage } from '../day/DayPage'
 import { LandingPage } from '../landing/LandingPage'
 import type { MonthActionsProps } from '../month/MonthActions'
@@ -26,6 +28,23 @@ function inApp(content: ReactElement, account: Account | null = demo) {
   return (
     <AppShell account={account} onSignOut={ignore}>
       {content}
+    </AppShell>
+  )
+}
+
+/** What the navigation will look like with every screen that is planned. */
+const allEntries: NavigationEntry[] = [
+  { to: paths.days, name: 'day' },
+  { to: paths.months, name: 'month' },
+  { to: '/year', name: 'year' },
+  { to: '/check', name: 'check' },
+  { to: '/race', name: 'race' },
+]
+
+function navigationState(account: Account) {
+  return (
+    <AppShell account={account} onSignOut={ignore} entries={allEntries}>
+      <p>{account.email}</p>
     </AppShell>
   )
 }
@@ -148,6 +167,9 @@ export const states: Record<string, ReactElement> = {
   }),
   'month-loading': monthWithout({ status: 'loading' }),
   'month-unknown-error': monthWithout(failed('something_new')),
+
+  'navigation-demo': navigationState(demo),
+  'navigation-own-account': navigationState(person),
 
   'landing-signed-in': <LandingPage hasOwnAccount onOpenDemo={ignore} />,
   'sign-in': signIn(false),

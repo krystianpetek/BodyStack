@@ -7,6 +7,9 @@ export const en: Texts = {
     skip: 'Skip to content',
     day: 'Day',
     month: 'Month',
+    year: 'Year',
+    check: 'Check',
+    race: 'Race',
     connections: 'Connections',
     signIn: 'Sign in',
     signOut: 'Sign out',
@@ -117,7 +120,7 @@ export const en: Texts = {
   },
   meals: {
     breakfast: 'Breakfast',
-    second_breakfast: 'Second breakfast',
+    second_breakfast: '2nd breakfast',
     lunch: 'Lunch',
     dinner: 'Dinner',
     snack: 'Snack',
