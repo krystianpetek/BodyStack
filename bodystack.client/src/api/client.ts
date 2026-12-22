@@ -59,7 +59,7 @@ async function send(path: string, { method = 'GET', body, headers, signal }: Req
 }
 
 /** For the answers that come without a code of their own. */
-const codesByStatus: Record<number, string> = { 401: 'not_signed_in', 429: 'too_many_attempts' }
+const codesByStatus: Record<number, string> = { 401: 'not_signed_in', 429: 'too_many_requests' }
 
 async function readProblem(response: Response): Promise<Problem> {
   const body = (await response.json().catch(() => null)) as Partial<Problem> | null
