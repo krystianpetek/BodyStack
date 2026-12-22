@@ -1,4 +1,5 @@
 import { Route, Routes } from 'react-router-dom'
+import { CheckScreen } from './CheckScreen'
 import { ConnectionsScreen } from './ConnectionsScreen'
 import { DayScreen } from './DayScreen'
 import { LandingScreen } from './LandingScreen'
@@ -7,6 +8,7 @@ import { NotFound } from './NotFound'
 import { paths } from './paths'
 import { SignedInLayout } from './SignedInLayout'
 import { SignInScreen } from './SignInScreen'
+import { WatchScreen } from './WatchScreen'
 
 export function App() {
   return (
@@ -18,6 +20,10 @@ export function App() {
         <Route path={paths.day(':date')} element={<DayScreen />} />
         <Route path={paths.months} element={<MonthScreen />} />
         <Route path={paths.month(':month')} element={<MonthScreen />} />
+        <Route path={paths.check} element={<CheckScreen />} />
+        <Route path="/check/:cause/:effect" element={<CheckScreen />} />
+        <Route path={paths.watch} element={<WatchScreen />} />
+        <Route path="/check/watch/:weeks" element={<WatchScreen />} />
         <Route path={paths.connections} element={<ConnectionsScreen />} />
         <Route path="*" element={<NotFound />} />
       </Route>
