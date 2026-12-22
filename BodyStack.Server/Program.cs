@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
@@ -16,6 +17,7 @@ using BodyStack.Server.Realtime;
 using BodyStack.Server.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -26,6 +28,7 @@ var builder = WebApplication.CreateBuilder(new WebApplicationOptions
     ContentRootPath = AppContext.BaseDirectory,
 });
 
+AddReverseProxy(builder);
 AddDatabase(builder);
 AddAccounts(builder);
 AddConnections(builder);
@@ -44,6 +47,7 @@ if (args is [CreateAccountCommand.Name, .. var options])
     return await CreateAccountCommand.RunAsync(app.Services, options);
 }
 
+app.UseForwardedHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseHttpsRedirection();
@@ -72,6 +76,21 @@ api.MapFallback(() => Results.NotFound());
 
 await app.RunAsync();
 return 0;
+
+static void AddReverseProxy(WebApplicationBuilder builder)
+{
+    // A proxy that ends HTTPS tells the app the visitor's scheme and address in headers. Anybody can send those
+    // headers, so they count only when they come from a network listed here, or from this machine.
+    var trustedNetworks = builder.Configuration.GetSection("ReverseProxy:TrustedNetworks").Get<string[]>() ?? [];
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    {
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        foreach (var network in trustedNetworks)
+        {
+            options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
+        }
+    });
+}
 
 static void AddDatabase(WebApplicationBuilder builder)
 {
@@ -178,7 +197,7 @@ static void AddConnections(WebApplicationBuilder builder)
     builder.Services.AddHttpClient<SuuntoClient>()
         .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
         {
-            AutomaticDecompression = System.Net.DecompressionMethods.All,
+            AutomaticDecompression = DecompressionMethods.All,
         });
 
     builder.Services.AddMemoryCache();
