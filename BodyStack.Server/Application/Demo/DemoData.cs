@@ -1,4 +1,5 @@
 using BodyStack.Server.Application.Connections;
+using BodyStack.Server.Application.Races;
 using BodyStack.Server.Domain.Days;
 using BodyStack.Server.Infrastructure.Persistence;
 using BodyStack.Server.Integrations.Demo;
@@ -7,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 namespace BodyStack.Server.Application.Demo;
 
 /// <summary>
-/// Keeps the meals and weights of the whole demo stored, so visitors never have to wait for them. Runs before the server
+/// Keeps the meals, weights and the planned race of the whole demo stored, so visitors never have to wait for them. Runs before the server
 /// starts to answer, and again on the first request after a meal, a weighing or midnight has changed the story.
 /// </summary>
 public sealed class DemoData(IServiceScopeFactory scopes, TimeProvider clock) : IDisposable
@@ -66,6 +67,8 @@ public sealed class DemoData(IServiceScopeFactory scopes, TimeProvider clock) : 
         var to = new YearMonth(story.Today.Year, story.Today.Month).LastDay;
         await fitatu.FetchDaysAsync(account, from, to, cancellationToken);
         await intervals.FetchForDemoAsync(account, from, cancellationToken);
+
+        await scope.ServiceProvider.GetRequiredService<RaceStore>().SetDemoRaceAsync(account.Id, story.GetNextRace(), cancellationToken);
 
         return new Update(story.Today, story.GetNextChange());
     }

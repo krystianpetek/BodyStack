@@ -16,6 +16,7 @@ export function problemOf(error: unknown): Problem {
 
 interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE'
+  /** A blob is sent as it is, with its own content type. Anything else is sent as JSON. */
   body?: unknown
   headers?: Record<string, string>
   signal?: AbortSignal

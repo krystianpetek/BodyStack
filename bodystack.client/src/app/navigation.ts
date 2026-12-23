@@ -13,5 +13,7 @@ export interface NavigationEntry {
 export const navigation: NavigationEntry[] = [
   { to: paths.days, name: 'day' },
   { to: paths.months, name: 'month' },
+  { to: paths.years, name: 'year' },
   { to: paths.check, name: 'check' },
+  { to: paths.races, name: 'race' },
 ]

@@ -1,4 +1,5 @@
 using System.Globalization;
+using BodyStack.Server.Domain.Exceptions;
 using BodyStack.Server.Domain.Weights;
 
 namespace BodyStack.Server.Application.Weights;
@@ -6,7 +7,8 @@ namespace BodyStack.Server.Application.Weights;
 /// <summary>Reads weights from a CSV file, as other apps and spreadsheets save them.</summary>
 /// <remarks>
 /// Columns are separated with a semicolon, a tab or a comma. A header is optional. Without one, the date comes first and
-/// the weight second. The weight is in kilograms, with a decimal point or comma.
+/// the weight second. The weight is in kilograms, with a decimal point or comma. When the file says that it is in another
+/// unit, all of it is refused.
 /// </remarks>
 public static class WeightsCsv
 {
@@ -16,15 +18,18 @@ public static class WeightsCsv
     /// <param name="SkippedLines">Numbers of the lines without a usable date and weight, starting from 1.</param>
     public sealed record Result(IReadOnlyDictionary<DateOnly, decimal> Weights, IReadOnlyList<int> SkippedLines);
 
-    private sealed record Columns(int Date, int Weight, int Count);
+    /// <param name="IsInKilograms">The header says so. Units named elsewhere are then about something else.</param>
+    private sealed record Columns(int Date, int Weight, int Count, bool IsInKilograms);
 
     /// <param name="today">Later dates are skipped.</param>
+    /// <exception cref="WeightsInOtherUnitException">The weights are not in kilograms.</exception>
     public static Result Parse(string text, DateOnly today)
     {
         var lines = text.TrimStart('\uFEFF').ReplaceLineEndings("\n").Split('\n');
         var weights = new Dictionary<DateOnly, decimal>();
         var skipped = new List<int>();
         Columns? columns = null;
+        var namesOtherUnit = false;
 
         for (var i = 0; i < lines.Length; i++)
         {
@@ -40,13 +45,20 @@ public static class WeightsCsv
                 columns = FindColumns(fields);
                 if (columns is not null)
                 {
+                    namesOtherUnit |= fields.Any(WeightUnits.NamesOther) || fields.Any(WeightUnits.IsOther);
                     continue;
                 }
 
-                columns = new Columns(Date: 0, Weight: 1, Count: 2);
+                // A title can come before the header, so only a line with a date shows that there is none.
+                if (fields.Any(field => TryParseDate(field, out _)))
+                {
+                    columns = new Columns(Date: 0, Weight: 1, Count: 2, IsInKilograms: false);
+                }
             }
 
-            if (TryParseDate(fields.ElementAtOrDefault(columns.Date), out var date)
+            namesOtherUnit |= NamesOtherUnit(fields, columns);
+            if (columns is not null
+                && TryParseDate(fields.ElementAtOrDefault(columns.Date), out var date)
                 && date.Year >= 2000
                 && date <= today
                 && TryParseWeight(WeightField(fields, columns, separator), out var kilograms))
@@ -59,7 +71,9 @@ public static class WeightsCsv
             }
         }
 
-        return new Result(weights, skipped);
+        return namesOtherUnit && columns is not { IsInKilograms: true }
+            ? throw new WeightsInOtherUnitException()
+            : new Result(weights, skipped);
     }
 
     private static char SeparatorOf(string line) => line.Contains(';') ? ';' : line.Contains('\t') ? '\t' : ',';
@@ -91,16 +105,54 @@ public static class WeightsCsv
     }
 
     /// <returns>Null when the line is not a header.</returns>
+    /// <exception cref="WeightsInOtherUnitException">There is a column with the weight, but only in another unit.</exception>
     private static Columns? FindColumns(List<string> header)
     {
         var date = header.FindIndex(name => Contains(name, "date") || Contains(name, "data"));
+        if (date < 0)
+        {
+            return null;
+        }
 
-        // A weight in pounds would look like a believable one in kilograms.
-        var weight = header.FindIndex(name =>
-            (Contains(name, "weight") || Contains(name, "waga") || Contains(name, "masa") || Contains(name, "kg")) && !Contains(name, "lb"));
-        return date >= 0 && weight >= 0 ? new Columns(date, weight, header.Count) : null;
+        // Next to the weight there can be the mass of muscles, or the index in kg/m², so the clearest name wins.
+        var weights = header.Select((name, index) => (Name: name, Index: index))
+            .Where(column => column.Index != date && RankOf(column.Name) < 3)
+            .OrderBy(column => RankOf(column.Name))
+            .ToList();
+        if (weights.Count == 0)
+        {
+            return null;
+        }
+
+        var best = weights.Where(column => RankOf(column.Name) == RankOf(weights[0].Name)).ToList();
+        var usable = best.Where(column => !WeightUnits.IsInOther(column.Name)).OrderByDescending(column => WeightUnits.IsInKilograms(column.Name)).ToList();
+        return usable.Count > 0
+            ? new Columns(date, usable[0].Index, header.Count, WeightUnits.IsInKilograms(usable[0].Name))
+            : throw new WeightsInOtherUnitException();
+
+        static int RankOf(string name)
+            => Contains(name, "/m") ? 3
+                : Contains(name, "weight") || Contains(name, "waga") ? 0
+                : Contains(name, "masa") || Contains(name, "mass") ? 1
+                : WeightUnits.IsInKilograms(name) || WeightUnits.NamesOther(name) ? 2
+                : 3;
 
         static bool Contains(string name, string part) => name.Contains(part, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Whether a line other than the header says that the weights are not in kilograms.</summary>
+    /// <param name="columns">Null in a line before the header.</param>
+    private static bool NamesOtherUnit(List<string> fields, Columns? columns)
+    {
+        // A title above the header, or a line with units below it.
+        if (columns is null || !TryParseDate(fields.ElementAtOrDefault(columns.Date), out _))
+        {
+            return fields.Any(WeightUnits.NamesOther) || fields.Any(WeightUnits.IsOther);
+        }
+
+        // "165.2 lb", or the unit in a column of its own.
+        return fields.Where((_, index) => index != columns.Date)
+            .Any(field => WeightUnits.IsOther(field) || (field == fields.ElementAtOrDefault(columns.Weight) && WeightUnits.IsInOther(field)));
     }
 
     private static string? WeightField(List<string> fields, Columns columns, char separator)

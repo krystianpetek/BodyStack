@@ -1,6 +1,9 @@
 using System.Diagnostics;
 using System.Net;
 using BodyStack.Server.Domain.Checks;
+using BodyStack.Server.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -75,6 +78,53 @@ public sealed class CheckTests(ApiFixture fixture, ITestOutputHelper output) : I
         }
     }
 
+    /// <summary>
+    /// The answers of the demo are the same for everybody, so they are kept in memory. The database proves it: with the
+    /// meals and weights gone, the answers are still there. They follow the story once it has moved on.
+    /// </summary>
+    [Fact]
+    public async Task Visitors_of_the_demo_get_answers_that_are_ready_until_the_story_changes()
+    {
+        var clock = new TestClock("2026-12-22 14:01:00 +01:00");
+        await using var api = new BodyStackApi(fixture.NewDatabase(), _keys.FullName, clock);
+        var urls = new[] { "/api/checks/nights", "/api/checks/nights?effect=deepSleep", "/api/checks/watch", "/api/checks/watch?weeks=16", "/api/races/plan" };
+        var first = await ReadAllAsync(await api.OpenDemoAsync());
+        await EmptyAsync();
+
+        Assert.Equal(first, await ReadAllAsync(await api.OpenDemoAsync()));
+        Assert.NotEqual(first[4], await (await api.OpenDemoAsync()).Http.GetStringAsync("/api/races/plan?seconds=9000"));
+
+        // The next ten minutes of the watch.
+        clock.SetTo("2026-12-22 14:10:05 +01:00");
+        await EmptyAsync();
+        Assert.All(first.Zip(await ReadAllAsync(await api.OpenDemoAsync())).Take(4), pair => Assert.NotEqual(pair.First, pair.Second));
+
+        async Task<string[]> ReadAllAsync(TestClient visitor) => await Task.WhenAll(urls.Select(visitor.Http.GetStringAsync));
+
+        async Task EmptyAsync()
+        {
+            using var scope = api.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            await db.EatenDays.ExecuteDeleteAsync();
+            await db.Weights.ExecuteDeleteAsync();
+            await db.Workouts.ExecuteDeleteAsync();
+        }
+    }
+
+    [Fact]
+    public async Task Many_visitors_at_once_are_not_told_that_the_demo_is_busy()
+    {
+        await using var api = new BodyStackApi(fixture.NewDatabase(), _keys.FullName);
+        var visitors = await Task.WhenAll(Enumerable.Range(0, 30).Select(_ => api.OpenDemoAsync()));
+
+        var answers = await Task.WhenAll(visitors.SelectMany(visitor => Enum.GetValues<CheckCause>()
+            .Select(cause => $"/api/checks/nights?cause={cause}")
+            .Concat(["/api/checks/watch", "/api/races/plan", "/api/races/plan?seconds=9000", "/api/races/plan?gels=3"])
+            .Select(url => visitor.Http.GetAsync(url))));
+
+        Assert.All(answers, answer => Assert.Equal(HttpStatusCode.OK, answer.StatusCode));
+    }
+
     [Theory]
     [InlineData("2026-12-22 14:00:00 +01:00")]
     [InlineData("2027-03-01 07:30:00 +01:00")]
@@ -116,9 +166,7 @@ public sealed class CheckTests(ApiFixture fixture, ITestOutputHelper output) : I
             output.WriteLine($"{weeks} weeks: {watch.GetProperty("answer")} {watch.GetProperty("excess")} ± {watch.GetProperty("excessMargin")} "
                 + $"{watch.GetProperty("watchKcal")} {watch.GetProperty("bodyKcal")} ± {watch.GetProperty("bodyMargin")} in {time.ElapsedMilliseconds} ms");
 
-            // Eight weeks are at the edge of what can be said, so the answer to them depends on the date.
-            var expected = weeks switch { 3 => "tooUncertain", 8 => null, _ => "difference" };
-            Assert.Equal(expected ?? watch.GetProperty("answer").GetString(), watch.GetProperty("answer").GetString());
+            Assert.Equal(weeks < WatchCheck.ReliableWeeks ? "tooUncertain" : "difference", watch.GetProperty("answer").GetString());
             Assert.Equal("connected", watch.GetProperty("intervals").GetProperty("status").GetString());
         }
     }

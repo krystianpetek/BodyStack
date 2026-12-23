@@ -58,6 +58,9 @@ expect "saving a weight" "$(change PUT weights/2025-05-10 --json '{"kg":71.4}')"
 expect "reading it" "$(site "https://$HOST/api/weights?from=2025-05-01&to=2025-05-31")" '"kg":71.4'
 expect "previewing a file with weights" "$(change POST weights/import/preview -H 'Content-Type: text/csv' --data-binary '2025-05-11;71.2')" 200
 expect "the watch against the weight, without a watch" "$(change GET checks/watch)" 409
+expect "a year" "$(site "https://$HOST/api/year?year=2025")" '"eaten":500'
+expect "adding a race" "$(change POST races --json '{"name":"Bieg","date":"2099-05-10","distanceMeters":10000,"ascentMeters":120}')" 200
+expect "planning it from the new weight or without one" "$(change GET races/plan)" 200
 expect "fetching the whole history" "$(change POST history-import)" 202
 expect "it runs" "$(site "https://$HOST/api/history-import")" '"status":"running"'
 expect "stopping it" "$(change POST history-import/stop)" 204
@@ -68,6 +71,8 @@ headline "Going back"
 if [[ -n $new_migrations ]]; then
   echo "The new version changed the database: $new_migrations"
   deploy new rollback <<< "nie"
+  expect "the warning names the weights" "$output" "wpisane wagi"
+  expect "and the races" "$output" "biegi z planami"
   expect "without TAK nothing changes" "$(running_version)" "bodystack-app:new healthy"
   deploy new rollback <<< "TAK"
   before=$before_update

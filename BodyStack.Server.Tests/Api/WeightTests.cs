@@ -69,6 +69,24 @@ public sealed class WeightTests(ApiFixture fixture)
     }
 
     [Fact]
+    public async Task A_file_in_pounds_is_refused_already_in_the_preview()
+    {
+        var client = await _api.SignInNewAccountAsync();
+        const string file = "Date,Weight (lbs)\n2026-03-01,165.2\n";
+
+        var preview = await client.SendAsync(HttpMethod.Post, "/api/weights/import/preview", new StringContent(file, Encoding.UTF8, "text/csv"));
+        var import = await ImportAsync(client, file);
+
+        foreach (var refused in new[] { preview, import })
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+            Assert.Contains("\"weights_other_unit\"", await refused.Content.ReadAsStringAsync());
+        }
+
+        Assert.Equal("[]", await ReadAsync(client));
+    }
+
+    [Fact]
     public async Task A_preview_shows_what_was_read_and_stores_nothing()
     {
         var client = await _api.SignInNewAccountAsync();

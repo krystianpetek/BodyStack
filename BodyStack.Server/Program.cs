@@ -9,6 +9,7 @@ using BodyStack.Server.Application.Connections;
 using BodyStack.Server.Application.Days;
 using BodyStack.Server.Application.Demo;
 using BodyStack.Server.Application.Imports;
+using BodyStack.Server.Application.Races;
 using BodyStack.Server.Application.Tracking;
 using BodyStack.Server.Application.Weights;
 using BodyStack.Server.Domain.Accounts;
@@ -100,6 +101,8 @@ api.MapTrackingEndpoints();
 api.MapWeightEndpoints();
 api.MapCheckEndpoints();
 api.MapHistoryImportEndpoints();
+api.MapYearEndpoints();
+api.MapRaceEndpoints();
 api.MapFallback(() => Results.NotFound());
 
 await app.RunAsync();
@@ -107,7 +110,7 @@ return 0;
 
 static void AddServerLimits(WebApplicationBuilder builder)
 {
-    // The largest thing anyone sends is a Suunto token. A file with weights has its own, larger limit. The server reads a request before it knows who sent it.
+    // The largest thing anyone sends is a Suunto token. Files with weights and routes have their own, larger limits. The server reads a request before it knows who sent it.
     builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 64 * 1024);
     builder.Services.AddRequestLimits();
 
@@ -254,6 +257,7 @@ static void AddDays(WebApplicationBuilder builder)
 {
     builder.Services.AddSingleton(TimeProvider.System);
     builder.Services.AddScoped<DayReader>();
+    builder.Services.AddScoped<YearReader>();
     builder.Services.AddScoped<GenerateDailyTrackingExportUseCase>();
     builder.Services.AddScoped<GenerateWeeklyTrackingExportUseCase>();
     builder.Services.AddSingleton<MonthRecalculationQueue>();
@@ -265,6 +269,8 @@ static void AddHistory(WebApplicationBuilder builder)
 {
     builder.Services.AddScoped<WatchHistory>();
     builder.Services.AddScoped<WeightStore>();
+    builder.Services.AddScoped<RaceStore>();
+    builder.Services.AddScoped<RacePlanner>();
     builder.Services.AddScoped<CheckReader>();
 
     builder.Services.AddOptions<HistoryImportOptions>().BindConfiguration("HistoryImport");
@@ -277,6 +283,7 @@ static void AddDemo(WebApplicationBuilder builder)
 {
     builder.Services.AddScoped<DemoAccount>();
     builder.Services.AddSingleton<DemoData>();
+    builder.Services.AddSingleton<DemoAnswers>();
     builder.Services.AddSingleton<DemoRecalculationQueue>();
     builder.Services.AddHostedService<DemoRecalculationWorker>();
     builder.Services.Configure<SecurityStampValidatorOptions>(options =>

@@ -118,7 +118,7 @@ public sealed class SuuntoParser(ILogger<SuuntoParser> logger)
             : default(JsonElement?);
 
         return new Workout(
-            Id: element.GetProperty("workoutKey").GetString()!,
+            Id: element.GetProperty("workoutKey").GetString()!.Replace("\0", ""), // PostgreSQL cannot store it
             Type: SuuntoWorkoutTypes.GetKey((int)(GetNumber(element, "activityId") ?? -1)),
             Start: DateTimeOffset.FromUnixTimeMilliseconds(element.GetProperty("startTime").GetInt64()),
             Duration: TimeSpan.FromSeconds(element.GetProperty("totalTime").GetDouble()),

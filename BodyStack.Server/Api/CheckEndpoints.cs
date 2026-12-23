@@ -19,7 +19,7 @@ public static class CheckEndpoints
         {
             var question = new NightQuestion(Parse(cause, CheckCause.Deficit), Parse(effect, CheckEffect.Hrv));
             return NightCheckView.Create(await reader.CompareNightsAsync(await current.GetAsync(), question, cancellationToken));
-        });
+        }).LimitAnswers();
 
         checks.MapGet("/watch", async (
             int? weeks,
@@ -42,8 +42,9 @@ public static class CheckEndpoints
                 new(
                     await connections.GetStatusAsync(account.Id, ConnectionService.Intervals, cancellationToken),
                     await connections.GetFetchedAtAsync(account.Id, ConnectionService.Intervals, cancellationToken)));
-        });
+        }).LimitAnswers();
     }
+
     /// <summary>Takes the names as the answers spell them. The framework itself would insist on the capital letter.</summary>
     private static T Parse<T>(string? name, T whenMissing)
         where T : struct, Enum

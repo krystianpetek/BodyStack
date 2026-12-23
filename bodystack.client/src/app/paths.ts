@@ -11,6 +11,13 @@ export const paths = {
   day: (date: string) => `/days/${date}`,
   months: '/months',
   month: (month: string) => `/months/${month}`,
+  /** The last twelve months. */
+  years: '/years',
+  year: (year: number | string) => `/years/${year}`,
+  /** The next race. */
+  races: '/races',
+  newRace: '/races/new',
+  race: (id: string) => `/races/${id}`,
   check: '/check',
   question: ({ cause, effect }: NightQuestion) => `/check/${slugOf(cause)}/${slugOf(effect)}`,
   watch: '/check/watch',

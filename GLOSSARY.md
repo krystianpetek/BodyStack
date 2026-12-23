@@ -88,3 +88,23 @@ _Avoid_: Lineage, breakdown, audit
 **Current day**:
 Today, shown up to the present moment. It is unfinished rather than incomplete.
 _Avoid_: Live day
+
+**Race**:
+A run somebody plans, with a name, a date and a **Route**. It is not a **Workout**, which has already happened.
+_Avoid_: Event, competition
+
+**Route**:
+The distance of a **Race** and, when a GPX file was given, its heights at even distances. It never has positions.
+_Avoid_: Track, map, trace
+
+**Race plan**:
+What the person means to do: the time at the finish, the carbohydrate eaten the day before, and the gels on the way.
+_Avoid_: Strategy, schedule
+
+**Carbohydrate store**:
+The carbohydrate in the liver and the leg muscles. It **runs low** when less than a tenth of the store at the start is left.
+_Avoid_: Tank, energy, glycogen (only a part of the calculation)
+
+**Long run**:
+A run of more than 15 km.
+_Avoid_: Long workout

@@ -1,0 +1,40 @@
+/* Only the poster is printed. The browser takes the paper size from the page it is on. */
+.bodystack-poster {
+  display: none;
+}
+
+@page bodystack-a4 {
+  size: A4 portrait;
+  margin: 0;
+}
+
+@page bodystack-a3 {
+  size: A3 portrait;
+  margin: 0;
+}
+
+@media print {
+  body:has(> .bodystack-poster) {
+    background: #fff;
+  }
+
+  body:has(> .bodystack-poster) > :not(.bodystack-poster) {
+    display: none;
+  }
+
+  .bodystack-poster {
+    display: block;
+    width: 100vw;
+    max-height: 100vh;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .bodystack-poster-A4 {
+    page: bodystack-a4;
+  }
+
+  .bodystack-poster-A3 {
+    page: bodystack-a3;
+  }
+}

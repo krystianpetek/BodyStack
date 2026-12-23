@@ -39,6 +39,17 @@ public sealed class FitatuClientTests
     }
 
     [Fact]
+    public async Task Characters_that_the_database_cannot_store_are_left_out_of_names()
+    {
+        const string json = """{"dietPlan":{"lu\u0000nch":{"mealName":"Ob\u0000iad","items":[{"name":"Zu\u0000pa","energy":100}]},"sn\u0000ack":{"items":[]}}}""";
+
+        var meals = await CreateClient(_ => StubHttpHandler.Json(json)).GetMealsAsync("7", new(2025, 5, 12), "token", default);
+
+        Assert.Equal([("lunch", "Obiad"), ("snack", "snack")], meals.Select(m => (m.Key, m.Name)));
+        Assert.Equal("Zupa", meals[0].Items[0].Name);
+    }
+
+    [Fact]
     public async Task Refreshing_sends_the_user_and_refresh_token_once()
     {
         var newToken = "e30." + Convert.ToBase64String(Encoding.UTF8.GetBytes("""{"id":"7"}""")).TrimEnd('=') + ".x";

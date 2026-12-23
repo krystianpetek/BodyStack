@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { deleteWeight, importWeights, previewWeights, refreshIntervals, saveWeight } from '../api/bodyStackApi'
 import { ApiError, problemOf } from '../api/client'
 import type { WeightChange } from '../ui/check/WeightsSection'
-import { connectionsKey, watchCheckKey, weightsKey } from './queries'
+import { connectionsKey, planKey, watchCheckKey, weightsKey } from './queries'
 
 /** The server refuses larger files as well. */
 const maxFileBytes = 256 * 1024
@@ -37,6 +37,7 @@ export function useWeightChanges() {
     },
     onSettled: (_, __, { kind }) => {
       void client.invalidateQueries({ queryKey: watchCheckKey })
+      void client.invalidateQueries({ queryKey: planKey })
       // Fetching may have found out that the key no longer works.
       if (kind === 'refresh') void client.invalidateQueries({ queryKey: connectionsKey })
     },

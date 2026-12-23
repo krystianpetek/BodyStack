@@ -28,6 +28,7 @@ interface CheckWording {
   watchMeasured(excess: string, margin: string): string
   watchTooUncertain(isLongest: boolean): string
   watchUncertainty(margin: string | null, isLongest: boolean): string
+  watchTooShort(neededWeeks: number): string
   noWeights: [string, string]
   tooFewWeights(count: number, needed: number): [string, string]
   weightsTooClose: [string, string]
@@ -94,6 +95,8 @@ const polish: CheckWording = {
         : 'Liczby z tego okresu przeczą sobie nawzajem.',
       isLongest ? 'Pomogą częstsze ważenie i mniej dni bez danych.' : 'Wybierz dłuższy okres.',
     ].join(' '),
+  watchTooShort: needed =>
+    `Potrzeba co najmniej ${needed} tygodni. W krótszym okresie wynik często tylko przypadkiem wygląda na dokładny.`,
   noWeights: [
     'Do oceny zegarka potrzebna jest Twoja waga.',
     'Wystarczą dwa lub trzy ważenia w tygodniu, najlepiej rano. Połącz intervals.icu albo wpisz wagę poniżej.',
@@ -167,6 +170,8 @@ const english: CheckWording = {
         : 'The numbers from this period contradict each other.',
       isLongest ? 'Weighing more often and fewer days without data will help.' : 'Choose a longer period.',
     ].join(' '),
+  watchTooShort: needed =>
+    `It takes at least ${needed} weeks. Over a shorter period a result often looks exact only by chance.`,
   noWeights: [
     'Judging the watch takes your weight.',
     'Two or three weigh-ins a week are enough, ideally in the morning. Connect intervals.icu or enter your weight below.',
@@ -250,7 +255,7 @@ export function watchSentence(check: WatchCheck, language: Language): CheckSente
   ) {
     return {
       template: wording.watchTooUncertain(isLongest),
-      help: wording.watchUncertainty(margin, isLongest),
+      help: check.weeks < check.reliableWeeks ? wording.watchTooShort(check.reliableWeeks) : wording.watchUncertainty(margin, isLongest),
     }
   }
 

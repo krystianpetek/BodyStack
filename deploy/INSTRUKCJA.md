@@ -187,7 +187,7 @@ Jeśli przerwiesz skrypt albo serwer się wyłączy, uruchom `./deploy.sh` jeszc
 Nowa wersja mogła zmienić budowę bazy danych tak, że starsza jej nie odczyta. Skrypt to sprawdza:
 
 - **Budowa się nie zmieniła:** wraca starsza wersja, a wszystkie dane zostają.
-- **Budowa się zmieniła:** trzeba przywrócić bazę z kopii zrobionej tuż przed aktualizacją, więc znika wszystko, co zapisano później. Skrypt najpierw to wyjaśni i poczeka, aż wpiszesz `TAK`. Obecną bazę też zapisze w kopii.
+- **Budowa się zmieniła:** trzeba przywrócić bazę z kopii zrobionej tuż przed aktualizacją, więc znika wszystko, co zapisano później: nowe konta, połączenia, pobrane posiłki, wpisane wagi i biegi z planami. Posiłki da się pobrać jeszcze raz, ale wagi i biegi trzeba wpisać od nowa. Skrypt najpierw to wyjaśni i poczeka, aż wpiszesz `TAK`. Obecną bazę też zapisze w kopii.
 
 Wrócić można o jedną wersję. Drugie uruchomienie `rollback` nic nie zmienia.
 

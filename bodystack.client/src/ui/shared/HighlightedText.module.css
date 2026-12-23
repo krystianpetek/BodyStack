@@ -1,0 +1,21 @@
+.phrase {
+  padding: 0.02em 0.22em 0.06em;
+  border-radius: 0.16em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.eaten {
+  background: var(--eaten);
+  color: var(--on-eaten);
+}
+
+.burned {
+  background: var(--resting);
+  color: var(--on-resting);
+}
+
+.light {
+  background: var(--workout);
+  color: var(--on-workout);
+}

@@ -84,6 +84,16 @@ describe('watchSentence', () => {
     )
   })
 
+  it('does not offer a short period with a narrow range as nearly good enough', () => {
+    const { result, ...sentence } = watchSentence(watchChecks.tooShort, 'pl')
+
+    expect(result).toBeUndefined()
+    expect(read(sentence)).toBe(
+      'Ten okres jest za krótki, żeby ocenić zegarek. Potrzeba co najmniej 12 tygodni. W krótszym okresie wynik często tylko przypadkiem wygląda na dokładny.',
+    )
+    expect(watchSentence(watchChecks.tooShort, 'en').help).toContain('at least 12 weeks')
+  })
+
   it('does not suggest a longer period than there is', () => {
     const longest = { ...watchChecks.tooUncertain, weeks: 16 }
 

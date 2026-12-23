@@ -104,7 +104,7 @@ public sealed class SuuntoClientTests
     {
         const string json = """
             {"payload":[
-              {"workoutKey":"a","activityId":1,"startTime":1747029600000,"totalTime":1800.0,"totalDistance":5000.0,"totalAscent":0.0,
+              {"workoutKey":"\u0000a","activityId":1,"startTime":1747029600000,"totalTime":1800.0,"totalDistance":5000.0,"totalAscent":0.0,
                "totalDescent":12.0,"energyConsumption":400,"hrdata":{"workoutAvgHR":150,"workoutMaxHR":180},
                "extensions":[{"type":"SummaryExtension","feeling":4},
                              {"type":"IntensityExtension","zones":{"heartRate":{"zone1":{"totalTime":600.0,"lowerLimit":1.5}}}}]},
@@ -115,6 +115,7 @@ public sealed class SuuntoClientTests
 
         var workouts = await CreateClient(StubHttpHandler.Json(json)).GetWorkoutsAsync("token", default);
 
+        Assert.Equal(["a", "b"], workouts.Select(w => w.Id)); // without what the database cannot store
         Assert.Equal(["running", "other"], workouts.Select(w => w.Type));
         Assert.Equal([400, null], workouts.Select(w => w.Kilocalories));
         Assert.Equal(150, workouts[0].AverageHeartRate);

@@ -1,3 +1,4 @@
+using BodyStack.Server.Domain.Checks;
 using BodyStack.Server.Domain.Statistics;
 using Xunit;
 
@@ -88,6 +89,55 @@ public sealed class StatisticsTests
         }
 
         Assert.InRange((double)mistakes / rounds, 0.02, 0.085);
+    }
+
+    /// <summary>
+    /// All twenty questions about made-up years without any relation. What docs/CHECKS.md and the screen say about the
+    /// chance of a false "yes" has to hold both for scattered days and for a diet in phases of four weeks.
+    /// </summary>
+    [Theory]
+    [InlineData(false, 0.01, 0.065)]
+    [InlineData(true, 0.07, 0.18)]
+    public void A_false_yes_to_any_question_is_as_rare_as_the_screen_says(bool hasDietPhases, double least, double most)
+    {
+        var random = new Random(20261223);
+        const int years = 1200;
+        var mistaken = 0;
+        for (var year = 0; year < years; year++)
+        {
+            // The first cause is the deficit. Each has its days, and each of the four values its nights.
+            var causes = Enumerable.Range(0, 5).Select(cause => cause == 0 && hasDietPhases ? Phases() : Scattered()).ToList();
+            var values = Enumerable.Range(0, 4).Select(_ => Nights()).ToList();
+            var isMistaken = causes.Any(isAfter => values.Any(nights =>
+            {
+                var groups = nights.Select((value, i) => (After: isAfter[i], Date: Start.AddDays(i), Value: value))
+                    .ToLookup(n => n.After, n => (n.Date, n.Value));
+                return groups[true].Count() >= 20
+                    && GroupComparison.Of(groups[true].ToList(), groups[false].ToList(), NightQuestion.Confidence).IsVisible;
+            }));
+            mistaken += isMistaken ? 1 : 0;
+        }
+
+        Assert.InRange((double)mistaken / years, least, most);
+
+        bool[] Scattered() => Enumerable.Range(0, 365).Select(_ => random.NextDouble() < 0.2).ToArray();
+
+        bool[] Phases()
+        {
+            var starts = random.Next(28);
+            return Enumerable.Range(0, 365).Select(i => (i + starts) / 28 % 3 == 0 && random.NextDouble() < 0.8).ToArray();
+        }
+
+        double[] Nights()
+        {
+            var (night, season) = (0.0, Normal(random));
+            return Enumerable.Range(0, 365).Select(_ =>
+            {
+                night = (hasDietPhases ? 0.3 * night : 0) + Normal(random);
+                season = (0.95 * season) + (Math.Sqrt(1 - (0.95 * 0.95)) * Normal(random));
+                return night + (hasDietPhases ? 0.6 * season : 0);
+            }).ToArray();
+        }
     }
 
     private static double Normal(Random random)

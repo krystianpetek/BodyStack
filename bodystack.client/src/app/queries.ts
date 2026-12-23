@@ -99,6 +99,8 @@ export function useWeights() {
   return useQuery({ queryKey: weightsKey, queryFn: ({ signal }) => getWeights(signal) })
 }
 
+export const planKey = ['racePlan']
+
 export const connectionsKey = ['connections']
 
 export function useConnections(enabled = true) {

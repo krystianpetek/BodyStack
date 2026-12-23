@@ -414,7 +414,8 @@ rollback() {
     say ""
     say "UWAGA: wersja $CURRENT zmieniła budowę bazy danych i wersja $PREVIOUS jej nie odczyta."
     say "Powrót przywróci bazę z kopii $(basename "$restore")."
-    say "Zniknie wszystko, co zapisano od tamtej chwili: nowe konta, połączenia i pobrane posiłki."
+    say "Zniknie wszystko, co zapisano od tamtej chwili: nowe konta, połączenia, pobrane posiłki, wpisane wagi i biegi z planami."
+    say "Wag i biegów nie da się pobrać ponownie, trzeba je będzie wpisać od nowa."
     say "Najpierw zrobię kopię obecnej bazy, więc te dane da się później odzyskać."
     read -rp "Wpisz TAK, żeby wrócić do wersji $PREVIOUS: " answer || true
     [[ $answer == TAK ]] || { say "Nic nie zmieniam, działa wersja $CURRENT."; return 0; }

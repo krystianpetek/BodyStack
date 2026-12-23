@@ -56,10 +56,12 @@ public sealed record NightCheckView(
 
 /// <summary>An answer about the watch, as the client gets it. Energy is in kcal a day, weights are in kilograms.</summary>
 /// <param name="Excess">How much more the watch shows, as a share: 0.06 is 6% too much. Set together with the other estimates.</param>
+/// <param name="ReliableWeeks">No shorter period gets a result.</param>
 /// <param name="Intervals">Where the weights may come from.</param>
 public sealed record WatchCheckView(
     int Weeks,
     IReadOnlyList<int> Periods,
+    int ReliableWeeks,
     DateOnly From,
     DateOnly To,
     WatchAnswer Answer,
@@ -88,6 +90,7 @@ public sealed record WatchCheckView(
     public static WatchCheckView Create(WatchCheck check, WeightConnection intervals) => new(
         check.Weeks,
         WatchCheck.Periods,
+        WatchCheck.ReliableWeeks,
         check.From,
         check.To,
         check.Answer,

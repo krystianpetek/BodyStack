@@ -11,7 +11,7 @@ public sealed class ExportLimitsTests
     [Fact]
     public async Task One_address_leaves_room_for_others()
     {
-        var running = await StartAsync("demo", "office", ExportLimits.MaxRunningPerAddress);
+        var running = await StartAsync("demo", "office", RunningLimits.MaxRunningPerAddress);
 
         var next = WaitAsync("demo", "office");
         Assert.False(next.IsCompleted);
@@ -24,7 +24,7 @@ public sealed class ExportLimitsTests
     [Fact]
     public async Task A_busy_demo_does_not_keep_a_real_account_waiting()
     {
-        for (var i = 0; i < ExportLimits.MaxRunningPerAccount; i++)
+        for (var i = 0; i < RunningLimits.MaxRunningPerAccount; i++)
         {
             await StartAsync("demo", $"visitor {i}", 1);
         }
@@ -36,7 +36,7 @@ public sealed class ExportLimitsTests
     [Fact]
     public async Task Too_many_waiting_exports_are_refused()
     {
-        await StartAsync("demo", "office", ExportLimits.MaxRunningPerAddress);
+        await StartAsync("demo", "office", RunningLimits.MaxRunningPerAddress);
         for (var i = 0; i < ExportLimits.MaxWaiting; i++)
         {
             Assert.False(WaitAsync("demo", "office").IsCompleted);
@@ -44,6 +44,19 @@ public sealed class ExportLimitsTests
 
         var refusal = await Assert.ThrowsAsync<LimitReachedException>(() => WaitAsync("demo", "office"));
         Assert.Equal("exports_busy", refusal.ErrorCode);
+    }
+
+    [Fact]
+    public async Task Many_more_may_wait_for_an_answer_than_for_an_export()
+    {
+        using var answers = new AnswerLimits();
+        for (var i = 0; i < RunningLimits.MaxRunningPerAddress + AnswerLimits.MaxWaiting; i++)
+        {
+            _ = answers.WaitAsync("demo", "office", default);
+        }
+
+        await Assert.ThrowsAsync<LimitReachedException>(() => answers.WaitAsync("demo", "office", default));
+        (await answers.WaitAsync("demo", "home", default).WaitAsync(TimeSpan.FromSeconds(5))).Dispose();
     }
 
     private Task<IDisposable> WaitAsync(string account, string address) => _limits.WaitAsync(account, address, default);

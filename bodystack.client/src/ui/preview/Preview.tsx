@@ -8,6 +8,8 @@ const isBare = new URLSearchParams(window.location.search).has('bare')
 function routeOf(state: string): string {
   if (state.startsWith('day')) return '/days'
   if (state.startsWith('month')) return '/months'
+  if (state.startsWith('year')) return '/years'
+  if (state.startsWith('race')) return '/races'
   if (state.startsWith('check') || state.startsWith('watch')) return '/check'
   if (state.startsWith('connections')) return '/connections'
   return '/'

@@ -27,6 +27,7 @@ public static class RequestLimits
     public static void AddRequestLimits(this IServiceCollection services)
     {
         services.AddSingleton<ExportLimits>();
+        services.AddSingleton<AnswerLimits>();
         services.AddRateLimiter(options =>
         {
             options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(http =>
@@ -54,11 +55,17 @@ public static class RequestLimits
     }
 
     /// <summary>Lets only a few exports run at once, because each reads many days.</summary>
-    public static RouteHandlerBuilder LimitExports(this RouteHandlerBuilder endpoint)
+    public static RouteHandlerBuilder LimitExports(this RouteHandlerBuilder endpoint) => endpoint.LimitRunning<ExportLimits>();
+
+    /// <summary>Lets only a few checks and race plans run at once, because each reads up to a year.</summary>
+    public static RouteHandlerBuilder LimitAnswers(this RouteHandlerBuilder endpoint) => endpoint.LimitRunning<AnswerLimits>();
+
+    private static RouteHandlerBuilder LimitRunning<TLimits>(this RouteHandlerBuilder endpoint)
+        where TLimits : RunningLimits
         => endpoint.AddEndpointFilter(async (context, next) =>
         {
             var http = context.HttpContext;
-            using var slot = await http.RequestServices.GetRequiredService<ExportLimits>().WaitAsync(
+            using var slot = await http.RequestServices.GetRequiredService<TLimits>().WaitAsync(
                 http.User.FindFirstValue(ClaimTypes.NameIdentifier)!, ClientAddress.Of(http), http.RequestAborted);
             return await next(context);
         });

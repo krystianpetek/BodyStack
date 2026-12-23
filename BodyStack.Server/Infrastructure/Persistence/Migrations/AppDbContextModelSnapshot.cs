@@ -195,6 +195,36 @@ namespace BodyStack.Server.Infrastructure.Persistence.Migrations
                     b.ToTable("EatenDays");
                 });
 
+            modelBuilder.Entity("BodyStack.Server.Domain.Races.Race", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<double>("AscentMeters")
+                        .HasColumnType("double precision");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<double>("DistanceMeters")
+                        .HasColumnType("double precision");
+
+                    b.PrimitiveCollection<double[]>("Heights")
+                        .HasColumnType("double precision[]");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.HasKey("AccountId", "Id");
+
+                    b.ToTable("Races");
+                });
+
             modelBuilder.Entity("BodyStack.Server.Domain.Watch.SleepRecord", b =>
                 {
                     b.Property<Guid>("AccountId")
@@ -412,6 +442,45 @@ namespace BodyStack.Server.Infrastructure.Persistence.Migrations
                         .HasForeignKey("AccountId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("BodyStack.Server.Domain.Races.Race", b =>
+                {
+                    b.HasOne("BodyStack.Server.Domain.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.OwnsOne("BodyStack.Server.Domain.Races.RacePlan", "Plan", b1 =>
+                        {
+                            b1.Property<Guid>("RaceAccountId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<Guid>("RaceId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<int>("CarbohydrateDayBefore")
+                                .HasColumnType("integer");
+
+                            b1.Property<int>("GelGrams")
+                                .HasColumnType("integer");
+
+                            b1.Property<int>("Gels")
+                                .HasColumnType("integer");
+
+                            b1.Property<int>("Seconds")
+                                .HasColumnType("integer");
+
+                            b1.HasKey("RaceAccountId", "RaceId");
+
+                            b1.ToTable("Races");
+
+                            b1.WithOwner()
+                                .HasForeignKey("RaceAccountId", "RaceId");
+                        });
+
+                    b.Navigation("Plan");
                 });
 
             modelBuilder.Entity("BodyStack.Server.Domain.Watch.SleepRecord", b =>

@@ -23,6 +23,8 @@ The same day can be read as a sentence, in English or Polish:
 - **Keeps gaps visible.** A day without meals or watch data gets no balance and stays out of the averages.
 - **Recalculates a month live.** The work runs in the background, and its progress appears as each day is done.
 - **Fetches the whole history.** One button goes back to the first day the services have, slowly and in the background. It can be stopped, and it survives a restart.
+- **Plans the fuel for a race.** From a GPX file, or just a distance and ascent, it estimates where the carbohydrate runs low. The [model](docs/RACE-MODEL.md) comes from published research, is fitted to the person's own runs, and answers with a range. Only the distance and heights of the route are kept.
+- **Hangs a year on the wall.** Every day of a year is two small stacks on one screen, and the same picture can be printed on A4 or A3 or saved as a PNG.
 - **Keeps accounts apart.** Everything is scoped to one account, including live updates, and tests check every endpoint for it.
 
 ## How it is built
@@ -56,6 +58,7 @@ More to read:
 - [Glossary](GLOSSARY.md): the words used in the code
 - [Decisions](docs/adr): [why the demo has a backend](docs/adr/0001-demo-runs-through-the-backend.md), [why it is an ordinary account](docs/adr/0002-the-demo-is-an-ordinary-account.md), [where the encryption keys live](docs/adr/0003-data-protection-keys-live-outside-the-database.md), [what workout calories include](docs/adr/0004-workout-calories-include-resting-energy.md), [what is kept from the watch](docs/adr/0005-nights-and-workouts-are-kept-without-routes.md), [where the weight comes from](docs/adr/0006-weight-comes-from-intervals-icu.md)
 - [Checks](docs/CHECKS.md): how questions about nights are answered and the watch is judged, with the assumptions and sources
+- [The race model](docs/RACE-MODEL.md): formulas, sources and assumptions
 - [Errors](BodyStack.Server/docs/EXCEPTIONS.md) and [live updates](docs/SIGNALR-ISOLATION.md)
 
 ## Run it
@@ -138,16 +141,21 @@ Everything except `/api/health`, signing in and opening the demo needs a signed-
 | `GET /api/history-import`, `POST /api/history-import`, `POST /api/history-import/stop` | The import of the whole history: its progress, starting or resuming it, and stopping it |
 | `GET /api/days/{date}` | One day: eaten, burned, sleep and balance, with the steps that lead to each |
 | `GET /api/months/{month}` | A month day by day, with averages |
+| `GET /api/year`, or with `?year=` | The last twelve months or a calendar year, day by day, with counts and the years that have data |
+| `GET /api/races`, `POST /api/races`, `DELETE /api/races/{race}` | Races, with the distance, ascent and heights of the route |
+| `POST /api/races/route` | Reads the distance and heights from a GPX file in the body, and stores nothing |
+| `GET /api/races/plan?race=&seconds=&carbohydrate=&gels=&gelGrams=` | How long the fuel lasts. Whatever is left out comes from the saved plan or is suggested. Saves nothing |
+| `PUT /api/races/{race}/plan` | Saves the plan of a race |
 | `POST /api/months/{month}/recalculate` | Fetches the month's meals again, with progress on `/hubs/months` |
 | `GET /api/weights?from=&to=`, `PUT` and `DELETE /api/weights/{date}` | Weights by day, in kg, with where each comes from |
 | `POST /api/weights/import/preview` | What a CSV file with weights holds. Stores nothing |
-| `POST /api/weights/import` | Weights from a CSV file with a date and a weight in every line. Answers how many were read, and which lines were not |
+| `POST /api/weights/import` | Weights from a CSV file with a date and a weight in every line. Answers how many were read, and which lines were not. A file in another unit than kilograms is refused |
 | `GET /api/checks/nights?cause=&effect=` | Whether nights after such a day differ from the others, with the nights compared |
-| `GET /api/checks/watch?weeks=` | The watch against food and weight over 3, 8, 12 or 16 weeks |
+| `GET /api/checks/watch?weeks=` | The watch against food and weight over 3, 8, 12 or 16 weeks. Only 12 weeks or more get a result |
 | `GET /api/days/{date}/export.csv`, `GET /api/months/{month}/export.csv` | Meals as CSV |
 | `GET /api/tracking/export`, `GET /api/tracking/export-weekly` | Daily and weekly summary, as JSON or with `?format=csv` |
 
-Requests that change something need the header `X-XSRF-TOKEN` with the value of the `XSRF-TOKEN` cookie, which `GET /api/account` sets. A request can carry at most 64 KB, and a CSV file with weights 256 KB. Signing out ends the account's sessions in other browsers within minutes, except in the demo, which visitors share.
+Requests that change something need the header `X-XSRF-TOKEN` with the value of the `XSRF-TOKEN` cookie, which `GET /api/account` sets. A request can carry at most 64 KB, a CSV file with weights 256 KB, and a GPX file 10 MB. Signing out ends the account's sessions in other browsers within minutes, except in the demo, which visitors share.
 
 ### Limits
 
@@ -159,7 +167,9 @@ A request over a limit gets the status 429 and a `Retry-After` header. An IPv6 a
 | Sign-in attempts from one address | 10 a minute, and 10 in 15 minutes for the same email |
 | Sign-in attempts for one email | Every address has 3 in 15 minutes of its own. After those, all addresses share 30. Wrong passwords from elsewhere never lock the account |
 | Exports running at once | 4 for an account, 2 of them from one address. Up to 8 more wait |
+| Checks and race plans being worked out at once | 4 for an account, 2 of them from one address. Up to 100 more wait for an address, and 2,000 for an account. In the demo, answers to checks stay in memory until its data changes |
 | Days in a tracking export | 366. In the demo, only the months it covers |
+| Races | 30 for an account |
 | Live connections from one address | 50 |
 | Recalculations in the demo | One at a time and 6 in 5 minutes for a visitor, 3 at a time and 30 in 5 minutes for an address |
 
