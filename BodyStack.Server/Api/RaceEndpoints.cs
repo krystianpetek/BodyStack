@@ -38,13 +38,13 @@ public static class RaceEndpoints
 
             var account = await current.GetAsync();
             var tried = new TriedPlan(seconds, carbohydrate, gels, gelGrams);
-            if (tried == new TriedPlan(null, null, null, null))
-            {
-                // Once when the plan is opened, and not for every move of a slider.
-                await intervals.RefreshWhenDueAsync(account, cancellationToken);
-            }
 
-            return await planner.PlanAsync(account, race, tried, cancellationToken);
+            // Once when the plan is opened, and not for every move of a slider.
+            var weight = tried == new TriedPlan(null, null, null, null)
+                ? await intervals.StartRefreshWhenDueAsync(account, cancellationToken)
+                : UpdateState.Done;
+            var plan = await planner.PlanAsync(account, race, tried, cancellationToken);
+            return plan is null ? null : plan with { Updates = plan.Updates.With(DataSource.Weight, weight) };
         }).LimitAnswers();
 
         // Reads the profile out of a file and keeps nothing. The body is read here and not by the framework, so that the

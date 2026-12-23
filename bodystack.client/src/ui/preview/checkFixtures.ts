@@ -1,3 +1,4 @@
+import { updates } from './fixtures'
 import type {
   LeftOutReason,
   NightCheck,
@@ -58,11 +59,13 @@ function nightCheck(
     hardWorkout: null,
     leftOut,
     nights,
+    updates: updates(),
     ...result,
   }
 }
 
 const nothing: NightCheck = {
+  updates: updates(),
   cause: 'hardWorkout',
   effect: 'deepSleep',
   from: '2025-12-23',
@@ -132,6 +135,7 @@ function watchCheck({ weeks, watch, body, answer, excessMargin }: WatchShape): W
   })
   return {
     weeks,
+    updates: updates(),
     periods: [3, 8, 12, 16],
     reliableWeeks: 12,
     from,

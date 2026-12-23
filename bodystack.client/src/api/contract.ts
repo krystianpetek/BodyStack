@@ -3,6 +3,19 @@
 export type DayState = 'complete' | 'incomplete' | 'current' | 'future'
 export type MissingSide = 'meals' | 'watch'
 
+/** What the data is made of. */
+export type DataSource = 'meals' | 'watch' | 'weight'
+
+/** What is shown is always the newest stored data. This says how getting anything newer is going. */
+export interface Updates {
+  /** Being fetched right now. */
+  checking: DataSource[]
+  /** Could not be fetched a moment ago. */
+  failed: DataSource[]
+  /** Shown as last fetched, because the connection has expired. */
+  expired: DataSource[]
+}
+
 export interface Meal {
   key: string
   name: string
@@ -96,13 +109,15 @@ export interface DayView {
   recentNights: { date: string; seconds: number | null }[]
   /** Set only for complete days. */
   balance: number | null
+  /** A side that is null, not named in `missing` and named here is on its way or could not be fetched. */
+  updates: Updates
 }
 
 export interface MonthDay {
   date: string
   state: DayState
   missing: MissingSide[]
-  /** The day's meals were never fetched, so nothing can be said about them yet. */
+  /** Not everything about the day was fetched yet, so nothing can be said about what is missing. */
   pending: boolean
   eaten: number | null
   burned: number | null
@@ -115,6 +130,7 @@ export interface MonthView {
   month: string
   days: MonthDay[]
   averages: { days: number; eaten: number; burned: number; balance: number } | null
+  updates: Updates
 }
 
 export interface Account {
@@ -173,6 +189,7 @@ export interface NightCheck extends NightQuestion {
   hardWorkout: { measure: 'trainingStressScore' | 'kilocalories'; atLeast: number; workouts: number } | null
   leftOut: { reason: LeftOutReason; nights: number }[]
   nights: { date: string; value: number; after: boolean }[]
+  updates: Updates
 }
 
 /** In weeks. */
@@ -202,6 +219,7 @@ export interface WatchCheck {
   weights: { date: string; kg: number }[]
   line: WatchLinePoint[]
   intervals: { status: ConnectionStatus; fetchedAt: string | null }
+  updates: Updates
 }
 
 export interface WatchLinePoint {
@@ -230,6 +248,13 @@ export interface WeightPreview {
   replaced: number
   skipped: number
   skippedLines: number[]
+}
+
+/** A fetch has ended, well or not. */
+export interface FetchEnded {
+  source: DataSource
+  /** Null when it concerns every day. */
+  date: string | null
 }
 
 export interface RecalculationProgress {

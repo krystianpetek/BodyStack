@@ -1,3 +1,4 @@
+using BodyStack.Server.Application.Connections;
 using BodyStack.Server.Application.Days;
 using BodyStack.Server.Domain.Days;
 using BodyStack.Server.Domain.Meals;
@@ -120,7 +121,7 @@ public sealed class DayTests
         SleepSession[] sleep = [new(At("2025-05-11 23:00"), TimeSpan.FromHours(7), IsNap: false)];
         var watch = Watch(sleep: sleep);
 
-        var view = DayView.From(Create(Meals, watch), watch, Later, Warsaw);
+        var view = DayView.From(new(Create(Meals, watch), watch, sleep, UpdatesView.From()), Later, Warsaw);
 
         Assert.Equal(7, view.RecentNights.Count);
         Assert.Equal(new NightView(new(2025, 5, 6), null), view.RecentNights[0]);
@@ -144,7 +145,7 @@ public sealed class DayTests
             Day.Create(new(2025, 5, 4), now, Warsaw, Meals, false, watch), // current
         ];
 
-        var month = MonthView.From(new YearMonth(2025, 5), days);
+        var month = MonthView.From(new YearMonth(2025, 5), days, UpdatesView.From());
 
         Assert.Equal(new MonthAveragesView(1, 1905, 2520, -615), month.Averages);
         Assert.Equal([-615, -615, -615, -615], month.Days.Select(d => d.RunningBalance));
@@ -154,7 +155,7 @@ public sealed class DayTests
     [Fact]
     public void A_month_without_complete_days_has_no_averages()
     {
-        Assert.Null(MonthView.From(new YearMonth(2025, 5), [Create(Meals, null)]).Averages);
+        Assert.Null(MonthView.From(new YearMonth(2025, 5), [Create(Meals, null)], UpdatesView.From()).Averages);
     }
 
     private static Day Create(IReadOnlyList<Meal> meals, WatchData? watch)

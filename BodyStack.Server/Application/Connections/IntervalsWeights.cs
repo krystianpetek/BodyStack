@@ -28,6 +28,7 @@ public sealed class IntervalsWeights(
     IServiceClientFactory clients,
     AccountLocks locks,
     IntervalsPauses pauses,
+    BackgroundFetches fetches,
     TimeProvider clock)
 {
     private const ConnectionService Service = ConnectionService.Intervals;
@@ -88,27 +89,48 @@ public sealed class IntervalsWeights(
         }
     }
 
-    /// <summary>Fetches recent weights when the last time was long ago. A failure is kept quiet: the stored weights are still true.</summary>
-    public async Task RefreshWhenDueAsync(Account account, CancellationToken cancellationToken)
+    /// <summary>
+    /// Starts fetching recent weights when the last time was long ago, and does not wait. A failure is kept quiet: the
+    /// stored weights are still true.
+    /// </summary>
+    public async Task<UpdateState> StartRefreshWhenDueAsync(Account account, CancellationToken cancellationToken)
     {
         // The demo's weights are stored before anybody asks for them.
         if (account.IsDemo)
         {
-            return;
+            return UpdateState.Done;
         }
 
+        try
+        {
+            var credentials = await connections.GetCredentialsAsync(account.Id, Service, cancellationToken);
+            var key = new FetchKey(account.Id, DataSource.Weight, credentials.ConnectedAt);
+            var state = fetches.GetState(key);
+            if (state == UpdateState.Done && IsDue(account.Id, credentials))
+            {
+                _ = fetches.Start(key, async (services, stopping) =>
+                {
+                    await services.GetRequiredService<IntervalsWeights>().RefreshWhenDueAsync(account, stopping);
+                    return true;
+                });
+                return UpdateState.Checking;
+            }
+
+            return state;
+        }
+        catch (ConnectionUnavailableException)
+        {
+            return UpdateState.Done;
+        }
+    }
+
+    private async Task RefreshWhenDueAsync(Account account, CancellationToken cancellationToken)
+    {
         using var _ = await LockAsync(account.Id, cancellationToken);
         try
         {
-            if (await connections.GetStatusAsync(account.Id, Service, cancellationToken) != ConnectionStatus.Connected)
-            {
-                return;
-            }
-
             var credentials = await connections.GetCredentialsAsync(account.Id, Service, cancellationToken);
-            var now = clock.GetUtcNow();
-            var isDue = credentials.FetchedAt is null || now - credentials.FetchedAt >= RefreshEvery;
-            if (isDue && !(now < pauses.Get(account.Id)?.Until))
+            if (IsDue(account.Id, credentials))
             {
                 await FetchAsync(account, credentials, cancellationToken);
             }
@@ -117,6 +139,12 @@ public sealed class IntervalsWeights(
         {
             // The connection's status and the time of the last fetch tell the person.
         }
+    }
+
+    private bool IsDue(Guid accountId, ConnectionCredentials credentials)
+    {
+        var now = clock.GetUtcNow();
+        return (credentials.FetchedAt is null || now - credentials.FetchedAt >= RefreshEvery) && !(now < pauses.Get(accountId)?.Until);
     }
 
     /// <summary>Everything the story of the demo has weighed since a day.</summary>

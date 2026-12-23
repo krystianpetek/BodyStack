@@ -21,7 +21,7 @@ public static class RequestLimits
     private const int RequestsPerSecond = 20;
     private const int SignInsPerMinute = 10;
 
-    /// <summary>Every open month page holds one connection.</summary>
+    /// <summary>Every open page of an account holds one connection, and the month and the connections page one more.</summary>
     public const int MaxLiveConnections = 50;
 
     public static void AddRequestLimits(this IServiceCollection services)

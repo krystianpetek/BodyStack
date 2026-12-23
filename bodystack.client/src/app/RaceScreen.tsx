@@ -22,7 +22,7 @@ import { ProblemMessage } from '../ui/shared/ProblemMessage'
 import { useTexts } from '../ui/texts'
 import { NotFound } from './NotFound'
 import { paths } from './paths'
-import { planKey, refetchChanged, toLoadable, watchCheckKey, weightsKey } from './queries'
+import { followUpdates, planKey, refetchChanged, toLoadable, watchCheckKey, weightsKey } from './queries'
 import { usePageTitle } from './usePageTitle'
 import { useSignedInAccount } from './useSignedInAccount'
 
@@ -64,6 +64,7 @@ function PlannedRace({ race, races }: { race: Race; races: Race[] }) {
   const view = useQuery({
     queryKey: [...planKey, race.id, asked],
     queryFn: ({ signal }) => getRacePlan(race.id, asked, signal),
+    ...followUpdates,
     placeholderData: keepPreviousData,
   })
 

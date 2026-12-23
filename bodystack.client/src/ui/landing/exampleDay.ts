@@ -70,4 +70,5 @@ export const exampleDay: DayView = {
     { date: '2026-12-21', seconds: 27600 },
   ],
   balance: -670,
+  updates: { checking: [], failed: [], expired: [] },
 }

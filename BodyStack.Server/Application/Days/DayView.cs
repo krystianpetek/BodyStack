@@ -1,9 +1,14 @@
+using BodyStack.Server.Application.Connections;
 using BodyStack.Server.Domain.Days;
-using BodyStack.Server.Domain.Watch;
 
 namespace BodyStack.Server.Application.Days;
 
 /// <summary>One day as the client sees it. All energy is in whole kcal, nutrients are in grams.</summary>
+/// <remarks>
+/// A past day whose meals or watch data are not known yet is incomplete, has no balance, and names nothing as missing.
+/// <see cref="Updates"/> tells whether they are on their way.
+/// </remarks>
+/// <param name="AsOf">For the current day, the time until which it counts.</param>
 public sealed record DayView(
     DateOnly Date,
     DayState State,
@@ -13,13 +18,14 @@ public sealed record DayView(
     BurnedView? Burned,
     SleepView? Sleep,
     IReadOnlyList<NightView> RecentNights,
-    int? Balance)
+    int? Balance,
+    UpdatesView Updates)
 {
-    private const int RecentNightCount = 7;
+    public const int RecentNightCount = 7;
 
-    public static DayView From(Day day, WatchData? watch, DateTimeOffset now, TimeZoneInfo timeZone)
+    public static DayView From(DayReading reading, DateTimeOffset now, TimeZoneInfo timeZone)
     {
-        var sleepSessions = watch?.Sleep ?? [];
+        var (day, watch, sleepSessions, updates) = reading;
         var sleep = SleepTotals.For(day.Date, timeZone, sleepSessions);
 
         var recentNights = Enumerable.Range(0, RecentNightCount)
@@ -33,12 +39,15 @@ public sealed record DayView(
             day.Date,
             day.State,
             day.Missing,
-            day.State == DayState.Current ? TimeZoneInfo.ConvertTime(now, timeZone) : null,
+            day.State == DayState.Current
+                ? TimeZoneInfo.ConvertTime(watch?.KnownUntil is null ? now : day.Burned?.Period.End ?? now, timeZone)
+                : null,
             day.Eaten is null ? null : EatenView.From(day.Eaten),
             day.Burned is null ? null : BurnedView.Create(day.Burned, timeZone),
             sleep is null ? null : SleepView.From(sleep, timeZone),
             recentNights,
-            day.Balance);
+            day.Balance,
+            updates);
     }
 }
 

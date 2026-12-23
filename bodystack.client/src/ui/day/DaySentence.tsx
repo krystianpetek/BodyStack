@@ -10,6 +10,7 @@ import { useTexts } from '../texts'
 import { burnedBlocks } from './dayBlocks'
 import styles from './DaySentence.module.css'
 import { MissingLinks } from './MissingLinks'
+import { knownNights } from './openSides'
 import { useDayNames } from './useDayNames'
 
 export function DaySentence({ day, connections }: { day: DayView; connections?: Connection[] }) {
@@ -97,7 +98,7 @@ function BurnedDetails({ burned }: { burned: Burned }) {
 
 function SleepDetails({ day }: { day: DayView }) {
   const { t, format } = useTexts()
-  const { sleep, recentNights } = day
+  const { sleep } = day
 
   return (
     <Facts
@@ -108,7 +109,7 @@ function SleepDetails({ day }: { day: DayView }) {
               [t('details.naps'), format.duration(sleep.napSeconds)],
             ] satisfies Fact[])
           : []),
-        ...recentNights.map((night): Fact => [
+        ...knownNights(day).map((night): Fact => [
           t('details.nightBefore', { date: format.dayAndMonth(night.date) }),
           night.seconds === null ? t('details.noData') : format.duration(night.seconds),
         ]),

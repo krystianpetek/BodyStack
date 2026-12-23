@@ -1,6 +1,5 @@
 using BodyStack.Server.Domain.Accounts;
 using BodyStack.Server.Domain.Days;
-using BodyStack.Server.Domain.Exceptions;
 using BodyStack.Server.Domain.Watch;
 using BodyStack.Server.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -11,31 +10,25 @@ namespace BodyStack.Server.Application.Connections;
 /// An account's nights and workouts, kept in the database so that they can be compared over a long time. Samples of
 /// activity are not kept.
 /// </summary>
-public sealed class WatchHistory(AppDbContext db, SuuntoWatch suunto)
+public sealed class WatchHistory(AppDbContext db)
 {
     /// <summary>Nights and naps that belong to the given days, oldest first.</summary>
-    /// <remarks>Up to date when Suunto can be asked. Otherwise as it was the last time it could.</remarks>
+    /// <remarks>As they were the last time Suunto answered. <see cref="SuuntoWatch"/> brings newer ones.</remarks>
     public async Task<IReadOnlyList<SleepRecord>> GetSleepAsync(
         Account account, DateOnly from, DateOnly to, CancellationToken cancellationToken)
-    {
-        await TryUpdateAsync(account, cancellationToken);
-        return await db.Sleep.AsNoTracking()
+        => await db.Sleep.AsNoTracking()
             .Where(s => s.AccountId == account.Id && s.Date >= from && s.Date <= to)
             .OrderBy(s => s.StartedAt)
             .ToListAsync(cancellationToken);
-    }
 
     /// <summary>Workouts that started on the given days, oldest first.</summary>
     /// <inheritdoc cref="GetSleepAsync" path="/remarks"/>
     public async Task<IReadOnlyList<WorkoutRecord>> GetWorkoutsAsync(
         Account account, DateOnly from, DateOnly to, CancellationToken cancellationToken)
-    {
-        await TryUpdateAsync(account, cancellationToken);
-        return await db.Workouts.AsNoTracking()
+        => await db.Workouts.AsNoTracking()
             .Where(w => w.AccountId == account.Id && w.Date >= from && w.Date <= to)
             .OrderBy(w => w.StartedAt)
             .ToListAsync(cancellationToken);
-    }
 
     /// <summary>Makes the stored nights and workouts the same as the watch data, which always holds the whole history.</summary>
     internal static async Task StoreAsync(AppDbContext db, Account account, WatchData watch, CancellationToken cancellationToken)
@@ -83,17 +76,5 @@ public sealed class WatchHistory(AppDbContext db, SuuntoWatch suunto)
         }
 
         db.AddRange(current.Values);
-    }
-
-    private async Task TryUpdateAsync(Account account, CancellationToken cancellationToken)
-    {
-        try
-        {
-            await suunto.TryGetDataAsync(account, cancellationToken);
-        }
-        catch (ServiceUnavailableException)
-        {
-            // What is stored is still true, only not the newest.
-        }
     }
 }

@@ -1,11 +1,11 @@
 import { getJson } from './client'
-import type { DayState, MissingSide } from './contract'
+import type { DayState, MissingSide, Updates } from './contract'
 
 export interface YearDay {
   date: string
   state: Exclude<DayState, 'future'>
   missing: MissingSide[]
-  /** The day's meals were never fetched, so nothing can be said about them yet. */
+  /** Not everything about the day was fetched yet, so nothing can be said about what is missing. */
   pending: boolean
   eaten: number | null
   burned: number | null
@@ -34,6 +34,7 @@ export interface YearView {
   /** From the first day with data until today or the end of the year. */
   days: YearDay[]
   summary: YearSummary
+  updates: Updates
 }
 
 /** Leave the year out for the last twelve months. */

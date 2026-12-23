@@ -7,6 +7,7 @@ import { BlockDetails } from './BlockDetails'
 import type { Block } from './dayBlocks'
 import styles from './DaySummary.module.css'
 import { MissingLinks } from './MissingLinks'
+import { mayGetSleep, openSides } from './openSides'
 
 interface Props {
   day: DayView
@@ -30,7 +31,7 @@ export function DaySummary({ day, connections, selected, detailsId }: Props) {
   }
   if (sleep) {
     facts.push([t('details.sleep'), <NumberLink name="sleep">{format.duration(sleep.seconds)}</NumberLink>])
-  } else if (day.burned) facts.push([t('details.sleep'), t('details.noData')])
+  } else if (day.burned && !mayGetSleep(day)) facts.push([t('details.sleep'), t('details.noData')])
 
   return (
     <div>
@@ -63,10 +64,15 @@ function DayResult({ day }: { day: DayView }) {
   }
 
   const asOf = day.asOf && t('day.asOf', { time: clockTime(day.asOf) })
+  const open = openSides(day)
+  const isWaiting = open.some(({ reason }) => reason === 'waiting')
   const [title, help] = {
     current: [t('day.current'), asOf && day.burned ? `${asOf} ${t('day.restingSoFar')}` : asOf],
     future: [t('day.future'), t('day.futureHelp')],
-    incomplete: [t('day.noBalance'), t(`day.${missingKey(day)}`)],
+    incomplete:
+      open.length > 0 && day.missing.length === 0
+        ? [t(isWaiting ? 'day.noBalanceYet' : 'day.noBalance'), t(`day.open.${isWaiting ? 'waiting' : open[0].reason}`)]
+        : [t('day.noBalance'), t(`day.${missingKey(day)}`)],
   }[day.state]
 
   return (

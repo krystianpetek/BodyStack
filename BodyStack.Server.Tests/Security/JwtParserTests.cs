@@ -27,6 +27,17 @@ public sealed class JwtParserTests
         Assert.Throws<InvalidOperationException>(() => sut.ExtractUserId(token));
     }
 
+    [Fact]
+    public void FindLifetime_ReadsWhatTheTokenSays()
+    {
+        var (from, until) = (DateTimeOffset.FromUnixTimeSeconds(2_000_000_000), DateTimeOffset.FromUnixTimeSeconds(2_000_003_600));
+
+        Assert.Equal((from, until), JwtParser.FindLifetime(CreateUnsignedJwt("{\"id\":\"7\",\"iat\":2000000000,\"exp\":2000003600}")));
+        Assert.Equal((null, until), JwtParser.FindLifetime(CreateUnsignedJwt("{\"id\":\"7\",\"exp\":2000003600}")));
+        Assert.Null(JwtParser.FindLifetime(CreateUnsignedJwt("{\"id\":\"7\"}")));
+        Assert.Null(JwtParser.FindLifetime("not a token"));
+    }
+
     private static string CreateUnsignedJwt(string payloadJson)
     {
         const string headerJson = "{\"alg\":\"none\",\"typ\":\"JWT\"}";

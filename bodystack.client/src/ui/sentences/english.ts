@@ -70,6 +70,19 @@ export const english: Wording = {
     if (reason === 'disconnected') return `${service} is not connected.`
     return side === 'meals' ? 'No meals were logged in Fitatu.' : 'The watch sent no data.'
   },
+  open: (side, reason) => {
+    if (side === 'meals') {
+      if (reason === 'expired') return 'Some meals may be missing, because the Fitatu connection has expired.'
+      return reason === 'waiting'
+        ? 'The meals from Fitatu are still on their way.'
+        : 'The meals from Fitatu could not be fetched.'
+    }
+    if (reason === 'expired') return 'The Suunto connection has expired.'
+    return reason === 'waiting'
+      ? 'The data from the watch is still on its way.'
+      : 'The data from the watch could not be fetched.'
+  },
+  balanceLater: 'The balance will follow.',
   noBalance: 'That is why there is no balance.',
   noSleep: 'There is no sleep data.',
 

@@ -1,3 +1,4 @@
+using BodyStack.Server.Application.Connections;
 using BodyStack.Server.Application.Days;
 using BodyStack.Server.Domain.Days;
 using BodyStack.Server.Domain.Meals;
@@ -149,7 +150,7 @@ public sealed class ExplanationTests
         var days = await DemoReader.ReadDaysAsync(now);
 
         Assert.True(days.Count > 365);
-        Assert.All(days, day => AssertAddsUp(DayView.From(day, watch, DateTimeOffset.Parse(now), Warsaw)));
+        Assert.All(days, day => AssertAddsUp(DayView.From(new(day, watch, watch.Sleep, UpdatesView.From()), DateTimeOffset.Parse(now), Warsaw)));
     }
 
     private static void AssertAddsUp(DayView day)
@@ -189,5 +190,8 @@ public sealed class ExplanationTests
     private static MealItem Item(string name, decimal energy) => new(name, new(energy, 1, 1, 1, 1, 1, 1));
 
     private static DayView View(DateOnly date, string now, IReadOnlyList<Meal> meals, WatchData? watch)
-        => DayView.From(Day.Create(date, At(now), Warsaw, meals, mealsPending: false, watch), watch, At(now), Warsaw);
+        => DayView.From(
+            new(Day.Create(date, At(now), Warsaw, meals, mealsPending: false, watch), watch, watch?.Sleep ?? [], UpdatesView.From()),
+            At(now),
+            Warsaw);
 }

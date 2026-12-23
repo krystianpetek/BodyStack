@@ -1,3 +1,4 @@
+using BodyStack.Server.Application.Connections;
 using BodyStack.Server.Domain.Races;
 
 namespace BodyStack.Server.Application.Races;
@@ -94,4 +95,5 @@ public sealed record EstimateView(
 /// <param name="Suggested">A realistic time from the person's own runs. Null with too few of them.</param>
 /// <param name="Runner">Null when nobody knows the body mass, and then there is no estimate either.</param>
 public sealed record RacePlanView(
-    Guid RaceId, RacePlan Plan, bool IsSaved, PlanLimits Limits, FinishTime? Suggested, RunnerView? Runner, EstimateView? Estimate);
+    Guid RaceId, RacePlan Plan, bool IsSaved, PlanLimits Limits, FinishTime? Suggested, RunnerView? Runner, EstimateView? Estimate,
+    UpdatesView Updates);

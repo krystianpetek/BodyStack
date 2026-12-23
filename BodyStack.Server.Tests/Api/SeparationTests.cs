@@ -1,4 +1,6 @@
 using System.Net;
+using BodyStack.Server.Application.Connections;
+using BodyStack.Server.Realtime;
 using Microsoft.AspNetCore.SignalR.Client;
 using Xunit;
 
@@ -89,7 +91,7 @@ public sealed class SeparationTests(ApiFixture fixture)
 
         Assert.Equal(("disconnected", "disconnected"), await newcomer.GetConnectionsAsync());
 
-        var day = await newcomer.GetJsonAsync("/api/days/2025-05-12");
+        var day = await newcomer.GetUpToDateAsync("/api/days/2025-05-12");
         Assert.Equal("incomplete", day.GetProperty("state").GetString());
         Assert.Equal(["meals", "watch"], day.GetProperty("missing").EnumerateArray().Select(x => x.GetString()));
 
@@ -141,6 +143,7 @@ public sealed class SeparationTests(ApiFixture fixture)
         await using var aliceUpdates = await alice.ListenAsync();
         await using var bobUpdates = await bob.ListenAsync();
 
+        await alice.GetUpToDateAsync("/api/days/2025-04-12");
         await alice.SendAsync(HttpMethod.Post, "/api/months/2025-05/recalculate");
         await aliceUpdates.WaitUntilFinishedAsync("2025-05");
 
@@ -148,6 +151,9 @@ public sealed class SeparationTests(ApiFixture fixture)
         await bob.SendAsync(HttpMethod.Post, "/api/months/2025-06/recalculate");
         await bobUpdates.WaitUntilFinishedAsync("2025-06");
 
+        Assert.Contains(new FetchEnded(DataSource.Meals, new(2025, 4, 12)), aliceUpdates.Fetched);
+        Assert.Contains(new FetchEnded(DataSource.Watch, null), aliceUpdates.Fetched);
+        Assert.Empty(bobUpdates.Fetched);
         Assert.All(aliceUpdates.Progress, p => Assert.Equal("2025-05", p.Month));
         Assert.All(bobUpdates.Progress, p => Assert.Equal("2025-06", p.Month));
         Assert.Equal(31, aliceUpdates.DaysReady.Count);
@@ -174,6 +180,11 @@ public sealed class SeparationTests(ApiFixture fixture)
 
     private static async Task<string> ReadAsync(TestClient client, string url)
     {
+        if (url.StartsWith("/api/days/") && !url.Contains("export"))
+        {
+            await client.GetUpToDateAsync(url);
+        }
+
         var response = await client.Http.GetAsync(url);
         var body = await response.Content.ReadAsStringAsync();
         Assert.True(response.IsSuccessStatusCode, $"{url} answered {(int)response.StatusCode}: {body}");

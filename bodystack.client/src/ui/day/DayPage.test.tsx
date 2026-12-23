@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react'
+import { act, fireEvent, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DayView } from '../../api/contract'
 import { days } from '../preview/fixtures'
@@ -77,6 +77,50 @@ describe('DayPage', () => {
 
     expect(screen.getByText('Połączenie z Suunto wygasło')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Połącz Suunto ponownie' })).toHaveAttribute('href', '/connections')
+  })
+
+  it.each([
+    ['meals', days.waitingForMeals, 'Pobieramy posiłki…', /spalonych/],
+    ['watch data', days.waitingForWatch, 'Pobieramy dane z zegarka…', /zjedzonych/],
+  ])('shows one half while the %s are on their way, without calling them missing', (_, view, waiting, there) => {
+    renderDay(view)
+
+    expect(screen.getByText(waiting)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: there })).toBeInTheDocument()
+    expect(screen.getByText('Jeszcze bez bilansu')).toBeInTheDocument()
+    expect(screen.queryByText(/Brak|Bez bilansu|nic nie zapisano|nic nie przysłał|brak danych/)).not.toBeInTheDocument()
+  })
+
+  it('says after a while that a service is slow', () => {
+    vi.useFakeTimers()
+    try {
+      renderDay(days.waiting, 'en')
+      act(() => void vi.advanceTimersByTime(20_000))
+
+      expect(screen.getByText(/^Fitatu is slow to answer/)).toBeInTheDocument()
+      expect(screen.getByText(/^Suunto is slow to answer/)).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('tells a half that could not be fetched from a missing one', () => {
+    renderDay(days.watchFailed)
+
+    expect(screen.getByText('Nie udało się pobrać danych z zegarka.')).toBeInTheDocument()
+    expect(screen.getByText('Bez bilansu')).toBeInTheDocument()
+    expect(screen.queryByText('Zegarek nic nie przysłał')).not.toBeInTheDocument()
+  })
+
+  it('keeps the details of a meal open when newer data comes', () => {
+    const page = (view: DayView) => <DayPage date={view.date} day={{ status: 'ready', data: view }} />
+    const { rerender } = renderUi(page(days.waitingForWatch))
+    fireEvent.click(screen.getByRole('button', { name: /Obiad\s780 kcal/ }))
+
+    rerender(page(days.deficit))
+
+    expect(screen.getByText('Makaron pełnoziarnisty')).toBeInTheDocument()
+    expect(screen.getByText('Deficyt 670 kcal')).toBeInTheDocument()
   })
 
   it('switches to a sentence, opens a phrase and remembers the choice', () => {

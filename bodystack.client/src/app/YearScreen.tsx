@@ -4,7 +4,7 @@ import { getYear } from '../api/year'
 import { useTexts } from '../ui/texts'
 import { YearPage } from '../ui/year/YearPage'
 import { NotFound } from './NotFound'
-import { toLoadable } from './queries'
+import { followUpdates, toLoadable } from './queries'
 import { saveFile } from './saveFile'
 import { usePageTitle } from './usePageTitle'
 import { useSignedInAccount } from './useSignedInAccount'
@@ -22,7 +22,7 @@ export function YearScreen() {
 function Year({ year }: { year: number | null }) {
   const { t } = useTexts()
   const { isDemo } = useSignedInAccount()
-  const view = useQuery({ queryKey: ['year', year], queryFn: ({ signal }) => getYear(year, signal) })
+  const view = useQuery({ queryKey: ['year', year], queryFn: ({ signal }) => getYear(year, signal), ...followUpdates })
   usePageTitle(year === null ? t('year.lastMonths') : String(year))
 
   return (

@@ -1,6 +1,7 @@
 import type { Estimate, Race, RacePlanView, Runner } from '../../api/races'
 import type { YearDay, YearView } from '../../api/year'
 import { addDays } from '../shared/dates'
+import { updates } from './fixtures'
 
 /** Made-up data, like in `fixtures.ts`. */
 
@@ -93,6 +94,7 @@ export const lasting = estimate({
 export function racePlan(changes: Partial<RacePlanView> = {}): RacePlanView {
   return {
     raceId: 'mountains',
+    updates: updates(),
     plan: { seconds: 10_500, carbohydrateDayBefore: 325, gels: 0, gelGrams: 25 },
     isSaved: false,
     limits: { minSeconds: 7_200, maxSeconds: 15_600, maxCarbohydrate: 750, maxGels: 13 },
@@ -152,6 +154,7 @@ function yearView(year: number | null, from: string, to: string, first: string, 
     from,
     to,
     days,
+    updates: updates(),
     summary: {
       complete: complete.length,
       deficit: complete.filter(day => day.balance! < 0).length,
@@ -174,6 +177,7 @@ export const years = {
     from: '2026-01-01',
     to: '2026-12-31',
     days: [],
+    updates: updates(),
     summary: { complete: 0, deficit: 0, surplus: 0, longRuns: 0, gaps: 0, averageEaten: null, averageBurned: null },
   } satisfies YearView,
 }

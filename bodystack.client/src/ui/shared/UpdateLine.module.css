@@ -1,0 +1,14 @@
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  min-height: 20px;
+  margin: 8px 0 -10px;
+  font-size: 0.8125rem;
+  line-height: 20px;
+}
+
+.line button,
+.line a {
+  padding: 0;
+}

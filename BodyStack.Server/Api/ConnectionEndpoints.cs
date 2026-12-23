@@ -30,6 +30,13 @@ public static class ConnectionEndpoints
             return response;
         });
 
+        // After a service did not answer, it is left alone for a while. This lets the next page ask it right away.
+        connections.MapPost("/retry", async (CurrentAccount current, BackgroundFetches fetches) =>
+        {
+            fetches.ForgetFailures((await current.GetAsync()).Id);
+            return Results.NoContent();
+        });
+
         connections.MapPut("/fitatu", async (
             ConnectFitatuRequest request, CurrentAccount current, FitatuMeals fitatu, CancellationToken cancellationToken) =>
         {

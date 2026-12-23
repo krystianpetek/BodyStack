@@ -20,8 +20,9 @@ import type { MonthActionsProps } from '../month/MonthActions'
 import { MonthPage } from '../month/MonthPage'
 import { AppShell } from '../shared/AppShell'
 import type { Loadable } from '../shared/loadable'
+import { UpdateLine } from '../shared/UpdateLine'
 import { checkStates } from './checkStates'
-import { days, historyImports, months } from './fixtures'
+import { days, historyImports, months, updates } from './fixtures'
 import { demo, failed, ignore, inApp, person, ready } from './inApp'
 
 /** What the navigation will look like with every screen that is planned. */
@@ -57,6 +58,17 @@ function dayState(day: DayView, statuses?: Connection[]) {
   return inApp(
     <DayPage date={day.date} day={ready(day)} connections={statuses} lastDate="2026-12-31" />,
     statuses ? person : demo,
+  )
+}
+
+/** With the line about newer data, as ordinary accounts have it. */
+function withLine(day: DayView) {
+  return inApp(
+    <>
+      <UpdateLine updates={day.updates} onRetry={ignore} />
+      <DayPage date={day.date} day={ready(day)} lastDate="2026-12-31" />
+    </>,
+    person,
   )
 }
 
@@ -151,6 +163,15 @@ export const states: Record<string, ReactElement> = {
   'day-extreme': dayState(days.extreme),
   'day-big-surplus': dayState(days.bigSurplus),
   'day-tiny-meals': dayState(days.tinyMeals),
+  'day-waiting': withLine(days.waiting),
+  'day-waiting-for-meals': withLine(days.waitingForMeals),
+  'day-waiting-for-watch': withLine(days.waitingForWatch),
+  'day-meals-failed': withLine(days.mealsFailed),
+  'day-watch-failed': withLine(days.watchFailed),
+  'day-both-failed': withLine(days.bothFailed),
+  'day-meals-up-to-expiry': withLine(days.mealsUpToExpiry),
+  'day-checking-again': withLine({ ...days.deficit, updates: updates({ checking: ['meals'] }) }),
+  'day-kept-after-expiry': withLine({ ...days.deficit, updates: updates({ expired: ['meals'] }) }),
   'day-loading': inApp(<DayPage date="2026-12-21" day={{ status: 'loading' }} />),
   'day-network-error': inApp(<DayPage date="2026-12-21" day={failed('network_error')} />),
   'day-signed-out': inApp(<DayPage date="2026-12-21" day={failed('not_signed_in')} />, null),

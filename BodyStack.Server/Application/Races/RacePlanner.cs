@@ -5,7 +5,6 @@ using BodyStack.Server.Domain.Accounts;
 using BodyStack.Server.Domain.Days;
 using BodyStack.Server.Domain.Exceptions;
 using BodyStack.Server.Domain.Races;
-using BodyStack.Server.Domain.Watch;
 
 namespace BodyStack.Server.Application.Races;
 
@@ -41,7 +40,7 @@ public sealed class RacePlanner(
     /// <summary>What is known about the person, whatever the race and the plan are.</summary>
     /// <param name="Runner">With a made-up body mass when <paramref name="IsWeightKnown"/> is false.</param>
     /// <param name="WeighedOn">Null when the body mass is not from a weigh-in.</param>
-    private sealed record Person(Runner Runner, bool IsWeightKnown, DateOnly? WeighedOn, (double Carbohydrate, double Fat)? UsualFood);
+    private sealed record Person(Runner Runner, bool IsWeightKnown, DateOnly? WeighedOn, (double Carbohydrate, double Fat)? UsualFood, UpdatesView Updates);
 
     /// <param name="raceId">Left out, it is the next race, or the last one when all are over.</param>
     /// <returns>Null when the account has no race yet.</returns>
@@ -65,10 +64,13 @@ public sealed class RacePlanner(
 
     private async Task<Person> ReadPersonAsync(Account account, DateOnly today, CancellationToken cancellationToken)
     {
-        var profile = (await TryGetWatchAsync(account, cancellationToken))?.Profile;
+        // Runs, nights and weights are stored. The watch data adds only the profile, so it is worth waiting for only when
+        // nobody would know the body mass without it.
+        var weight = (await weights.GetAsync(account.Id, today.AddDays(-RunDays), today, cancellationToken)).LastOrDefault();
+        var watch = await ReadWatchAsync(account, isNeeded: weight is null, cancellationToken);
+        var profile = watch.Data?.Profile;
         var workouts = await history.GetWorkoutsAsync(account, today.AddDays(-RunDays), today, cancellationToken);
         var nights = await history.GetSleepAsync(account, today.AddDays(-NightDays), today, cancellationToken);
-        var weight = (await weights.GetAsync(account.Id, today.AddDays(-RunDays), today, cancellationToken)).LastOrDefault();
         var usual = await ReadUsualFoodAsync(account.Id, today, cancellationToken);
 
         var kilograms = weight is not null ? (double)weight.Kilograms : profile?.WeightKg is > 0 and var known ? known : (double?)null;
@@ -80,12 +82,12 @@ public sealed class RacePlanner(
             restingHeartRate.Count > 0 ? restingHeartRate[restingHeartRate.Count / 2] : null,
             profile?.GetAge(today),
             profile?.Gender switch { "MALE" => true, "FEMALE" => false, _ => null });
-        return new Person(runner, kilograms is not null, weight?.Date, usual);
+        return new Person(runner, kilograms is not null, weight?.Date, usual, UpdatesView.From((DataSource.Watch, watch.State)));
     }
 
     private static RacePlanView Plan(Race race, TriedPlan tried, Person person)
     {
-        var (runner, isWeightKnown, weighedOn, usual) = person;
+        var (runner, isWeightKnown, weighedOn, usual, updates) = person;
         var route = race.GetRoute();
         var suggested = runner.Pace?.Suggest(route);
         var time = suggested?.Likely
@@ -115,7 +117,8 @@ public sealed class RacePlanner(
             isWeightKnown ? Describe(runner, weighedOn, usual?.Carbohydrate) : null,
             isWeightKnown
                 ? EstimateView.From(RaceEstimate.Create(route, runner, plan, usual?.Fat / runner.Kilograms ?? FatPerKilogram))
-                : null);
+                : null,
+            updates);
     }
 
     private static int Step(double value, int step) => (int)Math.Round(value / step) * step;
@@ -150,15 +153,17 @@ public sealed class RacePlanner(
             : ((double)days.Average(day => day.Nutrients.Carbohydrate), (double)days.Average(day => day.Nutrients.Fat));
     }
 
-    private async Task<WatchData?> TryGetWatchAsync(Account account, CancellationToken cancellationToken)
+    private async Task<WatchReading> ReadWatchAsync(Account account, bool isNeeded, CancellationToken cancellationToken)
     {
         try
         {
-            return await suunto.TryGetDataAsync(account, cancellationToken);
+            return isNeeded
+                ? await suunto.ReadOrWaitAsync(account, cancellationToken)
+                : await suunto.ReadAsync(account, cancellationToken);
         }
         catch (ServiceUnavailableException)
         {
-            return null;
+            return new WatchReading(null, UpdateState.Failed);
         }
     }
 }

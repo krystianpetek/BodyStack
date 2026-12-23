@@ -1,18 +1,19 @@
 import { HubConnectionBuilder, HubConnectionState, LogLevel } from '@microsoft/signalr'
 import { ApiError } from './client'
-import type { HistoryImport, RecalculationProgress } from './contract'
+import type { FetchEnded, HistoryImport, RecalculationProgress } from './contract'
 
 interface Listeners {
   onProgress?: (progress: RecalculationProgress) => void
   onDayReady?: (date: string) => void
   onHistoryProgress?: (progress: HistoryImport) => void
+  onFetched?: (fetch: FetchEnded) => void
   /** The connection came back, but messages sent in between are lost. */
   onReconnected: () => void
   onLost?: () => void
 }
 
-/** Live messages about recalculating a month and fetching the history. The server decides whose messages arrive here. */
-export function createMonthHub({ onProgress, onDayReady, onHistoryProgress, onReconnected, onLost }: Listeners) {
+/** Live messages about recalculating a month, fetching the history and newer data. The server decides whose messages arrive here. */
+export function createMonthHub({ onProgress, onDayReady, onHistoryProgress, onFetched, onReconnected, onLost }: Listeners) {
   const connection = new HubConnectionBuilder()
     .withUrl('/hubs/months')
     .withAutomaticReconnect()
@@ -23,6 +24,7 @@ export function createMonthHub({ onProgress, onDayReady, onHistoryProgress, onRe
   connection.on('Progress', (progress: RecalculationProgress) => onProgress?.(progress))
   connection.on('DayReady', (message: { date: string }) => onDayReady?.(message.date))
   connection.on('HistoryProgress', (progress: HistoryImport) => onHistoryProgress?.(progress))
+  connection.on('Fetched', (fetch: FetchEnded) => onFetched?.(fetch))
   connection.onreconnected(onReconnected)
   connection.onclose(error => {
     if (error) onLost?.()

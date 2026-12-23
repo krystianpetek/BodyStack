@@ -86,6 +86,9 @@ public sealed record WatchData(
     IReadOnlyList<SleepSession> Sleep,
     BodyProfile Profile)
 {
+    /// <summary>What happened later is not known yet. Null when the data is up to date.</summary>
+    public DateTimeOffset? KnownUntil { get; init; }
+
     /// <summary>The samples that overlap a period. Years of samples are searched once for every day, so not one by one.</summary>
     public IReadOnlyList<ActivitySample> ActivityDuring(TimeRange period)
     {

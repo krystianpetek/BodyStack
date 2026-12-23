@@ -105,6 +105,15 @@ export const polish: Wording = {
     if (reason === 'disconnected') return `${service} nie jest połączone.`
     return side === 'meals' ? 'Posiłków w Fitatu brakuje.' : 'Danych z zegarka brakuje.'
   },
+  open: (side, reason) => {
+    if (side === 'meals') {
+      if (reason === 'expired') return 'Posiłki mogą być niepełne, bo połączenie z Fitatu wygasło.'
+      return reason === 'waiting' ? 'Na posiłki z Fitatu jeszcze czekamy.' : 'Posiłków z Fitatu nie udało się pobrać.'
+    }
+    if (reason === 'expired') return 'Połączenie z Suunto wygasło.'
+    return reason === 'waiting' ? 'Na dane z zegarka jeszcze czekamy.' : 'Danych z zegarka nie udało się pobrać.'
+  },
+  balanceLater: 'Bilans pojawi się potem.',
   noBalance: 'Dlatego bilansu nie ma.',
   noSleep: 'Danych o śnie brakuje.',
 

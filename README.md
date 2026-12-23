@@ -56,7 +56,7 @@ The demo runs the same code as real accounts, down to the parsers and the databa
 More to read:
 
 - [Glossary](GLOSSARY.md): the words used in the code
-- [Decisions](docs/adr): [why the demo has a backend](docs/adr/0001-demo-runs-through-the-backend.md), [why it is an ordinary account](docs/adr/0002-the-demo-is-an-ordinary-account.md), [where the encryption keys live](docs/adr/0003-data-protection-keys-live-outside-the-database.md), [what workout calories include](docs/adr/0004-workout-calories-include-resting-energy.md), [what is kept from the watch](docs/adr/0005-nights-and-workouts-are-kept-without-routes.md), [where the weight comes from](docs/adr/0006-weight-comes-from-intervals-icu.md)
+- [Decisions](docs/adr): [why the demo has a backend](docs/adr/0001-demo-runs-through-the-backend.md), [why it is an ordinary account](docs/adr/0002-the-demo-is-an-ordinary-account.md), [where the encryption keys live](docs/adr/0003-data-protection-keys-live-outside-the-database.md), [what workout calories include](docs/adr/0004-workout-calories-include-resting-energy.md), [what is kept from the watch](docs/adr/0005-nights-and-workouts-are-kept-without-routes.md), [where the weight comes from](docs/adr/0006-weight-comes-from-intervals-icu.md), [why pages do not wait for the services](docs/adr/0007-stored-data-first-newer-data-later.md)
 - [Checks](docs/CHECKS.md): how questions about nights are answered and the watch is judged, with the assumptions and sources
 - [The race model](docs/RACE-MODEL.md): formulas, sources and assumptions
 - [Errors](BodyStack.Server/docs/EXCEPTIONS.md) and [live updates](docs/SIGNALR-ISOLATION.md)
@@ -124,6 +124,9 @@ Settings can come from environment variables, with `__` instead of `:`.
 | `Fitatu:ApiSecret` | The Fitatu API secret |
 | `DataProtection:KeysPath` | Folder for the keys that encrypt tokens and cookies. Required outside development, and it must survive a container rebuild ([ADR 0003](docs/adr/0003-data-protection-keys-live-outside-the-database.md)) |
 | `HistoryImport:PauseBetweenDays` | How long the import of the whole history waits between days, `00:00:01.5` by default |
+| `Fetch:MealsLimit`, `Fetch:WatchLimit` | How long Fitatu may take for one day and Suunto for its whole export, `00:00:45` and `00:02:00` by default |
+| `Fetch:PauseAfterFailure` | How long a service that did not answer is left alone, unless the person asks to try again, `00:01:00` by default |
+| `Fetch:WatchMemoryMegabytes` | How much memory the watch data of all accounts may take together, `200` by default. Five years of one account take about 20 |
 | `ReverseProxy:TrustedNetworks:0` | The network the reverse proxy connects from, such as `172.30.0.0/16` |
 
 When HTTPS ends at a proxy, the app learns the visitor's address and scheme from `X-Forwarded-For` and `X-Forwarded-Proto`. It trusts them only from the same machine or from a network listed above, and sign-in does not work behind a proxy that is not listed. List only the proxy's network and do not expose the app's own port, or anyone could make up an address and get around the limits below.
@@ -137,9 +140,10 @@ Everything except `/api/health`, signing in and opening the demo needs a signed-
 | `GET /api/account`, `POST /api/account/sign-in`, `POST /api/account/sign-out` | The account and signing in |
 | `POST /api/demo` | Opens the demo |
 | `GET /api/connections`, `PUT` and `DELETE /api/connections/{fitatu\|suunto\|intervals}` | The account's connections |
+| `POST /api/connections/retry` | Lets services that did not answer a moment ago be asked again right away |
 | `POST /api/connections/intervals/refresh` | Fetches the latest weights from intervals.icu |
 | `GET /api/history-import`, `POST /api/history-import`, `POST /api/history-import/stop` | The import of the whole history: its progress, starting or resuming it, and stopping it |
-| `GET /api/days/{date}` | One day: eaten, burned, sleep and balance, with the steps that lead to each |
+| `GET /api/days/{date}` | One day: eaten, burned, sleep and balance, with the steps that lead to each. Answers with what is stored, and `updates` says what is being fetched, could not be fetched, or has an expired connection. With `?following=true` it starts no new fetch for what is stored already ([ADR 0007](docs/adr/0007-stored-data-first-newer-data-later.md)) |
 | `GET /api/months/{month}` | A month day by day, with averages |
 | `GET /api/year`, or with `?year=` | The last twelve months or a calendar year, day by day, with counts and the years that have data |
 | `GET /api/races`, `POST /api/races`, `DELETE /api/races/{race}` | Races, with the distance, ascent and heights of the route |

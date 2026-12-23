@@ -72,6 +72,26 @@ public sealed class FitatuClientTests
             () => CreateClient(_ => StubHttpHandler.Json("[]")).LoginAsync("a", "b", default));
     }
 
+    [Fact]
+    public async Task A_guard_that_turns_a_request_away_says_nothing_about_the_token()
+    {
+        var client = CreateClient(_ => new(HttpStatusCode.Forbidden));
+
+        await Assert.ThrowsAsync<ServiceUnavailableException>(() => client.GetMealsAsync("7", new(2025, 5, 12), "token", default));
+        await Assert.ThrowsAsync<ServiceUnavailableException>(() => client.RefreshTokenAsync("7", "refresh", default));
+        await Assert.ThrowsAsync<ServiceUnauthorizedException>(() => client.LoginAsync("a", "b", default));
+    }
+
+    [Fact]
+    public async Task The_present_refresh_token_stays_when_the_answer_brings_no_other()
+    {
+        var token = Jwt.Create(new { id = "7" });
+
+        var login = await CreateClient(_ => StubHttpHandler.Json($$"""{"token":"{{token}}"}""")).RefreshTokenAsync("7", "present", default);
+
+        Assert.Equal("present", login.RefreshToken);
+    }
+
     private static FitatuClient CreateClient(Func<HttpRequestMessage, HttpResponseMessage> answer)
         => CreateClient(new StubHttpHandler(answer));
 

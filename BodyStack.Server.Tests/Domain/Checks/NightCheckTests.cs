@@ -65,7 +65,7 @@ public sealed class NightCheckTests
     {
         AddNights(_ => 60);
         _days[10] = _days[10] with { Eaten = null, State = DayState.Incomplete };
-        _days[11] = new Day(_days[11].Date, DayState.Incomplete, null, _days[11].Burned, MealsPending: true);
+        _days[11] = new Day(_days[11].Date, DayState.Incomplete, null, _days[11].Burned, MealsPending: true, WatchPending: false);
         _days[12] = _days[12] with { Burned = null, State = DayState.Incomplete };
         _sleep.RemoveAll(s => s.Date == From.AddDays(20) || s.Date == From.AddDays(21));
         var unmeasured = _sleep.FindIndex(s => s.Date == From.AddDays(30));
@@ -210,7 +210,7 @@ public sealed class NightCheckTests
         var period = new TimeRange(new(date, default, TimeSpan.Zero), new(date.AddDays(1), default, TimeSpan.Zero));
         var burned = new Burned(0, 0, 2500, [], period, new(2500, TimeSpan.FromDays(1)), []);
         var eaten = new Eaten(new(2500 + balance, 0, 0, 0, 0, 0, 0), [new("dinner", "", [new("", 2500 + balance)])]);
-        return new Day(date, DayState.Complete, eaten, burned, MealsPending: false);
+        return new Day(date, DayState.Complete, eaten, burned, MealsPending: false, WatchPending: false);
     }
 
     private static SleepRecord NewNight(

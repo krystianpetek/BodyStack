@@ -12,7 +12,7 @@ public sealed class GenerateDailyTrackingExportUseCase(DayReader days)
         Account account, DateOnly from, DateOnly to, CancellationToken cancellationToken)
     {
         var timeZone = account.GetTimeZone();
-        var (range, watch) = await days.ReadRangeAsync(account, from, to, cancellationToken);
+        var (range, watch, _) = await days.ReadRangeAsync(account, from, to, cancellationToken, isForFile: true);
 
         var stepsByDate = (watch?.Activity ?? [])
             .GroupBy(sample => DayCalendar.DateOf(sample.Start, timeZone))

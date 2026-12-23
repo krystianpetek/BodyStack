@@ -11,10 +11,12 @@ namespace BodyStack.Server.Integrations.Fitatu;
 public sealed class FitatuClient(HttpClient http, IOptions<FitatuOptions> options, JwtParser jwtParser) : IFitatuClient
 {
     public Task<FitatuLogin> LoginAsync(string username, string password, CancellationToken cancellationToken)
-        => SignInAsync("/api/login", new() { ["_username"] = username, ["_password"] = password }, cancellationToken);
+        => SignInAsync(
+            "/api/login", new() { ["_username"] = username, ["_password"] = password }, null, cancellationToken);
 
     public Task<FitatuLogin> RefreshTokenAsync(string userId, string refreshToken, CancellationToken cancellationToken)
-        => SignInAsync("/api/token/refresh", new() { ["_user_id"] = userId, ["refresh_token"] = refreshToken }, cancellationToken);
+        => SignInAsync(
+            "/api/token/refresh", new() { ["_user_id"] = userId, ["refresh_token"] = refreshToken }, refreshToken, cancellationToken);
 
     public Task<IReadOnlyList<Meal>> GetMealsAsync(
         string userId, DateOnly date, string token, CancellationToken cancellationToken)
@@ -31,9 +33,12 @@ public sealed class FitatuClient(HttpClient http, IOptions<FitatuOptions> option
                     return FitatuDayParser.Parse(json.RootElement);
                 },
                 cancellationToken),
-            cancellationToken);
+            cancellationToken,
+            isForbiddenAboutToken: false);
 
-    private Task<FitatuLogin> SignInAsync(string path, Dictionary<string, string> form, CancellationToken cancellationToken)
+    /// <param name="presentRefreshToken">Stays in use when the answer brings no other. Null when signing in.</param>
+    private Task<FitatuLogin> SignInAsync(
+        string path, Dictionary<string, string> form, string? presentRefreshToken, CancellationToken cancellationToken)
         => ServiceCall.RunAsync(
             ConnectionService.Fitatu,
             async () =>
@@ -43,7 +48,7 @@ public sealed class FitatuClient(HttpClient http, IOptions<FitatuOptions> option
 
                 using var json = await SendAsync(request, cancellationToken);
                 var token = json.RootElement.GetProperty("token").GetString();
-                var refreshToken = json.RootElement.GetProperty("refresh_token").GetString();
+                var refreshToken = json.RootElement.TryGetProperty("refresh_token", out var issued) ? issued.GetString() : presentRefreshToken;
                 if (string.IsNullOrWhiteSpace(token) || string.IsNullOrWhiteSpace(refreshToken))
                 {
                     throw new JsonException("The Fitatu answer has no token or refresh token.");
@@ -51,7 +56,8 @@ public sealed class FitatuClient(HttpClient http, IOptions<FitatuOptions> option
 
                 return new FitatuLogin(jwtParser.ExtractUserId(token), token, refreshToken);
             },
-            cancellationToken);
+            cancellationToken,
+            isForbiddenAboutToken: presentRefreshToken is null);
 
     private HttpRequestMessage CreateRequest(HttpMethod method, string path)
     {

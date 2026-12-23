@@ -68,10 +68,32 @@ export const pl = {
     restingSoFar: 'Spoczynek liczymy tylko do tej godziny.',
     future: 'Ten dzień dopiero nadejdzie',
     futureHelp: 'Bilans pojawi się, gdy dzień się skończy.',
+    waiting: { meals: 'posiłki', watch: 'zegarek' },
+    fetching: { fitatu: 'Pobieramy posiłki…', suunto: 'Pobieramy dane z zegarka…' },
+    slow: {
+      fitatu: 'Fitatu odpowiada powoli. Posiłki pojawią się tu same.',
+      suunto: 'Suunto odpowiada powoli. Dane pojawią się tu same.',
+    },
+    noBalanceYet: 'Jeszcze bez bilansu',
+    open: {
+      waiting: 'Bilans pojawi się, gdy będą wszystkie dane.',
+      failed: 'Nie udało się pobrać wszystkich danych z tego dnia.',
+      expired: 'Danych może brakować, bo połączenie wygasło, zanim ten dzień się skończył.',
+    },
     noBalance: 'Bez bilansu',
     missingMeals: 'Brakuje posiłków, więc ten dzień nie wchodzi do średnich.',
     missingWatch: 'Brakuje danych z zegarka, więc ten dzień nie wchodzi do średnich.',
     missingBoth: 'Brakuje posiłków i danych z zegarka, więc ten dzień nie wchodzi do średnich.',
+  },
+  updates: {
+    checking: 'Sprawdzamy, czy są nowe dane',
+    failed: {
+      meals: 'Nie udało się pobrać posiłków.',
+      watch: 'Nie udało się pobrać danych z zegarka.',
+      weight: 'Nie udało się pobrać wagi.',
+      several: 'Nie udało się pobrać nowych danych.',
+    },
+    reconnect: 'Połącz ponownie',
   },
   missing: {
     meals: {
@@ -130,6 +152,11 @@ export const pl = {
       burned: 'Skąd ta liczba?',
       sleep: 'Skąd ta liczba?',
       balance: 'Skąd ten bilans?',
+    },
+    unknown: {
+      waiting: 'Dane do tej liczby są jeszcze w drodze.',
+      failed: 'Danych do tej liczby nie udało się pobrać.',
+      expired: 'Danych do tej liczby może brakować, bo połączenie wygasło.',
     },
     missing: {
       eaten: 'Tego dnia nie ma posiłków, więc nie ma czego dodać.',

@@ -1,4 +1,5 @@
 import { getJson, request } from './client'
+import type { Updates } from './contract'
 
 export interface Race {
   id: string
@@ -92,6 +93,7 @@ export interface RacePlanView {
   /** Null when the body mass is not known, and then there is no estimate either. */
   runner: Runner | null
   estimate: Estimate | null
+  updates: Updates
 }
 
 export const maxGpxBytes = 10 * 1024 * 1024

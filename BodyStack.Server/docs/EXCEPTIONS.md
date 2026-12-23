@@ -33,6 +33,6 @@ Expected failures are subclasses of `DomainException` (in `Domain/Exceptions`), 
 | 429 | `recalculation_limit` | Demo: this visitor started too many recalculations in a short time |
 | 429 | `demo_busy` | Demo: one address, or all visitors together, started too many recalculations |
 | 500 | `unexpected` | Anything else; see the log |
-| 502 | `service_unavailable` | The service is down or answers nonsense |
+| 502 | `service_unavailable` | The service is down, too slow or answers nonsense. A day never answers with this: it names the source in `updates.failed` and shows the rest |
 
 Every 429 also sends a `Retry-After` header in seconds.

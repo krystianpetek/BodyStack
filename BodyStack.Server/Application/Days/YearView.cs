@@ -1,3 +1,4 @@
+using BodyStack.Server.Application.Connections;
 using BodyStack.Server.Domain.Days;
 using BodyStack.Server.Domain.Races;
 using BodyStack.Server.Domain.Watch;
@@ -10,20 +11,21 @@ namespace BodyStack.Server.Application.Days;
 /// <param name="From">The first day of the picture. The first day with data can be later.</param>
 /// <param name="Days">From the first day with data until today or the end of the year. Empty without any data.</param>
 public sealed record YearView(
-    int? Year, IReadOnlyList<int> Years, DateOnly From, DateOnly To, IReadOnlyList<YearDayView> Days, YearSummaryView Summary)
+    int? Year, IReadOnlyList<int> Years, DateOnly From, DateOnly To, IReadOnlyList<YearDayView> Days, YearSummaryView Summary,
+    UpdatesView Updates)
 {
-    public static YearView Create(int? year, IReadOnlyList<int> years, DateOnly from, DateOnly to, IReadOnlyList<Day> days)
+    public static YearView Create(int? year, IReadOnlyList<int> years, DateOnly from, DateOnly to, IReadOnlyList<Day> days, UpdatesView updates)
     {
         var known = days
             .SkipWhile(day => day.Eaten is null && day.Burned is null)
             .Where(day => day.State != DayState.Future)
             .Select(YearDayView.From)
             .ToList();
-        return new YearView(year, years, from, to, known, YearSummaryView.From(known));
+        return new YearView(year, years, from, to, known, YearSummaryView.From(known), updates);
     }
 }
 
-/// <param name="Pending">The meals were not fetched yet, so nobody knows whether any are missing.</param>
+/// <param name="Pending">Not everything about the day was fetched yet, so nobody knows whether anything is missing.</param>
 /// <param name="Run">Metres of the longest run that started on the day. Null without one.</param>
 public sealed record YearDayView(
     DateOnly Date, DayState State, IReadOnlyList<MissingSide> Missing, bool Pending, int? Eaten, int? Burned, int? Balance, int? Run)
@@ -35,7 +37,7 @@ public sealed record YearDayView(
             day.Date,
             day.State,
             day.Missing,
-            day.MealsPending,
+            day.IsPending,
             day.EatenKilocalories,
             day.Burned?.Kilocalories,
             day.Balance,

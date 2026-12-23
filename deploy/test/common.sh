@@ -45,7 +45,16 @@ connect_fitatu() {
 }
 # Reads a day that was not read before, so the app has to decrypt the connection's token and use it.
 next_day=10
-read_day() { site "https://$HOST/api/days/2025-05-$next_day"; }
+# The first answer comes before the meals, so it asks until they are there.
+read_day() {
+  local day
+  for _ in {1..30}; do
+    day=$(site "https://$HOST/api/days/2025-05-$next_day")
+    if [[ $day != *'"checking":["'* ]]; then break; fi
+    sleep 0.5
+  done
+  echo "$day"
+}
 expect_connection() { expect "the Fitatu connection still works" "$(read_day)" Porridge; next_day=$((next_day + 1)); }
 account() { site "https://$HOST/api/account"; }
 database() { sudo docker exec bodystack-prod-db-1 psql -U postgres -d bodystack -tAc "$1"; }

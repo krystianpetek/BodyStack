@@ -18,7 +18,8 @@ public static class CheckEndpoints
             string? cause, string? effect, CurrentAccount current, CheckReader reader, CancellationToken cancellationToken) =>
         {
             var question = new NightQuestion(Parse(cause, CheckCause.Deficit), Parse(effect, CheckEffect.Hrv));
-            return NightCheckView.Create(await reader.CompareNightsAsync(await current.GetAsync(), question, cancellationToken));
+            var (check, updates) = await reader.CompareNightsAsync(await current.GetAsync(), question, cancellationToken);
+            return NightCheckView.Create(check, updates);
         }).LimitAnswers();
 
         checks.MapGet("/watch", async (
@@ -36,12 +37,14 @@ public static class CheckEndpoints
             }
 
             var account = await current.GetAsync();
-            await intervals.RefreshWhenDueAsync(account, cancellationToken);
+            var weight = await intervals.StartRefreshWhenDueAsync(account, cancellationToken);
+            var (check, updates) = await reader.CheckWatchAsync(account, period, cancellationToken);
             return WatchCheckView.Create(
-                await reader.CheckWatchAsync(account, period, cancellationToken),
+                check,
                 new(
                     await connections.GetStatusAsync(account.Id, ConnectionService.Intervals, cancellationToken),
-                    await connections.GetFetchedAtAsync(account.Id, ConnectionService.Intervals, cancellationToken)));
+                    await connections.GetFetchedAtAsync(account.Id, ConnectionService.Intervals, cancellationToken)),
+                updates.With(DataSource.Weight, weight));
         }).LimitAnswers();
     }
 

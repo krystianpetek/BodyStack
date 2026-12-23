@@ -23,8 +23,8 @@ public sealed class YearReader(DayReader days, AppDbContext db, DemoAnswers demo
         var to = year is null ? new YearMonth(today.Year, today.Month).LastDay : new DateOnly(year.Value, 12, 31);
 
         // Nothing has happened after today, so those days are not worth reading.
-        var (range, watch) = await days.ReadRangeAsync(account, from, to < today ? to : today, cancellationToken);
-        return YearView.Create(year, await FindYearsAsync(account, watch, cancellationToken), from, to, range);
+        var (range, watch, updates) = await days.ReadRangeAsync(account, from, to < today ? to : today, cancellationToken);
+        return YearView.Create(year, await FindYearsAsync(account, watch, cancellationToken), from, to, range, updates);
     }
 
     private async Task<IReadOnlyList<int>> FindYearsAsync(Account account, WatchData? watch, CancellationToken cancellationToken)

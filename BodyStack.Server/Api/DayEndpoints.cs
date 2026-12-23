@@ -15,11 +15,11 @@ public static class DayEndpoints
     public static void MapDayEndpoints(this IEndpointRouteBuilder api)
     {
         api.MapGet("/days/{date}", async (
-            RouteDate date, CurrentAccount current, DayReader days, TimeProvider clock, CancellationToken cancellationToken) =>
+            RouteDate date, bool? following, CurrentAccount current, DayReader days, TimeProvider clock, CancellationToken cancellationToken) =>
         {
             var account = await current.GetAsync();
-            var (day, watch) = await days.ReadDayAsync(account, date.Value, cancellationToken);
-            return DayView.From(day, watch, clock.GetUtcNow(), account.GetTimeZone());
+            var reading = await days.ReadDayAsync(account, date.Value, following ?? false, cancellationToken);
+            return DayView.From(reading, clock.GetUtcNow(), account.GetTimeZone());
         });
 
         api.MapGet("/days/{date}/export.csv", async (
@@ -33,8 +33,8 @@ public static class DayEndpoints
             RouteMonth month, CurrentAccount current, DayReader days, CancellationToken cancellationToken) =>
         {
             var account = await current.GetAsync();
-            var (range, _) = await days.ReadRangeAsync(account, month.Value.FirstDay, month.Value.LastDay, cancellationToken);
-            return MonthView.From(month.Value, range);
+            var (range, _, updates) = await days.ReadRangeAsync(account, month.Value.FirstDay, month.Value.LastDay, cancellationToken);
+            return MonthView.From(month.Value, range, updates);
         }).LimitMonths();
 
         api.MapPost("/months/{month}/recalculate", async (
