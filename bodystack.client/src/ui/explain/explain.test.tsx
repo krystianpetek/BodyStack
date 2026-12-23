@@ -5,7 +5,6 @@ import { DayPage } from '../day/DayPage'
 import { days } from '../preview/fixtures'
 import { renderUi } from '../test/renderUi'
 import type { NumberName } from './numbers'
-import { rules } from './rules'
 
 function explain(day: DayView, number: NumberName, language: 'pl' | 'en' = 'pl') {
   return renderUi(<DayPage date={day.date} day={{ status: 'ready', data: day }} number={number} />, language)
@@ -22,17 +21,17 @@ function openStep(name: RegExp) {
 }
 
 describe('burned', () => {
-  it('goes from the samples to the result', () => {
+  it('goes from the movement to the result', () => {
     explain(days.deficit, 'burned')
-    expect(stepNames()).toEqual(['1. Próbki', '2. Trening', '3. Nakładka', '4. Wynik'])
-    expect(title()).toBe('Zegarek zapisał 1198 kcal ruchu w próbkach co 10 minut.')
+    expect(stepNames()).toEqual(['1. Ruch', '2. Trening', '3. Powtórzenie', '4. Wynik'])
+    expect(title()).toBe('Zegarek zapisał 1198 kcal ruchu w ciągu dnia.')
 
     openStep(/Trening/)
     expect(title()).toBe('Suunto podaje dla tego treningu 980 kcal.')
     expect(text()).toContain('Zwykłe dodanie dałoby 2178 kcal.')
 
-    openStep(/Nakładka/)
-    expect(title()).toBe('Ten czas liczyłby się dwa razy, więc 588 kcal z próbek wypada.')
+    openStep(/Powtórzenie/)
+    expect(title()).toBe('Ten czas liczyłby się dwa razy, więc 588 kcal ruchu wypada.')
 
     openStep(/Wynik/)
     expect(title()).toBe('Do tego 1720 kcal spoczynku. Razem 3310 kcal.')
@@ -42,7 +41,7 @@ describe('burned', () => {
   it('needs two steps without a workout', () => {
     explain(days.withoutWorkout, 'burned')
 
-    expect(stepNames()).toEqual(['1. Próbki', '2. Wynik'])
+    expect(stepNames()).toEqual(['1. Ruch', '2. Wynik'])
     openStep(/Wynik/)
     expect(text()).toContain('1030 + 1720 = 2750')
   })
@@ -50,7 +49,7 @@ describe('burned', () => {
   it('says where the calories of a workout went when the watch has none', () => {
     explain(days.workoutWithoutKcal, 'burned', 'en')
 
-    expect(text()).toContain('its movement stays in the samples')
+    expect(text()).toContain('its movement stays in the bars')
   })
 
   it('says how much of a workout belongs to another day', () => {
@@ -119,25 +118,5 @@ describe('balance', () => {
     expect(title()).toMatch('Ten dzień nie ma bilansu.')
     expect(screen.queryByRole('link', { name: 'Zjedzone' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Spalone' })).toBeInTheDocument()
-  })
-})
-
-describe('the rule behind a number', () => {
-  it('is linked from the last step only', () => {
-    explain(days.deficit, 'burned')
-    expect(screen.queryByRole('link', { name: 'Zobacz regułę w kodzie' })).not.toBeInTheDocument()
-
-    openStep(/Wynik/)
-
-    expect(screen.getByRole('link', { name: 'Zobacz regułę w kodzie' })).toHaveAttribute(
-      'href',
-      expect.stringMatching(/\/blob\/[^/]+\/BodyStack\.Server\/Domain\/Days\/BurnedCalculator\.cs$/),
-    )
-  })
-
-  it.each(Object.values(rules).flatMap(({ rule, test }) => [rule, test]))('%s exists', path => {
-    const sources = import.meta.glob('../../../../BodyStack.Server*/Domain/Days/*.cs')
-
-    expect(Object.keys(sources)).toContain(`../../../../${path}`)
   })
 })

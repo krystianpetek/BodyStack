@@ -8,7 +8,7 @@ export const yearPl = {
   open: 'Otwórz ten dzień',
   picture: 'Dni od {{from}} do {{to}}',
   empty: 'Nie ma tu jeszcze żadnych danych',
-  emptyHelp: 'Połącz Fitatu i Suunto, a potem uruchom import historii na stronie połączeń.',
+  emptyHelp: 'Połącz Fitatu i Suunto, a potem pobierz całą historię na stronie połączeń.',
   filters: {
     label: 'Które dni wyróżnić',
     all: 'Wszystkie',
@@ -26,11 +26,11 @@ export const yearPl = {
   poster: {
     title: 'Plakat',
     help: 'Rok w dużym rozmiarze, do pobrania albo na ścianę. Bez kalorii w liczbach, adresu e-mail i innych danych o Tobie.',
-    download: 'Pobierz obrazek PNG',
+    download: 'Pobierz jako obrazek',
     drawing: 'Rysowanie…',
     failed: 'Tego obrazka nie udało się narysować. Spróbuj jeszcze raz albo użyj drukowania.',
     print: 'Drukuj {{paper}}',
     counts: 'Dni z deficytem: {{deficit}}, z nadwyżką: {{surplus}}, z biegiem ponad 15 km: {{longRuns}}, z luką: {{gaps}}.',
-    demo: 'Zmyślone dane z demo',
+    sampleData: 'Przykładowe dane',
   },
 }

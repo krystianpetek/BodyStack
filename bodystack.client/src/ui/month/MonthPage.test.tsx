@@ -33,6 +33,13 @@ describe('MonthPage', () => {
     expect(screen.getByRole('link', { name: /22 grudnia: dzień jeszcze trwa/ })).toBeInTheDocument()
   })
 
+  it('writes no value next to a day that is still to come', () => {
+    renderMonth(months.usual)
+
+    expect(screen.getByRole('link', { name: /22 grudnia/ })).toHaveTextContent(/trwa$/)
+    expect(screen.getByRole('link', { name: /23 grudnia/ })).toHaveTextContent(/śr\.$/)
+  })
+
   it('points to the recalculation instead of saying that meals are missing', () => {
     renderMonth(months.pending)
 
@@ -63,7 +70,7 @@ describe('MonthPage', () => {
     const { onRecalculate, onDownloadCsv } = renderMonth(months.usual)
 
     fireEvent.click(screen.getByRole('button', { name: 'Przelicz miesiąc' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Pobierz CSV' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Pobierz posiłki (CSV)' }))
 
     expect(onRecalculate).toHaveBeenCalledOnce()
     expect(onDownloadCsv).toHaveBeenCalledOnce()

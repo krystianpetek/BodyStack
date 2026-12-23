@@ -11,7 +11,6 @@ export function BalanceExplanation({ eaten, burned, balance }: { eaten: number; 
 
   return (
     <StepByStep
-      number="balance"
       picture={step => (
         <div className={styles.balance} aria-hidden="true">
           <i className={styles.eaten} style={{ width: `${(eaten / larger) * 100}%` }} />

@@ -75,8 +75,9 @@ describe('RacePage', () => {
   it('offers nothing in the demo that would change it', () => {
     renderRace(racePlans.runsLow, { isDemo: true })
 
-    expect(screen.getByText(/Nic się nie zapisze/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Zapisz|Usuń/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Zapisz plan' })).toBeDisabled()
+    expect(screen.getByText('Przykładowego planu nie można zapisać.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Usuń/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Dodaj bieg' })).not.toBeInTheDocument()
   })
 
@@ -93,11 +94,11 @@ describe('RacePage', () => {
     expect(screen.getByText('Wydolność typowa, nie zmierzona')).toBeInTheDocument()
   })
 
-  it('asks for the body mass instead of inventing one', () => {
+  it('asks for the weight instead of inventing one', () => {
     const { onWeigh } = renderRace(racePlans.noWeight)
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
 
-    const field = screen.getByRole('textbox', { name: 'Masa ciała w kilogramach' })
+    const field = screen.getByRole('textbox', { name: 'Waga w kilogramach' })
     fireEvent.click(screen.getByRole('button', { name: 'Zapisz i policz' }))
     expect(field).toBeInvalid()
     expect(onWeigh).not.toHaveBeenCalled()
@@ -130,9 +131,9 @@ describe('NewRacePage', () => {
   const fill = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
   const submit = () => fireEvent.click(screen.getByRole('button', { name: 'Dodaj bieg' }))
 
-  it('says that coordinates are not kept', () => {
+  it('says that the way of the route is not kept', () => {
     renderForm()
-    expect(screen.getByLabelText('Plik GPX')).toHaveAccessibleDescription(/Współrzędnych BodyStack nie zapisuje/)
+    expect(screen.getByLabelText('Plik GPX')).toHaveAccessibleDescription(/nie zapisuje, którędy biegnie trasa/)
   })
 
   it('adds a race with a typed distance', () => {

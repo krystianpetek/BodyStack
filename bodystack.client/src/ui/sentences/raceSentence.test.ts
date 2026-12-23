@@ -16,7 +16,20 @@ describe('raceSentence', () => {
       'Paliwa zacznie brakować około 19 km od startu. Do mety zostanie wtedy około 2 km. Może się to stać już po 13 km, a może wcale. Dodaj żel, zjedz więcej dzień wcześniej albo zwolnij. Bieg zużyje około 2150 kcal, w tym około 320 g węglowodanów.',
     )
     expect(read(estimate({ runsLow: { early: 11.2, kilometer: 14.6, late: 18.8 } }), 'en')).toBe(
-      'Fuel will start to run low about 15 km in. The finish will still be about 7 km away. It could happen as early as 11 km or as late as 19 km. Add a gel, eat more the day before or slow down. The race will use about 2,150 kcal, including about 320 g of carbohydrate.',
+      'Fuel will start to run low about 15 km in. The finish will still be about 6 km away. It could happen as early as 11 km or as late as 19 km. Add a gel, eat more the day before or slow down. The race will use about 2,150 kcal, including about 320 g of carbohydrate.',
+    )
+  })
+
+  it.each([
+    [21_100, 16.6, '17 km', '4 km'],
+    [21_100, 15.5, '16 km', '5 km'],
+    [21_100, 20.7, '20,7 km', '0,4 km'],
+    [42_195, 30.4, '30 km', '12 km'],
+    [8_500, 5.14, '5,1 km', '3,4 km'],
+  ])('splits %i m at %d km into parts that add up', (distanceMeters, kilometer, before, after) => {
+    const runsLow = { early: 5, kilometer, late: null }
+    expect(read(estimate({ runsLow }), 'pl', { ...races.mountains, distanceMeters })).toContain(
+      `około ${before} od startu. Do mety zostanie wtedy około ${after}.`,
     )
   })
 

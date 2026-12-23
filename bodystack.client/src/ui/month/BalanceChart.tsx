@@ -70,7 +70,8 @@ function Day({ day, kind, start, end }: ChartDay) {
         </span>
         <span className={styles.valueArea} style={position} aria-hidden="true">
           <span className={styles.value}>
-            {hasBar ? format.signed(day.balance ?? 0) : t(`month.value.${kind}`)}
+            {hasBar ? format.signed(day.balance ?? 0) : null}
+            {!hasBar && kind !== 'future' ? t(`month.value.${kind}`) : null}
           </span>
         </span>
       </Link>

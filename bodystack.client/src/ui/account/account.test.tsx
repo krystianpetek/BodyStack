@@ -96,11 +96,11 @@ describe('ConnectionsPage', () => {
     expect(onConnectFitatu).toHaveBeenCalledWith({ username: 'ola', password: 'made-up' })
   })
 
-  it('renews an expired Suunto connection with a token', () => {
+  it('renews an expired Suunto connection with a key', () => {
     const { onConnectSuunto } = renderConnections('connected', 'expired')
 
     expect(screen.getByText('Połączenie wygasło')).toBeInTheDocument()
-    type('Token Suunto', 'made-up-token')
+    type('Klucz Suunto', 'made-up-token')
     fireEvent.click(screen.getByRole('button', { name: 'Połącz Suunto ponownie' }))
 
     expect(onConnectSuunto).toHaveBeenCalledWith({ token: 'made-up-token' })
@@ -110,7 +110,7 @@ describe('ConnectionsPage', () => {
     const { onConnectIntervals } = renderConnections('connected', 'connected')
 
     expect(screen.getByText(/odczytuje i zapisuje u siebie tylko datę i wagę/)).toBeInTheDocument()
-    type('Klucz API intervals.icu', 'made-up-key')
+    type('Klucz intervals.icu', 'made-up-key')
     fireEvent.click(screen.getByRole('button', { name: 'Połącz intervals.icu' }))
 
     expect(onConnectIntervals).toHaveBeenCalledWith({ apiKey: 'made-up-key' })

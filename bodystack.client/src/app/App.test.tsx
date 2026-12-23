@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { I18nextProvider } from 'react-i18next'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -7,8 +7,11 @@ import * as api from '../api/bodyStackApi'
 import { ApiError } from '../api/client'
 import type { Account } from '../api/contract'
 import { createMonthHub } from '../api/monthHub'
+import { getRacePlan, getRaces } from '../api/races'
+import { getYear } from '../api/year'
 import { nightChecks, watchChecks, weightPreview, weights } from '../ui/preview/checkFixtures'
 import { days, historyImports, months } from '../ui/preview/fixtures'
+import { racePlans, races, years } from '../ui/preview/raceAndYearFixtures'
 import { stubSystemTheme } from '../ui/test/renderUi'
 import { createTexts } from '../ui/texts'
 import { App } from './App'
@@ -16,6 +19,8 @@ import { createQueryClient } from './queries'
 
 vi.mock('../api/bodyStackApi')
 vi.mock('../api/monthHub')
+vi.mock(import('../api/races'), { spy: true })
+vi.mock(import('../api/year'), { spy: true })
 
 const person: Account = { email: 'ola@example.com', isDemo: false, today: '2026-12-22' }
 const demo: Account = { email: 'demo@example.com', isDemo: true, today: '2026-12-22' }
@@ -110,8 +115,59 @@ describe('App', () => {
     vi.mocked(api.getAccount).mockResolvedValue(demo)
     openApp(old)
 
-    expect(await screen.findByRole('heading', { name: 'The demo starts later' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'The sample data starts later' })).toBeInTheDocument()
     expect(screen.getByText(/1 December 2025/)).toBeInTheDocument()
+  })
+
+  describe('the note about sample data', () => {
+    const addresses = [
+      ...['/days', '/days/2026-12-20', '/days/2026-12-20?number=burned', '/months', '/years', '/races'],
+      ...['/check/nap/hrv', '/check/watch', '/nothing/here'],
+    ]
+
+    beforeEach(() => {
+      vi.mocked(api.getNightCheck).mockResolvedValue(nightChecks.lowerHrv)
+      vi.mocked(api.getWatchCheck).mockResolvedValue(watchChecks.tooMuch)
+      vi.mocked(api.getWeights).mockResolvedValue(weights)
+      vi.mocked(getYear).mockResolvedValue(years.lastMonths)
+      vi.mocked(getRaces).mockResolvedValue([races.mountains])
+      vi.mocked(getRacePlan).mockResolvedValue(racePlans.runsLow)
+    })
+
+    it.each(addresses)('is at the bottom of %s in the demo, and only there', async address => {
+      vi.mocked(api.getAccount).mockResolvedValue(demo)
+      openApp(address)
+      await screen.findByRole('heading', { level: 1 })
+      await settle()
+
+      expect(screen.getAllByText(/sample data|demo/i, { selector: 'p, h1, h2, h3' })).toHaveLength(1)
+      const bottom = within(screen.getByRole('contentinfo'))
+      expect(bottom.getByText(/You are viewing sample data\./)).toBeInTheDocument()
+      expect(bottom.getByRole('button', { name: 'Leave the demo' })).toBeInTheDocument()
+    })
+
+    it.each([...addresses, '/', '/connections', '/races/new'])('is not on %s of an ordinary account', async address => {
+      openApp(address)
+      await screen.findByRole('heading', { level: 1 })
+      await settle()
+
+      expect(document.body).not.toHaveTextContent(/demo|sample/i)
+    })
+
+    it('is not on the sign-in page, which does not lead to the demo either', async () => {
+      for (const account of [null, demo]) {
+        vi.mocked(api.getAccount).mockResolvedValue(account)
+        openApp('/sign-in')
+        expect(await screen.findByLabelText('Email')).toBeInTheDocument()
+        await settle()
+
+        expect(document.body).not.toHaveTextContent(/demo|sample/i)
+        cleanup()
+      }
+    })
+
+    /** Lets the answers arrive, so the whole page is there. */
+    const settle = () => act(() => new Promise(resolve => setTimeout(resolve, 20)))
   })
 
   it('hides connections in the demo', async () => {
@@ -144,17 +200,6 @@ describe('App', () => {
 
       expect(await screen.findByText(/After a workout that ended past 19:00, HRV/)).toBeInTheDocument()
       expect(address()).toBe('/check/late-workout/hrv')
-    })
-
-    it('opens a shared question in the demo', async () => {
-      vi.mocked(api.getAccount).mockResolvedValueOnce(null).mockResolvedValueOnce(null)
-      openApp('/check/nap/deep-sleep')
-      vi.mocked(api.getAccount).mockResolvedValue(demo)
-
-      fireEvent.click(await screen.findByRole('button', { name: 'Open the demo' }))
-
-      expect(await screen.findByText(/After a day with a nap, deep sleep was/)).toBeInTheDocument()
-      expect(address()).toBe('/check/nap/deep-sleep')
     })
 
     it.each(['/check/moon/hrv', '/check/nap/mood', '/check/watch/5'])('has no page at %s', async wrong => {

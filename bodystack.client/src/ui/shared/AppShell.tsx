@@ -6,6 +6,7 @@ import { paths } from '../../app/paths'
 import { useTexts } from '../texts'
 import styles from './AppShell.module.css'
 import { Settings } from './Settings'
+import shared from './shared.module.css'
 
 interface Props {
   /** Null when nobody is signed in. */
@@ -52,12 +53,19 @@ export function AppShell({ account, onSignOut, entries = navigation, children }:
               <NavLink to={paths.signIn}>{t('nav.signIn')}</NavLink>
             )}
           </div>
-          {account?.isDemo ? <p className={styles.demo}>{t('nav.demo')}</p> : null}
         </header>
         <main id="content" className={styles.main} tabIndex={-1}>
           {children}
         </main>
         <footer className={styles.footer}>
+          {account?.isDemo ? (
+            <p className={styles.sampleData}>
+              {t('common.sampleData')}{' '}
+              <button type="button" className={shared.secondary} onClick={onSignOut}>
+                {t('common.leaveDemo')}
+              </button>
+            </p>
+          ) : null}
           <p>{t('common.disclaimer')}</p>
           <Settings />
         </footer>

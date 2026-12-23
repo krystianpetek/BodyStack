@@ -1,5 +1,3 @@
-export const repositoryUrl = 'https://github.com/krystianpetek/BodyStack'
-
 import type { NightQuestion } from '../api/contract'
 import { slugOf } from './checkAddress'
 

@@ -38,7 +38,7 @@ export const YearPoster = memo(function YearPoster({ view, isDemo, onSave }: Pro
         longRun: t('year.legend.longRun'),
         gap: t('year.legend.gap'),
       },
-      footer: isDemo ? t('year.poster.demo') : null,
+      footer: isDemo ? t('year.poster.sampleData') : null,
   })
 
   const download = async () => {

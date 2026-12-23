@@ -103,7 +103,12 @@ export function RacePage({
           {view.data.estimate ? <Answer race={race} estimate={view.data.estimate} /> : null}
           <PlanControls view={view.data} tried={tried} onTry={onTry}>
             {isDemo ? (
-              <p>{t('race.demo')}</p>
+              <div className={shared.actions}>
+                <button type="button" className={shared.primary} disabled>
+                  {t('race.save')}
+                </button>
+                <p>{t('race.sample')}</p>
+              </div>
             ) : (
               <SavePlan view={view.data} tried={tried} saving={saving} onSave={onSave} />
             )}

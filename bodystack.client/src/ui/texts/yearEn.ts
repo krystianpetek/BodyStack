@@ -10,7 +10,7 @@ export const yearEn: typeof yearPl = {
   open: 'Open this day',
   picture: 'Days from {{from}} to {{to}}',
   empty: 'There is no data here yet',
-  emptyHelp: 'Connect Fitatu and Suunto, then start the history import on the connections page.',
+  emptyHelp: 'Connect Fitatu and Suunto, then fetch the whole history on the connections page.',
   filters: {
     label: 'Which days to highlight',
     all: 'All',
@@ -28,11 +28,11 @@ export const yearEn: typeof yearPl = {
   poster: {
     title: 'Poster',
     help: 'The year in a large size, to download or to hang on a wall. It has no calorie numbers, email address or anything else about you.',
-    download: 'Download a PNG picture',
+    download: 'Download as a picture',
     drawing: 'Drawing…',
     failed: 'The picture could not be drawn. Try again, or print it instead.',
     print: 'Print {{paper}}',
     counts: 'Days with a deficit: {{deficit}}, with a surplus: {{surplus}}, with a run over 15 km: {{longRuns}}, with a gap: {{gaps}}.',
-    demo: 'Made-up data from the demo',
+    sampleData: 'Sample data',
   },
 }

@@ -1,10 +1,14 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
-test('a shared question opens in the demo, and leads to other answers', async ({ page }) => {
-  await page.goto('/check/deficit/hrv')
+async function openDemo(page: Page) {
+  await page.goto('/')
   await page.getByRole('button', { name: 'Open the demo' }).click()
+  await expect(page).toHaveURL('/days')
+}
 
-  await expect(page).toHaveURL('/check/deficit/hrv')
+test('a question has an address of its own, and leads to other answers', async ({ page }) => {
+  await openDemo(page)
+  await page.goto('/check/deficit/hrv')
   await expect(page.getByText(/^Yes\. After a day with a deficit over 500 kcal, HRV at night was/)).toBeVisible()
   await expect(page.getByText('not proof that one causes the other')).toBeVisible()
 
@@ -17,8 +21,8 @@ test('a shared question opens in the demo, and leads to other answers', async ({
 })
 
 test('judges the watch in the demo, where weights can only be read', async ({ page }) => {
+  await openDemo(page)
   await page.goto('/check/watch')
-  await page.getByRole('button', { name: 'Open the demo' }).click()
 
   await expect(page.getByText(/^The watch shows about/)).toBeVisible()
   await page.getByRole('button', { name: 'Correct the watch line' }).click()
@@ -29,7 +33,7 @@ test('judges the watch in the demo, where weights can only be read', async ({ pa
   await page.getByRole('link', { name: '8 wks' }).click()
   await expect(page.getByText('It takes at least 12 weeks.')).toBeVisible()
 
-  await expect(page.getByText('The weight in the demo is made up and cannot be changed.')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Latest weigh-ins' })).toBeVisible()
   await expect(page.getByLabel('Weight in kg')).toHaveCount(0)
 })
 

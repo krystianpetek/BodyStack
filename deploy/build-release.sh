@@ -23,7 +23,7 @@ fi
 
 # BuildKit adds a second, "unknown" platform with provenance, which older versions of Docker cannot load.
 commit=$(git rev-parse HEAD)
-docker build --platform linux/amd64 --provenance=false --build-arg "COMMIT=$commit" \
+docker build --platform linux/amd64 --provenance=false \
   --label "org.opencontainers.image.revision=$commit" -t "bodystack-app:$version" .
 
 mkdir -p "$package"

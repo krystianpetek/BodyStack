@@ -246,7 +246,7 @@ describe('WeightsSection', () => {
   it('can only be read in the demo', () => {
     open({ isDemo: true })
 
-    expect(screen.getByText('W demo waga jest zmyślona i nie można jej zmieniać.')).toBeInTheDocument()
+    expect(screen.getByText('18 grudnia 2026')).toBeInTheDocument()
     expect(screen.queryByLabelText('Waga w kg')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Zmień|Usuń|Pobierz/ })).not.toBeInTheDocument()
   })

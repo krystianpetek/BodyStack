@@ -87,7 +87,6 @@ export function SleepExplanation({ sleep, recentNights }: { sleep: Sleep; recent
 
   return (
     <StepByStep
-      number="sleep"
       steps={steps}
       picture={step => {
         const shown: Part[] = steps[step] === night ? nightParts : parts

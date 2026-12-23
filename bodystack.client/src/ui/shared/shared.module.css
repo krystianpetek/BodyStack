@@ -32,6 +32,12 @@
   text-decoration: none;
 }
 
+.primary:disabled {
+  cursor: default;
+  opacity: 0.6;
+  text-decoration: none;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;

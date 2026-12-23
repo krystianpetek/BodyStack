@@ -95,8 +95,7 @@ export function WeightsSection(props: WeightsSectionProps) {
 function Source({ isDemo, intervals, request, onChange }: WeightsSectionProps) {
   const { t, format } = useTexts()
 
-  if (isDemo) return <p className={styles.intro}>{t('weights.demo')}</p>
-  if (!intervals) return null
+  if (isDemo || !intervals) return null
   if (intervals.status !== 'connected') {
     return (
       <div className={styles.intro}>

@@ -12,18 +12,9 @@ interface Props {
   problem: Problem | null
   /** Someone was sent here from another page and will go back to it. */
   isReturning?: boolean
-  onOpenDemo?: () => void
-  isOpeningDemo?: boolean
 }
 
-export function SignInPage({
-  onSignIn,
-  isSending,
-  problem,
-  isReturning = false,
-  onOpenDemo,
-  isOpeningDemo = false,
-}: Props) {
+export function SignInPage({ onSignIn, isSending, problem, isReturning = false }: Props) {
   const { t } = useTexts()
   const { submit, field } = useFormFields({ email: '', password: '' }, onSignIn)
 
@@ -49,19 +40,6 @@ export function SignInPage({
           {t('signIn.submit')}
         </BusyButton>
       </form>
-      {onOpenDemo ? (
-        <p className={styles.demo}>
-          {t('signIn.noAccount')}{' '}
-          <BusyButton
-            variant="secondary"
-            isBusy={isOpeningDemo}
-            busyText={t('landing.openingDemo')}
-            onClick={onOpenDemo}
-          >
-            {t('landing.openDemo')}
-          </BusyButton>
-        </p>
-      ) : null}
     </>
   )
 }

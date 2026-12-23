@@ -17,7 +17,7 @@ The same day can be read as a sentence, in English or Polish:
 ## What it does
 
 - **Counts every calorie once.** The watch reports a workout both on its own and as part of the whole day's movement. BodyStack removes the overlap.
-- **Explains its numbers.** Every main number of a day opens the steps that lead to it, down to the rule in the code and the test that guards it.
+- **Explains its numbers.** Every main number of a day opens the steps that lead to it, in everyday words.
 - **Answers questions about nights.** "Does a deficit over 500 kcal change HRV at night?" gets a yes with its size and likely range, no visible difference, or too few nights. It never claims that one thing causes the other.
 - **Judges the watch.** What the watch says was burned is compared with what food and weight imply, and the uncertainty is always shown.
 - **Keeps gaps visible.** A day without meals or watch data gets no balance and stays out of the averages.

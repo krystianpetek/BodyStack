@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import type { Problem } from '../../api/contract'
 import { DayPicture } from '../day/DayPicture'
 import { DaySentence } from '../day/DaySentence'
-import { paths, repositoryUrl } from '../../app/paths'
+import { paths } from '../../app/paths'
 import { BusyButton } from '../shared/BusyButton'
 import { ProblemMessage } from '../shared/ProblemMessage'
 import { Settings } from '../shared/Settings'
@@ -66,7 +66,7 @@ export function LandingPage({ hasOwnAccount = false, onOpenDemo, isOpeningDemo =
           </section>
 
           <div className={styles.reasons}>
-            {(['once', 'gaps', 'live'] as const).map(reason => (
+            {(['once', 'gaps', 'race'] as const).map(reason => (
               <section key={reason}>
                 <h2>{t(`landing.${reason}Title`)}</h2>
                 <p>{t(`landing.${reason}`)}</p>
@@ -76,9 +76,7 @@ export function LandingPage({ hasOwnAccount = false, onOpenDemo, isOpeningDemo =
         </main>
 
         <footer className={styles.footer}>
-          <p>
-            {t('landing.builtWith')} <a href={repositoryUrl}>{t('landing.code')}</a>. {t('common.disclaimer')}
-          </p>
+          <p>{t('common.disclaimer')}</p>
         </footer>
       </div>
     </div>
