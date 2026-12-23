@@ -80,6 +80,23 @@ public sealed class WeightsCsvTests
     public void A_file_in_another_unit_is_refused_wherever_it_says_so(string text)
         => Assert.Throws<WeightsInOtherUnitException>(() => WeightsCsv.Parse(text, Today));
 
+    [Theory]
+    [InlineData("1")]
+    [InlineData("1st!")]
+    [InlineData("x")]
+    [InlineData("X")]
+    [InlineData(" ")]
+    [InlineData("weight")]
+    public async Task A_very_long_field_is_read_quickly(string piece)
+    {
+        var field = string.Concat(Enumerable.Repeat(piece, 250_000 / piece.Length));
+
+        var reading = Task.Run(() => WeightsCsv.Parse($"2026-05-03,74\n2026-05-04,{field},{field}", Today));
+
+        // Other tests keep the processors busy too, so this leaves plenty of time. Before, the digits took two minutes.
+        Assert.Equal([2], (await reading.WaitAsync(TimeSpan.FromSeconds(10))).SkippedLines);
+    }
+
     [Fact]
     public void The_last_weight_of_a_day_wins()
         => Assert.Equal(75, Assert.Single(WeightsCsv.Parse("2026-05-04,74\n2026-05-04,75", Today).Weights).Value);

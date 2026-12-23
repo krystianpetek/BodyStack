@@ -41,6 +41,7 @@ internal static partial class WeightUnits
     [GeneratedRegex(@"(?:weight|waga|masa|mass)(?=\p{L})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex GluedName();
 
-    [GeneratedRegex(@"\d+(?:st|nd|rd|th)\b(?!\s*\d)|\p{Lu}?\p{Ll}+|\p{Lu}+(?!\p{Ll})|\p{Lo}+")]
+    // A number starts only where no digit comes before it. Otherwise a very long one would be read again from every digit.
+    [GeneratedRegex(@"(?<!\d)\d+(?:st|nd|rd|th)\b(?!\s*\d)|\p{Lu}?\p{Ll}+|\p{Lu}+(?!\p{Ll})|\p{Lo}+")]
     private static partial Regex Word();
 }
