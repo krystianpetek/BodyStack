@@ -1,7 +1,5 @@
 import type { RacePlanView, Runner } from '../../api/races'
 import { Facts, type Fact } from '../shared/Facts'
-import shared from '../shared/shared.module.css'
-import { sourceUrl } from '../explain/rules'
 import { useTexts } from '../texts'
 import styles from './RacePage.module.css'
 
@@ -17,9 +15,6 @@ export function RaceBasis({ view: { runner, estimate } }: { view: RacePlanView }
       ) : null}
       {runner ? <RunnerFacts runner={runner} intensity={estimate?.intensity ?? null} /> : null}
       <p>{t('race.basis.disclaimer')}</p>
-      <a className={shared.secondary} href={sourceUrl('docs/RACE-MODEL.md')}>
-        {t('race.basis.source')}
-      </a>
     </section>
   )
 }

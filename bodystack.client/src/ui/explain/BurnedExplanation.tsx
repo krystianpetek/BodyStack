@@ -86,7 +86,6 @@ export function BurnedExplanation({ burned, date }: { burned: Burned; date: stri
 
   return (
     <StepByStep
-      number="burned"
       picture={step => <BurnedChart burned={burned} step={pictures[step]} />}
       steps={counted.length > 0 ? [samples, workouts, overlap, result] : [samples, result]}
     />

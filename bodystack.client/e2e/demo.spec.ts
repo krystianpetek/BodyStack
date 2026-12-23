@@ -13,7 +13,7 @@ async function openYesterday(page: Page) {
 test.beforeEach(async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Open the demo' }).click()
-  await expect(page.getByText('You are viewing a demo with made-up data.')).toBeVisible()
+  await expect(page.getByRole('contentinfo').getByText('You are viewing sample data.')).toBeVisible()
 })
 
 test('shows a day as stacks and as a sentence, and goes to the day before', async ({ page }) => {
@@ -42,16 +42,12 @@ test('explains where a number comes from, with the keyboard alone', async ({ pag
   await total.focus()
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/\?number=burned$/)
-  await expect(page.getByRole('heading', { name: /The watch recorded/ })).toBeFocused()
+  await expect(page.getByRole('heading', { name: /The watch recorded .* of movement/ })).toBeFocused()
 
   const result = page.getByRole('button', { name: /Result/ })
   await result.focus()
   await page.keyboard.press('Space')
   await expect(page.getByRole('heading', { level: 2 })).toContainText(burned.replace(/\s/, '\u00a0'))
-  await expect(page.getByRole('link', { name: 'See the rule in the code' })).toHaveAttribute(
-    'href',
-    /BurnedCalculator\.cs$/,
-  )
 
   await page.goBack()
   await expect(total).toBeFocused()
@@ -68,4 +64,13 @@ test('keeps every name whole on a phone', async ({ page }) => {
     expect(cut, `names cut off at ${width} px`).toEqual([])
     expect(await page.locator('html').evaluate(html => html.scrollWidth)).toBeLessThanOrEqual(width)
   }
+})
+
+test('leaves the demo from the note at the bottom', async ({ page }) => {
+  await page.getByRole('contentinfo').getByRole('button', { name: 'Leave the demo' }).click()
+  await expect(page).toHaveURL('/')
+
+  await page.goto('/days')
+  await expect(page).toHaveURL('/sign-in')
+  await expect(page.locator('body')).not.toContainText(/demo|sample/i)
 })

@@ -112,7 +112,7 @@ describe('the poster', () => {
     renderYear(years.lastMonths, true)
     const poster = document.querySelector('body > .bodystack-poster')!
     expect(poster).toHaveTextContent(/^2026/)
-    expect(poster).toHaveTextContent('Zmyślone dane z demo')
+    expect(poster).toHaveTextContent('Przykładowe dane')
     expect(poster).not.toHaveTextContent(/kcal|@/)
   })
 })

@@ -20,18 +20,22 @@ describe('LandingPage', () => {
     expect(screen.getByRole('button', { name: /Spoczynek/ })).toBeInTheDocument()
   })
 
-  it('opens the demo and links to signing in and the code', () => {
+  it('has one way into the demo, and one to signing in', () => {
     const onOpenDemo = vi.fn()
     renderUi(<LandingPage onOpenDemo={onOpenDemo} />)
 
+    expect(document.body.textContent?.match(/demo/gi)).toHaveLength(1)
     fireEvent.click(screen.getByRole('button', { name: 'Otwórz demo' }))
 
     expect(onOpenDemo).toHaveBeenCalledOnce()
     expect(screen.getByRole('link', { name: 'Zaloguj się' })).toHaveAttribute('href', '/sign-in')
-    expect(screen.getByRole('link', { name: 'Zobacz kod' })).toHaveAttribute(
-      'href',
-      'https://github.com/krystianpetek/BodyStack',
-    )
+    expect(screen.getAllByRole('link')).toHaveLength(1)
+  })
+
+  it('does not mention the demo to someone with an account', () => {
+    renderUi(<LandingPage hasOwnAccount onOpenDemo={vi.fn()} />)
+
+    expect(document.body).not.toHaveTextContent(/demo/i)
   })
 
   it('changes the language', () => {

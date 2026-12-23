@@ -28,6 +28,7 @@ public static class RequestLimits
     {
         services.AddSingleton<ExportLimits>();
         services.AddSingleton<AnswerLimits>();
+        services.AddSingleton<MonthLimits>();
         services.AddRateLimiter(options =>
         {
             options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(http =>
@@ -59,6 +60,9 @@ public static class RequestLimits
 
     /// <summary>Lets only a few checks and race plans run at once, because each reads up to a year.</summary>
     public static RouteHandlerBuilder LimitAnswers(this RouteHandlerBuilder endpoint) => endpoint.LimitRunning<AnswerLimits>();
+
+    /// <summary>Lets only a few months be read at once, because many of them together would use up the memory.</summary>
+    public static RouteHandlerBuilder LimitMonths(this RouteHandlerBuilder endpoint) => endpoint.LimitRunning<MonthLimits>();
 
     private static RouteHandlerBuilder LimitRunning<TLimits>(this RouteHandlerBuilder endpoint)
         where TLimits : RunningLimits

@@ -12,8 +12,13 @@ interface RaceSentence {
 export function raceSentence(estimate: Estimate, race: Race, language: Language): RaceSentence {
   const format = createFormat(language)
   const wording = wordings[language]
-  const kilometers = (value: number) => format.kilometers(roundKilometers(value, race))
+  const distance = race.distanceMeters / 1000
   const { runsLow, couldRunLowAt, finish } = estimate
+
+  // Whole kilometres, but tenths where one kilometre is a lot: on a short race, or just before the finish.
+  const step = distance < 10 || (runsLow && distance - runsLow.kilometer < 1) ? 0.1 : 1
+  const round = (value: number) => Math.round(value / step) * step
+  const kilometers = (value: number) => format.kilometers(round(value))
 
   const details: (string | false)[] = []
   let title: Highlighted
@@ -21,7 +26,8 @@ export function raceSentence(estimate: Estimate, race: Race, language: Language)
     title = wording.runsLow(kilometers(runsLow.kilometer))
     const early = kilometers(runsLow.early ?? 0)
     details.push(
-      wording.leftToRun(kilometers(race.distanceMeters / 1000 - runsLow.kilometer)),
+      // From the rounded kilometre, so that the two add up to the distance.
+      wording.leftToRun(kilometers(distance - round(runsLow.kilometer))),
       wording.lowRange(early, runsLow.late === null ? null : kilometers(runsLow.late)),
       wording.advice,
     )
@@ -57,11 +63,6 @@ export function approximateGrams(value: number, format: Format): string {
 
 function roundTo(value: number, step: number): number {
   return Math.round(value / step) * step
-}
-
-/** Whole kilometres, but tenths on a short race, where a kilometre is a lot. */
-function roundKilometers(value: number, race: Race): number {
-  return race.distanceMeters < 10_000 ? Math.round(value * 10) / 10 : Math.round(value)
 }
 
 interface Wording {

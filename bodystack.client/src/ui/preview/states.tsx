@@ -98,7 +98,7 @@ function progress(done: number, total: number, error: string | null = null) {
 }
 
 function signIn(isSending: boolean, problem: Problem | null = null) {
-  return inApp(<SignInPage onSignIn={ignore} isSending={isSending} problem={problem} onOpenDemo={ignore} />, null)
+  return inApp(<SignInPage onSignIn={ignore} isSending={isSending} problem={problem} />, null)
 }
 
 function connectionsState(

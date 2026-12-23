@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 async function openDemo(page: Page) {
   await page.goto('/')
   await page.getByRole('button', { name: 'Open the demo' }).click()
-  await expect(page.getByText('You are viewing a demo with made-up data.')).toBeVisible()
+  await expect(page.getByRole('contentinfo').getByText('You are viewing sample data.')).toBeVisible()
 }
 
 async function expectNothingCutOff(page: Page) {
@@ -36,8 +36,8 @@ test('plans the fuel for the demo race with the sliders', async ({ page }) => {
   for (let gel = 0; gel < 4; gel++) await page.keyboard.press('ArrowRight')
 
   await expect(page.getByRole('heading', { name: /Fuel should last to the finish/ })).toBeVisible()
-  await expect(page.getByText('Nothing is saved.')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Save the plan' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Save the plan' })).toBeDisabled()
+  await expect(page.getByText('The sample plan cannot be saved.')).toBeVisible()
   await expectNothingCutOff(page)
 })
 
@@ -57,7 +57,7 @@ test('adds a race from a GPX file, saves its plan and deletes it', async ({ page
   await page.getByRole('button', { name: 'Add the race' }).click()
 
   await expect(page.getByRole('heading', { name: 'Island run' })).toBeVisible()
-  await page.getByLabel('Body mass in kilograms').fill('70.5')
+  await page.getByLabel('Weight in kilograms').fill('70.5')
   await page.getByRole('button', { name: 'Save and work it out' }).click()
   await expect(page.getByRole('heading', { name: /Fuel should last/ })).toBeVisible()
 
@@ -114,21 +114,7 @@ test('prints the year on one page, and saves it as a picture', async ({ page }) 
   await page.emulateMedia({ media: null })
 
   const download = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download a PNG picture' }).click()
+  await page.getByRole('button', { name: 'Download as a picture' }).click()
   expect((await download).suggestedFilename()).toMatch(/^bodystack-[\d-]+\.png$/)
   await expectNothingCutOff(page)
-})
-
-test('leads back to a shared link after the demo is opened', async ({ page }) => {
-  for (const [address, heading] of [
-    ['/races', 'Mountain half marathon'],
-    ['/years', 'Last 12 months'],
-  ]) {
-    await page.context().clearCookies()
-    await page.goto(address)
-    await expect(page).toHaveURL('/sign-in')
-    await page.getByRole('button', { name: 'Open the demo' }).click()
-    await expect(page.getByRole('heading', { name: heading })).toBeVisible()
-    await expect(page).toHaveURL(address)
-  }
 })

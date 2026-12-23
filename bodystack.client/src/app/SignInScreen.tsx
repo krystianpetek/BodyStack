@@ -7,7 +7,6 @@ import { AppShell } from '../ui/shared/AppShell'
 import { useTexts } from '../ui/texts'
 import { paths } from './paths'
 import { useAccount, useFetchAccount } from './queries'
-import { useOpenDemo } from './useOpenDemo'
 import { usePageTitle } from './usePageTitle'
 
 /** Where the person was when the app asked them to sign in. */
@@ -20,7 +19,6 @@ export function SignInScreen() {
   const returnTo = (useLocation().state as SignInState | null)?.returnTo
   const { data: account } = useAccount()
   const fetchAccount = useFetchAccount()
-  const demo = useOpenDemo(returnTo)
   usePageTitle(t('signIn.title'))
 
   const { mutate, isPending, error } = useMutation({
@@ -33,14 +31,13 @@ export function SignInScreen() {
   if (account?.isDemo === false) return <Navigate to={returnTo ?? paths.days} replace />
 
   return (
-    <AppShell account={account ?? null}>
+    // Without the visitor's account, so nothing on this page is about the demo.
+    <AppShell account={null}>
       <SignInPage
         onSignIn={credentials => mutate(credentials)}
         isSending={isPending}
-        problem={error ? problemOf(error) : demo.demoProblem}
+        problem={error ? problemOf(error) : null}
         isReturning={returnTo !== undefined}
-        onOpenDemo={account ? undefined : demo.onOpenDemo}
-        isOpeningDemo={demo.isOpeningDemo}
       />
     </AppShell>
   )

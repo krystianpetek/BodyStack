@@ -14,7 +14,6 @@ export const pl = {
     connections: 'Połączenia',
     signIn: 'Zaloguj się',
     signOut: 'Wyloguj się',
-    demo: 'Oglądasz demo na zmyślonych danych.',
   },
   settings: {
     language: 'Język',
@@ -23,7 +22,9 @@ export const pl = {
   },
   common: {
     retry: 'Spróbuj ponownie',
-    disclaimer: 'Projekt nie jest powiązany z Fitatu, Suunto ani intervals.icu.',
+    sampleData: 'Oglądasz przykładowe dane.',
+    leaveDemo: 'Wyjdź z demo',
+    disclaimer: 'BodyStack nie jest powiązany z Fitatu, Suunto ani intervals.icu.',
   },
   view: {
     label: 'Sposób pokazania',
@@ -43,10 +44,8 @@ export const pl = {
     once: 'Zegarek liczy trening także w ruchu z całego dnia. BodyStack usuwa to powtórzenie.',
     gapsTitle: 'Braki są widoczne',
     gaps: 'Dzień bez posiłków albo zegarka nie dostaje zmyślonego bilansu.',
-    liveTitle: 'Przeliczanie na żywo',
-    live: 'Cały miesiąc liczy się w tle, a postęp widać od razu.',
-    builtWith: 'Zbudowane w .NET, PostgreSQL, SignalR i React.',
-    code: 'Zobacz kod',
+    raceTitle: 'Paliwo na bieg',
+    race: 'BodyStack szacuje, na ile kilometrów biegu starczy Ci węglowodanów i co zmieni żel.',
   },
   day: {
     previous: 'Poprzedni dzień',
@@ -125,8 +124,6 @@ export const pl = {
     back: 'Cały dzień',
     steps: 'Kroki',
     result: 'Wynik',
-    rule: 'Zobacz regułę w kodzie',
-    test: 'Zobacz test, który jej pilnuje',
     numbers: { eaten: 'Zjedzone', burned: 'Spalone', sleep: 'Sen', balance: 'Bilans' },
     whereFrom: {
       eaten: 'Skąd ta liczba?',
@@ -151,21 +148,21 @@ export const pl = {
       nutrients: 'Składniki całego dnia',
     },
     burned: {
-      samples: 'Próbki',
-      samplesTitle: 'Zegarek zapisał <burned>{{amount}}</burned> ruchu w próbkach co 10 minut.',
-      samplesHelp: 'Każdy słupek to ruch z jednej próbki, bez energii spoczynkowej.',
-      samplesInWorkouts: 'Próbki obejmują też czas treningu, ale widzą tylko część jego wysiłku.',
-      withoutKcal: 'Zegarek nie zapisał kalorii jednego z treningów, więc jego ruch zostaje w próbkach.',
+      samples: 'Ruch',
+      samplesTitle: 'Zegarek zapisał <burned>{{amount}}</burned> ruchu w ciągu dnia.',
+      samplesHelp: 'Każdy słupek to 10 minut ruchu, bez energii spoczynkowej.',
+      samplesInWorkouts: 'Słupki obejmują też czas treningu, ale pokazują tylko część wysiłku.',
+      withoutKcal: 'Zegarek nie zapisał kalorii jednego z treningów, więc jego ruch zostaje w słupkach.',
       workouts: 'Trening',
       workoutTitle: 'Suunto podaje dla tego treningu <workout>{{amount}}</workout>.',
       workoutPartTitle: 'Na ten dzień przypada z treningu <workout>{{amount}}</workout>.',
       workoutsTitle: 'Treningi dają razem <workout>{{amount}}</workout>.',
-      workoutsHelp: 'To ten sam czas, który jest już w próbkach. Zwykłe dodanie dałoby {{amount}}.',
+      workoutsHelp: 'Ten sam czas jest już policzony jako ruch. Zwykłe dodanie dałoby {{amount}}.',
       pastMidnight: 'Trening przeszedł przez północ. Z całych {{whole}} do tego dnia należy {{part}}.',
       shared: 'Treningi zachodzą na siebie. Z całych {{whole}} liczy się {{part}}, a resztę czasu ma drugi trening.',
-      overlap: 'Nakładka',
-      overlapTitle: 'Ten czas liczyłby się dwa razy, więc <burned>{{amount}}</burned> z próbek wypada.',
-      noOverlapTitle: 'W czasie treningu próbki nic nie zapisały, więc nic nie wypada.',
+      overlap: 'Powtórzenie',
+      overlapTitle: 'Ten czas liczyłby się dwa razy, więc <burned>{{amount}}</burned> ruchu wypada.',
+      noOverlapTitle: 'W czasie treningu zegarek nie zapisał ruchu, więc nic nie wypada.',
       overlapHelp: 'Zostaje {{movement}} codziennego ruchu i {{workouts}} treningu.',
       restingTitle: 'Do tego <burned>{{amount}}</burned> spoczynku.',
       resultTitle: 'Razem {{amount}}.',
@@ -173,9 +170,9 @@ export const pl = {
       restingOutside:
         'Spoczynek to {{amount}} na dobę, policzone z wagi, wzrostu i wieku. Tu liczy się przez {{time}}, bo trening ma go już w sobie.',
       chart: {
-        samples: 'Wykres: ruch w próbkach w ciągu doby',
-        workouts: 'Wykres: ruch w próbkach, a za nim trening',
-        overlap: 'Wykres: próbki z czasu treningu są puste w środku',
+        samples: 'Wykres: ruch w ciągu doby, co 10 minut',
+        workouts: 'Wykres: ruch w ciągu doby, a za nim trening',
+        overlap: 'Wykres: słupki z czasu treningu są puste w środku',
         result: 'Wykres: ruch poza treningiem, trening i spoczynek poza treningiem',
       },
     },
@@ -304,7 +301,7 @@ export const pl = {
     progress: 'Przeliczone dni: {{done}} z {{total}}',
     starting: 'Rozpoczynanie przeliczania…',
     recalculated: 'Miesiąc jest przeliczony.',
-    downloadCsv: 'Pobierz CSV',
+    downloadCsv: 'Pobierz posiłki (CSV)',
     empty: 'W tym miesiącu nie ma jeszcze danych',
     emptyHelp: 'Połącz Fitatu i Suunto, a potem przelicz miesiąc.',
     averageOf: 'Pełne dni w średniej',
@@ -314,7 +311,6 @@ export const pl = {
       incomplete: 'brak',
       current: 'trwa',
       pending: 'czeka',
-      future: '',
     },
     describe: {
       deficit: '{{date}}: deficyt {{amount}}, bilans od początku miesiąca {{running}}',
@@ -426,7 +422,6 @@ export const pl = {
   weights: {
     title: 'Twoja waga',
     loading: 'Wczytywanie wagi…',
-    demo: 'W demo waga jest zmyślona i nie można jej zmieniać.',
     from: 'Waga pochodzi z intervals.icu. Ostatnie pobranie: {{time}}.',
     notFetched: 'Waga pochodzi z intervals.icu. Nie została jeszcze pobrana.',
     expired: 'Połączenie z intervals.icu wygasło, więc nowa waga nie dochodzi.',
@@ -477,7 +472,6 @@ export const pl = {
     title: 'Zaloguj się',
     help: 'Konta zakłada właściciel BodyStack.',
     returning: 'Zaloguj się, żeby wrócić do otwartej strony.',
-    noAccount: 'Bez konta możesz obejrzeć demo.',
     email: 'E-mail',
     password: 'Hasło',
     submit: 'Zaloguj się',
@@ -502,26 +496,26 @@ export const pl = {
     },
     suunto: {
       connected: 'Aktywność, treningi i sen trafiają do BodyStack.',
-      expired: 'Nowe dane z zegarka nie trafiają do BodyStack. Wklej nowy token.',
-      disconnected: 'Wklej token swojego konta Suunto.',
+      expired: 'Nowe dane z zegarka nie trafiają do BodyStack. Wklej nowy klucz.',
+      disconnected: 'Wklej klucz do swojego konta Suunto.',
     },
     intervals: {
       connected: 'Waga trafia do BodyStack. Po rozłączeniu pobrana waga zostanie usunięta, a wpisana ręcznie i z pliku zostanie.',
-      expired: 'Nowa waga nie trafia do BodyStack. Wklej nowy klucz API. Waga pobrana wcześniej została.',
+      expired: 'Nowa waga nie trafia do BodyStack. Wklej nowy klucz. Waga pobrana wcześniej została.',
       disconnected: 'Potrzebne tylko do ekranu „Zegarek pod lupą”.',
     },
     intervalsReads:
       'Klucz daje dostęp do całego konta intervals.icu, ale BodyStack odczytuje i zapisuje u siebie tylko datę i wagę. Niczego tam nie zmienia. Klucz jest przechowywany w postaci zaszyfrowanej i znika razem z połączeniem.',
-    apiKey: 'Klucz API intervals.icu',
-    apiKeyHint: 'Znajdziesz go w ustawieniach intervals.icu, w części Developer Settings.',
-    apiKeyRequired: 'Wklej klucz API.',
+    apiKey: 'Klucz intervals.icu',
+    apiKeyHint: 'Znajdziesz go w ustawieniach intervals.icu, w części Developer Settings, pod nazwą „API Key”.',
+    apiKeyRequired: 'Wklej klucz.',
     username: 'Login Fitatu',
     password: 'Hasło Fitatu',
-    token: 'Token Suunto',
-    tokenHint: 'To wartość SSTAuthorization z Twojego konta Suunto.',
+    token: 'Klucz Suunto',
+    tokenHint: 'Na Twoim koncie Suunto nazywa się „SSTAuthorization”.',
     usernameRequired: 'Wpisz login Fitatu.',
     passwordRequired: 'Wpisz hasło Fitatu.',
-    tokenRequired: 'Wklej token Suunto.',
+    tokenRequired: 'Wklej klucz Suunto.',
     history: {
       title: 'Cała historia',
       help: 'BodyStack pobiera na co dzień tylko ostatnie dni. Stąd możesz pobrać wszystkie, od pierwszego dnia z danymi.',
@@ -553,22 +547,22 @@ export const pl = {
     today: 'Otwórz dzisiejszy dzień',
   },
   beforeDemo: {
-    title: 'Demo zaczyna się później',
-    help: 'Pierwszy dzień demo to {{date}}. Wcześniejszych danych nie ma.',
+    title: 'Przykładowe dane zaczynają się później',
+    help: 'Ich pierwszy dzień to {{date}}.',
   },
   problems: {
     wait: 'Możesz spróbować za {{time}}.',
     unknown: {
       title: 'Coś poszło nie tak',
-      help: 'BodyStack nie dokończył tej operacji. Spróbuj ponownie za chwilę.',
+      help: 'Nie udało się tego dokończyć. Spróbuj ponownie za chwilę.',
     },
     network_error: {
       title: 'Nie ma połączenia z BodyStack',
       help: 'Sprawdź internet i spróbuj ponownie.',
     },
     not_signed_in: {
-      title: 'Sesja wygasła',
-      help: 'Zaloguj się jeszcze raz, żeby wrócić do swoich danych.',
+      title: 'Zaloguj się jeszcze raz',
+      help: 'Potem wrócisz do swoich danych.',
     },
     invalid_credentials: {
       title: 'E-mail lub hasło się nie zgadza',
@@ -579,15 +573,15 @@ export const pl = {
       help: 'Odczekaj kilka minut i spróbuj ponownie.',
     },
     too_many_requests: {
-      title: 'Za dużo zapytań w krótkim czasie',
+      title: 'Za dużo naraz',
       help: 'Odczekaj chwilę i spróbuj ponownie.',
     },
     exports_busy: {
-      title: 'Trwa już kilka eksportów',
-      help: 'Spróbuj ponownie, gdy się skończą.',
+      title: 'Przygotowuje się już kilka plików',
+      help: 'Spróbuj ponownie, gdy będą gotowe.',
     },
     invalid_request: {
-      title: 'Te dane mają zły format',
+      title: 'Coś się w tych danych nie zgadza',
       help: 'Sprawdź, czy są kompletne, i spróbuj ponownie.',
     },
     month_partly_recalculated: {
@@ -595,8 +589,8 @@ export const pl = {
       help: 'Fitatu nie odpowiedziało przy części dni. Przelicz miesiąc jeszcze raz za kilka minut.',
     },
     demo_read_only: {
-      title: 'W demo nie można tego zmienić',
-      help: 'Demo jest wspólne dla wszystkich. Zmieniać dane można na własnym koncie.',
+      title: 'Tutaj nie można tego zmienić',
+      help: 'To przykładowe dane. Zmieniać dane można na własnym koncie.',
     },
     recalculation_running: {
       title: 'Przeliczanie już trwa',
@@ -604,11 +598,11 @@ export const pl = {
     },
     recalculation_limit: {
       title: 'Za dużo przeliczeń',
-      help: 'W demo można przeliczyć miesiąc tylko kilka razy z rzędu.',
+      help: 'Miesiąc można przeliczyć tylko kilka razy z rzędu.',
     },
     demo_busy: {
-      title: 'Demo ogląda teraz dużo osób',
-      help: 'Przeliczanie ruszy, gdy zwolni się miejsce.',
+      title: 'Dużo osób przelicza teraz miesiąc',
+      help: 'Będzie to możliwe, gdy część z nich skończy.',
     },
     connection_rejected: {
       title: 'Nie udało się połączyć',
@@ -623,12 +617,12 @@ export const pl = {
       help: 'Odnów je na stronie połączeń, a potem spróbuj ponownie.',
     },
     service_unavailable: {
-      title: 'Usługa z danymi teraz nie odpowiada',
+      title: 'Nie można teraz pobrać Twoich danych',
       help: 'Spróbuj ponownie za kilka minut.',
     },
     service_busy: {
       title: 'intervals.icu prosi o przerwę',
-      help: 'Zapytań było za dużo. Waga pobrana wcześniej jest na miejscu.',
+      help: 'BodyStack pytał o wagę zbyt często. Waga pobrana wcześniej jest na miejscu.',
     },
     weights_unreadable: {
       title: 'W tym pliku nie ma wagi',
@@ -644,7 +638,7 @@ export const pl = {
     },
     month_incomplete: {
       title: 'Ten miesiąc nie jest jeszcze przeliczony',
-      help: 'Najpierw przelicz miesiąc, a potem pobierz CSV.',
+      help: 'Najpierw przelicz miesiąc, a potem pobierz posiłki.',
       missingDays: 'Dni do przeliczenia: {{days}}.',
     },
     gpx_unreadable: {
@@ -661,7 +655,7 @@ export const pl = {
     },
     gpx_too_large: {
       title: 'Ten plik jest za duży',
-      help: 'Plik GPX może mieć najwyżej 10 MB i 200 000 punktów. Użyj krótszego śladu albo wpisz dystans i podejścia.',
+      help: 'Plik GPX może mieć najwyżej 10 MB i 200 000 punktów. Użyj krótszej trasy albo wpisz dystans i podejścia.',
     },
     too_many_races: {
       title: 'Masz już 30 biegów',

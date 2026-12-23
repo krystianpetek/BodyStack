@@ -42,8 +42,10 @@ deploy "$first" <<< 'made-up $ecret with '"'"'quotes" and \'
 expect "exit code" "$status" 0
 expect "public address" "$output" "jeszcze nie działa"
 expect "running" "$(running_version)" "bodystack-app:$first healthy"
-expect "the page links to the commit it was built from" "$(sudo docker exec bodystack-prod-app-1 grep -rlF \
-  "$(sudo docker inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' bodystack-prod-app-1)" /app/wwwroot/assets)" .js
+commit=$(sudo docker inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' bodystack-prod-app-1)
+expect "the image names the commit it was built from" "$(grep -cE '^[0-9a-f]{40}$' <<< "$commit")" 1
+expect "but the pages name neither the commit nor the repository" "$(sudo docker exec bodystack-prod-app-1 \
+  grep -rlF -e "$commit" -e github.com/krystianpetek /app/wwwroot || echo none)" none
 expect "secrets are private" "$(stat -c '%a %U' ~/bodystack/secrets)" "600 owner"
 expect "Fitatu secret arrives unchanged" "$(sudo docker exec bodystack-prod-app-1 printenv Fitatu__ApiSecret)" 'made-up $ecret with '"'"'quotes" and \'
 refuse "secrets are not shown" "$output" 'made-up'

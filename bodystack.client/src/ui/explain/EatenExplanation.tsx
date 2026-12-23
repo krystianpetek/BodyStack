@@ -26,7 +26,6 @@ export function EatenExplanation({ eaten }: { eaten: Eaten }) {
 
   return (
     <StepByStep
-      number="eaten"
       picture={step => <PartsBar parts={step === 0 ? products : meals} isWhole={step === 2} />}
       steps={[
         {

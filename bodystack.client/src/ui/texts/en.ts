@@ -15,7 +15,6 @@ export const en: Texts = {
     connections: 'Connections',
     signIn: 'Sign in',
     signOut: 'Sign out',
-    demo: 'You are viewing a demo with made-up data.',
   },
   settings: {
     language: 'Language',
@@ -24,7 +23,9 @@ export const en: Texts = {
   },
   common: {
     retry: 'Try again',
-    disclaimer: 'This project is not affiliated with Fitatu, Suunto or intervals.icu.',
+    sampleData: 'You are viewing sample data.',
+    leaveDemo: 'Leave the demo',
+    disclaimer: 'BodyStack is not affiliated with Fitatu, Suunto or intervals.icu.',
   },
   view: {
     label: 'How to show it',
@@ -44,10 +45,8 @@ export const en: Texts = {
     once: 'The watch also counts a workout as part of the whole day’s movement. BodyStack removes the overlap.',
     gapsTitle: 'Gaps stay visible',
     gaps: 'A day without meals or watch data never gets an invented balance.',
-    liveTitle: 'Live recalculation',
-    live: 'A whole month is worked out in the background, and you can watch it progress.',
-    builtWith: 'Built with .NET, PostgreSQL, SignalR and React.',
-    code: 'View the code',
+    raceTitle: 'Fuel for a race',
+    race: 'BodyStack estimates how far into a race your carbohydrate will last, and what a gel would change.',
   },
   day: {
     previous: 'Previous day',
@@ -126,8 +125,6 @@ export const en: Texts = {
     back: 'The whole day',
     steps: 'Steps',
     result: 'Result',
-    rule: 'See the rule in the code',
-    test: 'See the test that guards it',
     numbers: { eaten: 'Eaten', burned: 'Burned', sleep: 'Sleep', balance: 'Balance' },
     whereFrom: {
       eaten: 'Where does this number come from?',
@@ -152,21 +149,21 @@ export const en: Texts = {
       nutrients: 'Nutrients for the whole day',
     },
     burned: {
-      samples: 'Samples',
-      samplesTitle: 'The watch recorded <burned>{{amount}}</burned> of movement, in samples of 10 minutes.',
-      samplesHelp: 'Each bar is the movement in one sample, without resting energy.',
-      samplesInWorkouts: 'The samples also cover the time of the workout, but they see only part of the effort.',
-      withoutKcal: 'The watch recorded no calories for one of the workouts, so its movement stays in the samples.',
+      samples: 'Movement',
+      samplesTitle: 'The watch recorded <burned>{{amount}}</burned> of movement during the day.',
+      samplesHelp: 'Each bar is 10 minutes of movement, without resting energy.',
+      samplesInWorkouts: 'The bars also cover the time of the workout, but they show only part of the effort.',
+      withoutKcal: 'The watch recorded no calories for one of the workouts, so its movement stays in the bars.',
       workouts: 'Workout',
       workoutTitle: 'Suunto gives <workout>{{amount}}</workout> for this workout.',
       workoutPartTitle: 'The part of the workout on this day is <workout>{{amount}}</workout>.',
       workoutsTitle: 'The workouts add up to <workout>{{amount}}</workout>.',
-      workoutsHelp: 'The samples already cover the same time. Simply adding the two would give {{amount}}.',
+      workoutsHelp: 'The same time is already counted as movement. Simply adding the two would give {{amount}}.',
       pastMidnight: 'The workout ran past midnight. Of its {{whole}}, {{part}} belongs to this day.',
       shared: 'Two workouts overlap. Of the whole {{whole}}, {{part}} counts, and the other workout has the rest of the time.',
       overlap: 'Overlap',
-      overlapTitle: 'That time would count twice, so <burned>{{amount}}</burned> of the samples drops out.',
-      noOverlapTitle: 'The samples recorded nothing during the workout, so nothing drops out.',
+      overlapTitle: 'That time would count twice, so <burned>{{amount}}</burned> of the movement drops out.',
+      noOverlapTitle: 'The watch recorded no movement during the workout, so nothing drops out.',
       overlapHelp: 'What stays is {{movement}} of daily movement and {{workouts}} of workouts.',
       restingTitle: 'Resting energy adds <burned>{{amount}}</burned>.',
       resultTitle: 'Together that is {{amount}}.',
@@ -174,9 +171,9 @@ export const en: Texts = {
       restingOutside:
         'Resting energy is {{amount}} for 24 hours, from weight, height and age. Here it counts for {{time}}, because the workout already includes its own.',
       chart: {
-        samples: 'Chart: movement in the samples through the day',
-        workouts: 'Chart: movement in the samples with the workout behind it',
-        overlap: 'Chart: the samples from the time of the workout are hollow',
+        samples: 'Chart: movement through the day, every 10 minutes',
+        workouts: 'Chart: movement through the day with the workout behind it',
+        overlap: 'Chart: the bars from the time of the workout are hollow',
         result: 'Chart: movement outside the workout, the workout, and resting energy outside the workout',
       },
     },
@@ -305,7 +302,7 @@ export const en: Texts = {
     progress: 'Days recalculated: {{done}} of {{total}}',
     starting: 'Starting the recalculation…',
     recalculated: 'The month is up to date.',
-    downloadCsv: 'Download CSV',
+    downloadCsv: 'Download meals (CSV)',
     empty: 'There is no data for this month yet',
     emptyHelp: 'Connect Fitatu and Suunto, then recalculate the month.',
     averageOf: 'Complete days in the average',
@@ -315,7 +312,6 @@ export const en: Texts = {
       incomplete: 'none',
       current: 'today',
       pending: 'waiting',
-      future: '',
     },
     describe: {
       deficit: '{{date}}: {{amount}} deficit, month so far {{running}}',
@@ -427,7 +423,6 @@ export const en: Texts = {
   weights: {
     title: 'Your weight',
     loading: 'Loading your weight…',
-    demo: 'The weight in the demo is made up and cannot be changed.',
     from: 'Your weight comes from intervals.icu. Last fetched: {{time}}.',
     notFetched: 'Your weight comes from intervals.icu. It has not been fetched yet.',
     expired: 'The intervals.icu connection has expired, so new weights are not coming through.',
@@ -478,7 +473,6 @@ export const en: Texts = {
     title: 'Sign in',
     help: 'Accounts are created by the owner of BodyStack.',
     returning: 'Sign in to go back to the page you had open.',
-    noAccount: 'No account? You can still explore the demo.',
     email: 'Email',
     password: 'Password',
     submit: 'Sign in',
@@ -503,26 +497,26 @@ export const en: Texts = {
     },
     suunto: {
       connected: 'Your activity, workouts and sleep are coming through to BodyStack.',
-      expired: 'New watch data is not coming through. Paste a new token.',
-      disconnected: 'Paste the token for your Suunto account.',
+      expired: 'New watch data is not coming through. Paste a new key.',
+      disconnected: 'Paste the key to your Suunto account.',
     },
     intervals: {
       connected: 'Your weight is coming through to BodyStack. Disconnecting deletes the fetched weights. Those entered by hand or read from a file stay.',
-      expired: 'New weights are not coming through. Paste a new API key. Weights fetched earlier are still here.',
+      expired: 'New weights are not coming through. Paste a new key. Weights fetched earlier are still here.',
       disconnected: 'Only needed for “A closer look at the watch”.',
     },
     intervalsReads:
       'The key gives access to your whole intervals.icu account, but BodyStack reads and stores only the date and the weight. It never changes anything there. The key is stored encrypted and is removed together with the connection.',
-    apiKey: 'intervals.icu API key',
-    apiKeyHint: 'You will find it in the intervals.icu settings, under Developer Settings.',
-    apiKeyRequired: 'Paste the API key.',
+    apiKey: 'intervals.icu key',
+    apiKeyHint: 'You will find it in the intervals.icu settings, under Developer Settings, as “API Key”.',
+    apiKeyRequired: 'Paste the key.',
     username: 'Fitatu username',
     password: 'Fitatu password',
-    token: 'Suunto token',
-    tokenHint: 'This is the SSTAuthorization value from your Suunto account.',
+    token: 'Suunto key',
+    tokenHint: 'In your Suunto account it is called “SSTAuthorization”.',
     usernameRequired: 'Enter your Fitatu username.',
     passwordRequired: 'Enter your Fitatu password.',
-    tokenRequired: 'Paste your Suunto token.',
+    tokenRequired: 'Paste your Suunto key.',
     history: {
       title: 'Whole history',
       help: 'Day to day, BodyStack fetches only recent days. Here you can fetch all of them, back to the first day with data.',
@@ -554,22 +548,22 @@ export const en: Texts = {
     today: 'Open today',
   },
   beforeDemo: {
-    title: 'The demo starts later',
-    help: 'Its first day is {{date}}. There is no data before that.',
+    title: 'The sample data starts later',
+    help: 'Its first day is {{date}}.',
   },
   problems: {
     wait: 'You can try again in {{time}}.',
     unknown: {
       title: 'Something went wrong',
-      help: 'BodyStack could not finish that. Try again in a moment.',
+      help: 'That could not be finished. Try again in a moment.',
     },
     network_error: {
       title: 'BodyStack cannot be reached',
       help: 'Check your internet connection and try again.',
     },
     not_signed_in: {
-      title: 'Your session has expired',
-      help: 'Sign in again to get back to your data.',
+      title: 'You need to sign in again',
+      help: 'Then you will get back to your data.',
     },
     invalid_credentials: {
       title: 'That email and password do not match',
@@ -580,12 +574,12 @@ export const en: Texts = {
       help: 'Wait a few minutes and try again.',
     },
     too_many_requests: {
-      title: 'Too many requests in a short time',
+      title: 'That was a lot at once',
       help: 'Wait a moment and try again.',
     },
     exports_busy: {
-      title: 'Several exports are already running',
-      help: 'Try again once they are done.',
+      title: 'Several files are already being prepared',
+      help: 'Try again once they are ready.',
     },
     invalid_request: {
       title: 'Those details do not look right',
@@ -596,8 +590,8 @@ export const en: Texts = {
       help: 'Fitatu did not respond for some of them. Recalculate the month again in a few minutes.',
     },
     demo_read_only: {
-      title: 'This cannot be changed in the demo',
-      help: 'Everyone shares the same demo. Changes are only possible in your own account.',
+      title: 'This cannot be changed here',
+      help: 'This is sample data. Changes are only possible in your own account.',
     },
     recalculation_running: {
       title: 'A recalculation is already running',
@@ -605,11 +599,11 @@ export const en: Texts = {
     },
     recalculation_limit: {
       title: 'Too many recalculations',
-      help: 'The demo only allows a few in a row.',
+      help: 'Only a few are possible in a row.',
     },
     demo_busy: {
-      title: 'The demo is busy right now',
-      help: 'The recalculation can start once other visitors are done.',
+      title: 'Many people are recalculating right now',
+      help: 'It will be possible once some of them are done.',
     },
     connection_rejected: {
       title: 'Could not connect',
@@ -624,12 +618,12 @@ export const en: Texts = {
       help: 'Renew it on the connections page, then try again.',
     },
     service_unavailable: {
-      title: 'The service with your data is not responding',
+      title: 'Your data cannot be fetched right now',
       help: 'Try again in a few minutes.',
     },
     service_busy: {
       title: 'intervals.icu is asking for a break',
-      help: 'There were too many requests. Weights fetched earlier are still here.',
+      help: 'BodyStack asked it for weights too often. Weights fetched earlier are still here.',
     },
     weights_unreadable: {
       title: 'There are no weights in this file',
@@ -645,7 +639,7 @@ export const en: Texts = {
     },
     month_incomplete: {
       title: 'This month has not been fully calculated',
-      help: 'Recalculate the month first, then download the CSV.',
+      help: 'Recalculate the month first, then download the meals.',
       missingDays: 'Days still to calculate: {{days}}.',
     },
     gpx_unreadable: {
@@ -662,7 +656,7 @@ export const en: Texts = {
     },
     gpx_too_large: {
       title: 'This file is too large',
-      help: 'A GPX file can have up to 10 MB and 200,000 points. Use a shorter track, or type in the distance and ascent.',
+      help: 'A GPX file can have up to 10 MB and 200,000 points. Use a shorter route, or type in the distance and ascent.',
     },
     too_many_races: {
       title: 'You already have 30 races',
