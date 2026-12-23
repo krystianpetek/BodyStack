@@ -28,6 +28,11 @@ public sealed class WeightsCsvTests
     [InlineData("Data;Masa mięśni;Waga;Białko (g)\n2026-05-04;35;74,5;95")]
     [InlineData("Date,Weight,Note\n2026-05-04,74.5,1st day in St. Moritz")]
     [InlineData("date,WeightKg\n2026-05-04,74.5")]
+    [InlineData("#,Date,Weight\n1,2026-05-04,74.5")]
+    [InlineData("#,Date,kg\n1,2026-05-04,74.5")]
+    [InlineData("Date,Weight,Note\n2026-05-04,74.5,G")]
+    [InlineData("Date,Weight,G\n2026-05-04,74.5,x")]
+    [InlineData("Date,Weight,Note\n2026-05-04,74.5,run #3")]
     public void A_weight_is_read_however_the_file_was_saved(string text)
     {
         var result = WeightsCsv.Parse(text, Today);
@@ -77,6 +82,15 @@ public sealed class WeightsCsvTests
     [InlineData("Date,Weight (lb),BMI (kg/m2)\n2026-05-04,165.2,23.5")]
     [InlineData("2026-05-04,165.2 lb")]
     [InlineData("2026-05-03,74\ndate,weight (lbs)\n2026-05-04,165.2")]
+    [InlineData("Date,Weight (#)\n2026-05-04,165.2")]
+    [InlineData("Date,Weight #\n2026-05-04,165.2")]
+    [InlineData("Date,#\n2026-05-04,165.2")]
+    [InlineData("Date,Weight\n,(#)\n2026-05-04,165.2")]
+    [InlineData("2026-05-04,165.2#")]
+    [InlineData("Date,Weight,Unit\n2026-05-04,165.2,#")]
+    [InlineData("Datum;Gewicht (Pfund)\n04.05.2026;149")]
+    [InlineData("Fecha;Peso (libras)\n2026-05-04;165,2")]
+    [InlineData("Date,Weight,Unit\n2026-05-04,149,Pfund")]
     public void A_file_in_another_unit_is_refused_wherever_it_says_so(string text)
         => Assert.Throws<WeightsInOtherUnitException>(() => WeightsCsv.Parse(text, Today));
 
@@ -95,6 +109,18 @@ public sealed class WeightsCsvTests
 
         // Other tests keep the processors busy too, so this leaves plenty of time. Before, the digits took two minutes.
         Assert.Equal([2], (await reading.WaitAsync(TimeSpan.FromSeconds(10))).SkippedLines);
+    }
+
+    /// <summary>"G" can be any note, so it says nothing about the other lines.</summary>
+    [Theory]
+    [InlineData("n/a,74.5,G")]
+    [InlineData("2026-05-05,74500,g")]
+    public void A_note_that_is_only_a_g_does_not_refuse_the_file(string line)
+    {
+        var result = WeightsCsv.Parse($"Date,Weight,Note\n2026-05-04,74.5,\n{line}", Today);
+
+        Assert.Equal([Date], result.Weights.Keys);
+        Assert.Equal([3], result.SkippedLines);
     }
 
     [Fact]
