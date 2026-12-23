@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import type { Problem } from '../../api/contract'
-import type { Race, RacePlan, RacePlanView } from '../../api/races'
+import { isSamePlan, type Race, type RacePlan, type RacePlanView } from '../../api/races'
 import { paths } from '../../app/paths'
 import { raceSentence } from '../sentences/raceSentence'
 import { BusyButton } from '../shared/BusyButton'
@@ -146,8 +146,7 @@ interface SavePlanProps {
 function SavePlan({ view, tried, saving, onSave }: SavePlanProps) {
   const { t } = useTexts()
   const plan = { ...view.plan, ...tried }
-  const isShown = (Object.keys(plan) as (keyof RacePlan)[]).every(name => plan[name] === view.plan[name])
-  const isSaved = view.isSaved && isShown
+  const isSaved = view.isSaved && isSamePlan(plan, view.plan)
 
   return (
     <>

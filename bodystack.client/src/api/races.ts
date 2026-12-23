@@ -33,6 +33,10 @@ export interface RacePlan {
   gelGrams: number
 }
 
+export function isSamePlan(one: RacePlan, other: RacePlan): boolean {
+  return (Object.keys(one) as (keyof RacePlan)[]).every(name => one[name] === other[name])
+}
+
 /** How much comes from the person's own runs: nothing, only the level, or distance and ascent apart. */
 export type FitKind = 'published' | 'scaled' | 'fitted'
 
