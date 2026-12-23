@@ -1,4 +1,5 @@
 import type { DayView, Sleep, SleepPartKind } from '../../api/contract'
+import { nightText } from '../day/nightText'
 import { clockTime } from '../shared/dates'
 import { Facts, type Fact } from '../shared/Facts'
 import { useTexts } from '../texts'
@@ -76,7 +77,7 @@ export function SleepExplanation({ sleep, recentNights }: { sleep: Sleep; recent
         <Facts
           facts={recentNights.map((night): Fact => [
             t('details.nightBefore', { date: format.dayAndMonth(night.date) }),
-            night.seconds === null ? t('details.noData') : format.duration(night.seconds),
+            nightText(night, t, format),
           ])}
         />
       </>

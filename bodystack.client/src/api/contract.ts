@@ -4,7 +4,7 @@ export type DayState = 'complete' | 'incomplete' | 'current' | 'future'
 export type MissingSide = 'meals' | 'watch'
 
 /** What the data is made of. */
-export type DataSource = 'meals' | 'watch' | 'weight'
+export type DataSource = 'meals' | 'watch' | 'intervals'
 
 /** What is shown is always the newest stored data. This says how getting anything newer is going. */
 export interface Updates {
@@ -23,16 +23,21 @@ export interface Meal {
   items: { name: string; kcal: number }[]
 }
 
+/** Meals from Fitatu always win. The total of intervals.icu stands in for them only when Fitatu cannot answer. */
+export type EatenSource = 'fitatu' | 'intervals'
+
 export interface Eaten {
   kcal: number
-  /** Nutrients are in grams with one decimal. */
-  protein: number
-  fat: number
-  carbohydrate: number
-  fiber: number
-  sugars: number
-  salt: number
+  /** Nutrients are in grams with one decimal. Null when the source does not say. */
+  protein: number | null
+  fat: number | null
+  carbohydrate: number | null
+  fiber: number | null
+  sugars: number | null
+  salt: number | null
+  /** Empty when `source` is 'intervals', which only knows the whole day. */
   meals: Meal[]
+  source: EatenSource
 }
 
 export interface Workout {
@@ -96,6 +101,26 @@ export interface Sleep {
   lowestHeartRate: number | null
 }
 
+export interface NightLength {
+  date: string
+  seconds: number | null
+  isFromIntervals: boolean
+}
+
+/** What is known about a day without whole data from the watch. None of it is part of any sum. */
+export interface StandIn {
+  workouts: StandInWorkout[]
+  night: { seconds: number | null; hrv: number | null; restingHeartRate: number | null } | null
+}
+
+export interface StandInWorkout extends Pick<
+  Workout,
+  'id' | 'type' | 'startTime' | 'durationSeconds' | 'distanceMeters' | 'ascentMeters' | 'avgHeartRate'
+> {
+  kcal: number | null
+  isFromIntervals: boolean
+}
+
 export interface DayView {
   date: string
   state: DayState
@@ -106,11 +131,12 @@ export interface DayView {
   burned: Burned | null
   sleep: Sleep | null
   /** Seven nights ending with this day, oldest first. */
-  recentNights: { date: string; seconds: number | null }[]
+  recentNights: NightLength[]
   /** Set only for complete days. */
   balance: number | null
   /** A side that is null, not named in `missing` and named here is on its way or could not be fetched. */
   updates: Updates
+  standIn: StandIn | null
 }
 
 export interface MonthDay {
@@ -124,6 +150,7 @@ export interface MonthDay {
   balance: number | null
   /** Sum of the balances of complete days so far in the month. */
   runningBalance: number
+  eatenSource: EatenSource | null
 }
 
 export interface MonthView {
@@ -146,7 +173,13 @@ export type ConnectionStatus = 'connected' | 'expired' | 'disconnected'
 export interface Connection {
   service: Service
   status: ConnectionStatus
+  /** What has come from there so far. Null for services that always give the same. */
+  arrived?: Arrived[] | null
+  /** More may still come in a moment. */
+  isChecking?: boolean
 }
+
+export type Arrived = 'weight' | 'eaten' | 'sleep' | 'hrv' | 'restingHeartRate' | 'workouts' | 'races'
 
 export const checkCauses = ['deficit', 'lateWorkout', 'hardWorkout', 'longRun', 'nap'] as const
 export const checkEffects = ['hrv', 'lowestHeartRate', 'deepSleep', 'sleepLength'] as const

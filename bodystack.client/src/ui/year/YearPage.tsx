@@ -4,6 +4,7 @@ import type { YearView } from '../../api/year'
 import { paths } from '../../app/paths'
 import { plainHighlighted } from '../sentences/highlight'
 import { yearDaySentence, yearFilterSentence } from '../sentences/yearSentence'
+import { EatenElsewhere } from '../shared/EatenElsewhere'
 import { HighlightedText } from '../shared/HighlightedText'
 import type { Loadable } from '../shared/loadable'
 import { ProblemMessage } from '../shared/ProblemMessage'
@@ -131,6 +132,8 @@ function Year({ view, isDemo, onSavePicture }: Omit<Props, 'view' | 'year'> & { 
       {averageEaten !== null && averageBurned !== null ? (
         <p>{t('year.average', { eaten: format.kcal(averageEaten), burned: format.kcal(averageBurned) })}</p>
       ) : null}
+
+      <EatenElsewhere days={view.summary.eatenFromIntervals} />
 
       <YearPoster view={view} isDemo={isDemo} onSave={onSavePicture} />
     </>

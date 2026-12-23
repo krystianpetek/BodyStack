@@ -5,7 +5,7 @@ import type { DataSource, FetchEnded, Updates } from '../api/contract'
 import { createMonthHub } from '../api/monthHub'
 import { connectionsKey, isChecking, refetchChanged, updatesOf, weightsKey } from './queries'
 
-const sources: DataSource[] = ['meals', 'watch', 'weight']
+const sources: DataSource[] = ['meals', 'watch', 'intervals']
 
 /** Brings newer data onto the open page as soon as it is there, and says how that is going. */
 export function useLiveData() {
@@ -37,7 +37,7 @@ async function showNewer(client: QueryClient, { source, date }: FetchEnded) {
       return isAbout && (isChecking(state.data, source) || (updatesOf(state.data) !== null && state.fetchStatus === 'fetching'))
     }),
     refetchChanged(client, connectionsKey),
-    source === 'weight' ? refetchChanged(client, weightsKey) : null,
+    source === 'intervals' ? refetchChanged(client, weightsKey) : null,
   ])
   // Pages that are not open now ask again when they are opened.
   await client.invalidateQueries({

@@ -1,11 +1,12 @@
-import { fireEvent, screen } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { Race, RacePlan, RacePlanView } from '../../api/races'
-import { racePlans, races } from '../preview/raceAndYearFixtures'
+import { plannedRaces, racePlan, racePlans, races } from '../preview/raceAndYearFixtures'
 import { parseNumber } from '../shared/parseNumber'
 import { renderUi } from '../test/renderUi'
 import { kilometerMarks, profileArea, raceChart } from './chartLines'
 import { NewRacePage } from './NewRacePage'
+import { PlannedRaces } from './PlannedRaces'
 import { RacePage } from './RacePage'
 
 const idle = { isSending: false, problem: null }
@@ -120,6 +121,58 @@ describe('RacePage', () => {
   })
 })
 
+describe('races from intervals.icu', () => {
+  function renderPlanned(planned = plannedRaces) {
+    const actions = { onSetRace: vi.fn(), onUseDate: vi.fn() }
+    renderUi(<PlannedRaces planned={planned} races={[races.withoutFile, races.mountains]} deciding={idle} {...actions} />)
+    return actions
+  }
+  const item = (name: string) => within(screen.getByRole('heading', { name }).closest('li')!)
+
+  it('can start a plan', () => {
+    renderPlanned()
+    const race = item('Maraton wiosenny')
+    expect(race.getByText('18 kwietnia 2027, 42,2 km, cel 3:45')).toBeInTheDocument()
+    expect(race.getByRole('link', { name: 'Zacznij plan' })).toHaveAttribute('href', '/races/new?planned=new')
+  })
+
+  it('ask whether they are a race the person has entered', () => {
+    const { onSetRace } = renderPlanned()
+    const race = item('Bieg przełajowy')
+    expect(race.queryByRole('link', { name: 'Zacznij plan' })).not.toBeInTheDocument()
+
+    fireEvent.click(race.getByRole('button', { name: 'Tak, to ten sam' }))
+    fireEvent.click(race.getByRole('button', { name: 'To inny bieg' }))
+    expect(onSetRace.mock.calls).toEqual([
+      ['maybe', 'without-file'],
+      ['maybe', null],
+    ])
+  })
+
+  it('move the date of a race only when asked to', () => {
+    const { onUseDate } = renderPlanned()
+    const race = item('Półmaraton górski')
+    expect(race.getByText(/w BodyStack ma datę 23 stycznia 2027/)).toBeInTheDocument()
+    expect(onUseDate).not.toHaveBeenCalled()
+
+    fireEvent.click(race.getByRole('button', { name: 'Zmień datę na 30 stycznia' }))
+    expect(onUseDate).toHaveBeenCalledWith('moved')
+  })
+
+  it('show once when they are the same as the person’s own', () => {
+    renderPlanned([{ ...plannedRaces[0], date: races.mountains.date }])
+    expect(screen.queryByRole('heading')).not.toBeInTheDocument()
+  })
+
+  it('offer their target time next to the finish time', () => {
+    const { onTry } = renderRace(racePlan({ targetSeconds: 9_900 }))
+    expect(screen.getByText(/Cel zapisany w intervals\.icu to 2:45/)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ustaw 2:45' }))
+    expect(onTry).toHaveBeenCalledWith({ seconds: 9_900 })
+  })
+})
+
 describe('NewRacePage', () => {
   function renderForm(changes: Partial<Parameters<typeof NewRacePage>[0]> = {}) {
     const onAdd = vi.fn()
@@ -162,6 +215,23 @@ describe('NewRacePage', () => {
     expect(screen.getByRole('img', { name: 'Profil odczytanej trasy' })).toBeInTheDocument()
     submit()
     expect(onAdd).toHaveBeenCalledWith({ name: 'Bieg', date: '2027-03-01', distanceMeters: 5000, heights: route.heights })
+  })
+
+  it('starts from a race in intervals.icu, and asks for the ascent it does not have', () => {
+    const { onAdd } = renderForm({ planned: plannedRaces[2] })
+    expect(screen.getByLabelText('Nazwa')).toHaveValue('Maraton wiosenny')
+
+    submit()
+    expect(screen.getByLabelText('Suma podejść w metrach')).toHaveFocus()
+    fill('Suma podejść w metrach', '310')
+    submit()
+    expect(onAdd).toHaveBeenCalledWith({
+      name: 'Maraton wiosenny',
+      date: '2027-04-18',
+      plannedId: 'new',
+      distanceMeters: 42_195,
+      ascentMeters: 310,
+    })
   })
 
   it('needs a file or numbers', () => {

@@ -58,6 +58,9 @@ export function createFormat(language: Language) {
       return `${hours}${space}h${space}${minutes}${space}min`
     },
 
+    /** "waga, sen i treningi" */
+    list: (items: string[]) => new Intl.ListFormat(locale).format(items),
+
     /** Seconds up to a minute, then whole minutes, never shorter than the real wait. */
     wait: (seconds: number) =>
       seconds <= 60 ? `${seconds}${space}s` : `${Math.ceil(seconds / 60)}${space}min`,

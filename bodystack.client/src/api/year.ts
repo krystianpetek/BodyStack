@@ -22,6 +22,8 @@ export interface YearSummary {
   gaps: number
   averageEaten: number | null
   averageBurned: number | null
+  /** Days whose eaten calories come from intervals.icu. */
+  eatenFromIntervals: number
 }
 
 export interface YearView {

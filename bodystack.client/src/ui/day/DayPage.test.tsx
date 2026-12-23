@@ -66,6 +66,39 @@ describe('DayPage', () => {
     expect(screen.queryByText(/mniej/)).not.toBeInTheDocument()
   })
 
+  it.each(['Stosy', 'Zdanie'])('says that eaten calories are from intervals.icu, in the view "%s"', view => {
+    renderDay(days.eatenElsewhere)
+    fireEvent.click(screen.getByRole('button', { name: view }))
+
+    expect(screen.getByText(/Zjedzone kalorie są z intervals\.icu.*Mogą być nieaktualne/)).toBeInTheDocument()
+    expect(screen.queryByText(/NaN/)).not.toBeInTheDocument()
+  })
+
+  it('shows eaten calories from intervals.icu as one whole, with a balance', () => {
+    renderDay(days.eatenElsewhere)
+
+    expect(screen.getByText('Deficyt 830 kcal')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Cały dzień\s2480 kcal/ }))
+    expect(screen.getByText(/jedną sumę na cały dzień, bez podziału na posiłki/)).toBeInTheDocument()
+  })
+
+  it('says nothing about intervals.icu on a day with meals from Fitatu', () => {
+    renderDay(days.deficit)
+    expect(screen.queryByText(/intervals\.icu/)).not.toBeInTheDocument()
+  })
+
+  it('shows sleep and workouts from intervals.icu without a balance, and says why', () => {
+    renderDay(days.watchElsewhere)
+
+    const section = screen.getByRole('heading', { name: 'Z intervals.icu' }).closest('section')!
+    expect(within(section).getByText('7 h 12 min')).toBeInTheDocument()
+    expect(within(section).getByText('Bieg, 17:10')).toBeInTheDocument()
+    expect(within(section).getByText(/bywa krótszy/)).toBeInTheDocument()
+    expect(within(section).getByText(/do niczego ich nie dodajemy.*nie ma bilansu/)).toBeInTheDocument()
+    expect(screen.getByText('Bez bilansu')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /spalon/ })).not.toBeInTheDocument()
+  })
+
   it('offers to reconnect when an expired connection is the reason for missing data', () => {
     renderUi(
       <DayPage

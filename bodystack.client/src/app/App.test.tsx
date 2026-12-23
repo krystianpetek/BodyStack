@@ -272,6 +272,17 @@ describe('App', () => {
       expect(vi.mocked(api.getDay).mock.lastCall!.slice(0, 3)).toEqual([date, 'en', true])
     })
 
+    it('from intervals.icu shows up on the open page', async () => {
+      vi.mocked(api.getDay).mockResolvedValue({ ...days.withoutMeals, updates: { checking: ['intervals'], failed: [], expired: [] } })
+      openApp(`/days/${date}`)
+      await screen.findByText('Checking for new data')
+
+      vi.mocked(api.getDay).mockResolvedValue(days.eatenElsewhere)
+      act(() => hub().onFetched({ source: 'intervals', date: null }))
+
+      expect(await screen.findByText(/The eaten calories come from intervals\.icu/)).toBeInTheDocument()
+    })
+
     it('of another day does not touch the open one', async () => {
       vi.mocked(api.getDay).mockResolvedValue(days.waitingForMeals)
       openApp(`/days/${date}`)

@@ -1,22 +1,26 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
-import { Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { saveWeight } from '../api/bodyStackApi'
 import { ApiError, problemOf } from '../api/client'
 import {
   addRace,
   deleteRace,
+  getPlannedRaces,
   getRacePlan,
   getRaces,
   isSamePlan,
   maxGpxBytes,
   readGpx,
   saveRacePlan,
+  setPlannedRace,
+  movePlannedDate,
   type Race,
   type RacePlan,
   type RacePlanView,
 } from '../api/races'
 import { NewRacePage } from '../ui/race/NewRacePage'
+import { PlannedRaces } from '../ui/race/PlannedRaces'
 import { NoRace, RacePage, type Sending } from '../ui/race/RacePage'
 import { ProblemMessage } from '../ui/shared/ProblemMessage'
 import { useTexts } from '../ui/texts'
@@ -27,6 +31,11 @@ import { usePageTitle } from './usePageTitle'
 import { useSignedInAccount } from './useSignedInAccount'
 
 const racesKey = ['races']
+const plannedKey = ['plannedRaces']
+
+function usePlannedRaces(enabled = true) {
+  return useQuery({ queryKey: plannedKey, queryFn: ({ signal }) => getPlannedRaces(signal), enabled, ...followUpdates })
+}
 
 /** While a slider moves, the server is asked at most this often. */
 const waitMilliseconds = 120
@@ -52,7 +61,35 @@ export function RaceScreen() {
     ? races.data.find(one => one.id === id)
     : (races.data.find(one => one.date >= today) ?? races.data.at(-1))
   if (race) return <PlannedRace key={race.id} race={race} races={races.data} />
-  return id ? <NotFound /> : <NoRace />
+  return id ? (
+    <NotFound />
+  ) : (
+    <NoRace>
+      <FromIntervals races={races.data} />
+    </NoRace>
+  )
+}
+
+/** The page works without these, so it says nothing when they cannot be read. */
+function FromIntervals({ races }: { races: Race[] }) {
+  const { isDemo } = useSignedInAccount()
+  const client = useQueryClient()
+  const planned = usePlannedRaces(!isDemo)
+  const deciding = useMutation({
+    mutationFn: (decide: () => Promise<void>) => decide(),
+    onSettled: () =>
+      Promise.all([refetchChanged(client, plannedKey), refetchChanged(client, racesKey), refetchChanged(client, planKey)]),
+  })
+
+  return (
+    <PlannedRaces
+      planned={planned.data?.races ?? []}
+      races={races}
+      deciding={sending(deciding)}
+      onSetRace={(id, raceId) => deciding.mutate(() => setPlannedRace(id, raceId))}
+      onUseDate={id => deciding.mutate(() => movePlannedDate(id))}
+    />
+  )
 }
 
 function PlannedRace({ race, races }: { race: Race; races: Race[] }) {
@@ -97,6 +134,7 @@ function PlannedRace({ race, races }: { race: Race; races: Race[] }) {
     onSuccess: async () => {
       await navigate(paths.races, { replace: true })
       await client.invalidateQueries({ queryKey: racesKey })
+      await client.invalidateQueries({ queryKey: plannedKey })
     },
   })
 
@@ -119,7 +157,9 @@ function PlannedRace({ race, races }: { race: Race; races: Race[] }) {
       onDelete={() => deleting.mutate()}
       weighing={sending(weighing)}
       onWeigh={weighing.mutate}
-    />
+    >
+      <FromIntervals races={races} />
+    </RacePage>
   )
 }
 
@@ -128,6 +168,8 @@ export function NewRaceScreen() {
   const { isDemo } = useSignedInAccount()
   const client = useQueryClient()
   const navigate = useNavigate()
+  const plannedId = useSearchParams()[0].get('planned')
+  const planned = usePlannedRaces(!isDemo && plannedId !== null)
   usePageTitle(t('race.form.title'))
 
   const reading = useMutation({
@@ -142,12 +184,16 @@ export function NewRaceScreen() {
     onSuccess: async ({ id }) => {
       await client.invalidateQueries({ queryKey: racesKey })
       await navigate(paths.race(id), { replace: true })
+      await client.invalidateQueries({ queryKey: plannedKey })
     },
   })
 
   if (isDemo) return <Navigate to={paths.races} replace />
+  // The form is filled in once, so it waits for what to fill in. Without it, the form still works.
+  if (plannedId !== null && planned.isPending) return <p role="status">{t('race.planned.loading')}</p>
   return (
     <NewRacePage
+      planned={planned.data?.races.find(({ id }) => id === plannedId)}
       adding={sending(adding)}
       onAdd={adding.mutate}
       route={reading.data ?? null}

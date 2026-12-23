@@ -4,6 +4,7 @@ import { ConnectionsPage, type ConnectionRequest } from '../account/ConnectionsP
 import { SignInPage } from '../account/SignInPage'
 import type {
   Account,
+  Arrived,
   Connection,
   ConnectionStatus,
   DayView,
@@ -46,11 +47,13 @@ function connections(
   fitatu: ConnectionStatus,
   suunto: ConnectionStatus,
   intervals: ConnectionStatus = 'disconnected',
+  arrived: Arrived[] = [],
+  isChecking = false,
 ): Connection[] {
   return [
     { service: 'fitatu', status: fitatu },
     { service: 'suunto', status: suunto },
-    { service: 'intervals', status: intervals },
+    { service: 'intervals', status: intervals, arrived: intervals === 'disconnected' ? null : arrived, isChecking },
   ]
 }
 
@@ -145,6 +148,9 @@ export const states: Record<string, ReactElement> = {
   'day-current-no-meals': dayState(days.currentWithoutMeals),
   'day-current-no-watch': dayState(days.currentWithoutWatch),
   'day-current-nothing': dayState(days.currentWithNothing),
+  'day-eaten-elsewhere': dayState(days.eatenElsewhere, connections('expired', 'connected', 'connected')),
+  'day-watch-elsewhere': dayState(days.watchElsewhere, connections('connected', 'disconnected', 'connected')),
+  'day-explain-eaten-elsewhere': explanation(days.eatenElsewhere, 'eaten'),
   'day-no-meals': dayState(days.withoutMeals),
   'day-no-watch': dayState(days.withoutWatch),
   'day-nothing': dayState(days.withNothing),
@@ -193,6 +199,7 @@ export const states: Record<string, ReactElement> = {
 
   month: monthState(months.usual),
   'month-finished': monthState(months.finished),
+  'month-eaten-elsewhere': monthState(months.eatenElsewhere),
   'month-pending': monthState(months.pending),
   'month-first-day': monthState(months.firstDay),
   'month-extreme': monthState(months.extreme),
@@ -225,7 +232,9 @@ export const states: Record<string, ReactElement> = {
   ...raceStates,
   ...yearStates,
 
-  'connections-connected': connectionsState(ready(connections('connected', 'connected', 'connected'))),
+  'connections-connected': connectionsState(ready(connections('connected', 'connected', 'connected', ['weight', 'eaten', 'sleep', 'workouts', 'races']))),
+  'connections-intervals-nothing': connectionsState(ready(connections('connected', 'connected', 'connected'))),
+  'connections-intervals-checking': connectionsState(ready(connections('connected', 'connected', 'connected', [], true))),
   'connections-disconnected': connectionsState(ready(connections('disconnected', 'disconnected'))),
   'connections-expired': connectionsState(ready(connections('connected', 'expired'))),
   'connections-connecting': connectionsState(ready(connections('disconnected', 'connected')), {

@@ -18,9 +18,10 @@ interface Props {
 
 export function PlanControls({ view, tried, onTry, children }: Props) {
   const { t, format } = useTexts()
-  const { limits, suggested } = view
+  const { limits, suggested, targetSeconds } = view
   const plan = { ...view.plan, ...tried }
   const [gelGrams, setGelGrams] = useState(String(plan.gelGrams))
+  const target = targetSeconds && Math.min(limits.maxSeconds, Math.max(limits.minSeconds, Math.round(targetSeconds / timeStep) * timeStep))
   const suggestedSeconds = suggested && Math.round(suggested.likely / timeStep) * timeStep
 
   return (
@@ -72,6 +73,16 @@ export function PlanControls({ view, tried, onTry, children }: Props) {
           t('race.notSuggested')
         )}
       </p>
+      {targetSeconds && target ? (
+        <p>
+          {t('race.target', { time: format.finishTime(targetSeconds) })}{' '}
+          {plan.seconds === target || plan.seconds === targetSeconds ? null : (
+            <button type="button" className={shared.secondary} onClick={() => onTry({ seconds: target })}>
+              {t('race.suggestedUse', { time: format.finishTime(target) })}
+            </button>
+          )}
+        </p>
+      ) : null}
       <div className={styles.gelSize}>
         <TextField
           label={t('race.gelGrams')}

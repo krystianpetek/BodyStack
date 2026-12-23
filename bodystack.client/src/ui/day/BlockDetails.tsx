@@ -23,6 +23,12 @@ export function BlockDetails({ day, block }: { day: DayView; block: Block }) {
     <div ref={container} className={styles.section}>
       <h3>{blockName(source)}</h3>
       {source.kind === 'meal' ? <MealDetails meal={source.meal} eatenKcal={day.eaten?.kcal ?? 0} /> : null}
+      {source.kind === 'eatenTotal' ? (
+        <>
+          <Facts facts={[[t('details.energy'), format.kcal(block.kcal)]]} />
+          <p>{t('standIn.noMeals')}</p>
+        </>
+      ) : null}
       {source.kind === 'workout' ? <WorkoutDetails workout={source.workout} date={day.date} /> : null}
       {source.kind === 'movement' ? (
         <Facts facts={[[t('details.outsideWorkouts'), format.kcal(block.kcal)]]} />

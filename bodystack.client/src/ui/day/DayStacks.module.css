@@ -82,7 +82,8 @@
   background: var(--ink);
 }
 
-.meal {
+.meal,
+.eatenTotal {
   background-color: var(--eaten);
   color: var(--on-eaten);
 }

@@ -107,11 +107,58 @@
   background: var(--panel);
 }
 
+.planned {
+  display: grid;
+  gap: 10px;
+  margin-top: 28px;
+  padding-top: 14px;
+  border-top: 2px solid var(--line);
+}
+
+.planned > p {
+  max-width: 75ch;
+}
+
+.planned h2 {
+  font-size: 1.4375rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.planned ul {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.planned li {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  padding: 14px 16px;
+  border: 2px solid var(--line);
+  background: var(--panel);
+}
+
+.planned h3 {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
 .delete {
   display: grid;
   justify-items: start;
   gap: 8px;
   margin-top: 18px;
+}
+
+.fromPlanned {
+  max-width: 46em;
+  margin-bottom: 14px;
 }
 
 .form {

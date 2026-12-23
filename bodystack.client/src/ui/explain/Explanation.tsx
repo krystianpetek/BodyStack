@@ -57,7 +57,7 @@ function Steps({ day, number }: { day: DayView; number: NumberName }) {
   if (number === 'burned' && day.burned) return <BurnedExplanation burned={day.burned} date={day.date} />
   if (number === 'sleep' && day.sleep) return <SleepExplanation sleep={day.sleep} recentNights={knownNights(day)} />
   if (number === 'balance' && day.eaten && day.burned && day.balance !== null) {
-    return <BalanceExplanation eaten={day.eaten.kcal} burned={day.burned.kcal} balance={day.balance} />
+    return <BalanceExplanation eaten={day.eaten} burned={day.burned.kcal} balance={day.balance} />
   }
   const reason = openReasonOf(day, number)
   return (

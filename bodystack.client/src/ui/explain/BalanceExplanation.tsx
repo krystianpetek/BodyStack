@@ -1,10 +1,11 @@
+import type { Eaten } from '../../api/contract'
 import { useTexts } from '../texts'
 import styles from './explain.module.css'
 import { StepByStep } from './StepByStep'
 import { Words } from './Words'
 
 /** Eaten minus burned. */
-export function BalanceExplanation({ eaten, burned, balance }: { eaten: number; burned: number; balance: number }) {
+export function BalanceExplanation({ eaten: { kcal: eaten, source }, burned, balance }: { eaten: Eaten; burned: number; balance: number }) {
   const { t, format } = useTexts()
   const larger = Math.max(eaten, burned)
   const result = balance < 0 ? 'deficitTitle' : balance > 0 ? 'surplusTitle' : 'evenTitle'
@@ -21,7 +22,7 @@ export function BalanceExplanation({ eaten, burned, balance }: { eaten: number; 
         {
           name: t('explain.numbers.eaten'),
           title: <Words text="explain.balance.eatenTitle" amount={format.kcal(eaten)} />,
-          help: [t('explain.balance.eatenHelp')],
+          help: [t(source === 'intervals' ? 'standIn.eaten' : 'explain.balance.eatenHelp')],
         },
         {
           name: t('explain.numbers.burned'),

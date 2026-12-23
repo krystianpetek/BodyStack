@@ -157,6 +157,8 @@ export function useConnections(enabled = true) {
     queryKey: connectionsKey,
     queryFn: ({ signal }) => getConnections(signal),
     enabled,
+    // A live message says when something has come, but messages can get lost.
+    refetchInterval: ({ state }) => (state.data?.some(connection => connection.isChecking) ? 5_000 : false),
   })
 }
 

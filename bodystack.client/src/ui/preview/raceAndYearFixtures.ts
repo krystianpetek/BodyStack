@@ -1,4 +1,4 @@
-import type { Estimate, Race, RacePlanView, Runner } from '../../api/races'
+import type { Estimate, PlannedRace, Race, RacePlanView, Runner } from '../../api/races'
 import type { YearDay, YearView } from '../../api/year'
 import { addDays } from '../shared/dates'
 import { updates } from './fixtures'
@@ -30,6 +30,37 @@ export const races = {
     heights: null,
   },
 } satisfies Record<string, Race>
+
+export const plannedRaces: PlannedRace[] = [
+  {
+    id: 'moved',
+    name: 'Półmaraton górski',
+    date: '2027-01-30',
+    distanceMeters: 21_100,
+    targetSeconds: 9_900,
+    raceId: 'mountains',
+    suggestedRaceId: null,
+  },
+  {
+    id: 'maybe',
+    name: 'Bieg przełajowy',
+    date: '2026-12-24',
+    distanceMeters: 8_500,
+    targetSeconds: null,
+    raceId: null,
+    suggestedRaceId: 'without-file',
+  },
+  {
+    id: 'new',
+    name: 'Maraton wiosenny',
+    date: '2027-04-18',
+    distanceMeters: 42_195,
+    targetSeconds: 13_500,
+    raceId: null,
+    suggestedRaceId: null,
+  },
+  { id: 'bare', name: '', date: '2027-05-09', distanceMeters: null, targetSeconds: null, raceId: null, suggestedRaceId: null },
+]
 
 const fittedRunner: Runner = {
   kilograms: 74.2,
@@ -97,6 +128,7 @@ export function racePlan(changes: Partial<RacePlanView> = {}): RacePlanView {
     updates: updates(),
     plan: { seconds: 10_500, carbohydrateDayBefore: 325, gels: 0, gelGrams: 25 },
     isSaved: false,
+    targetSeconds: null,
     limits: { minSeconds: 7_200, maxSeconds: 15_600, maxCarbohydrate: 750, maxGels: 13 },
     suggested: { fast: 10_080, likely: 10_366, slow: 10_640 },
     runner: fittedRunner,
@@ -163,6 +195,7 @@ function yearView(year: number | null, from: string, to: string, first: string, 
       gaps: days.filter(day => day.state === 'incomplete' && !day.pending).length,
       averageEaten: average('eaten'),
       averageBurned: average('burned'),
+      eatenFromIntervals: 0,
     },
   }
 }
@@ -178,6 +211,6 @@ export const years = {
     to: '2026-12-31',
     days: [],
     updates: updates(),
-    summary: { complete: 0, deficit: 0, surplus: 0, longRuns: 0, gaps: 0, averageEaten: null, averageBurned: null },
+    summary: { complete: 0, deficit: 0, surplus: 0, longRuns: 0, gaps: 0, averageEaten: null, averageBurned: null, eatenFromIntervals: 0 },
   } satisfies YearView,
 }

@@ -14,6 +14,7 @@ export const racePl = {
   gelGramsWrong: 'Wpisz liczbę od 5 do 100.',
   suggested: 'Z Twoich biegów wynika czas od {{fast}} do {{slow}}.',
   suggestedUse: 'Ustaw {{time}}',
+  target: 'Cel zapisany w intervals.icu to {{time}}.',
   notSuggested: 'Masz za mało biegów z ostatniego roku, żeby podpowiedzieć czas. Potrzeba pięciu, każdy na co najmniej 5 km.',
   save: 'Zapisz plan',
   saving: 'Zapisywanie…',
@@ -23,6 +24,20 @@ export const racePl = {
   deleteSure: 'Usunąć „{{name}}” razem z planem?',
   deleteYes: 'Tak, usuń',
   deleteNo: 'Zostaw',
+  planned: {
+    title: 'Biegi z kalendarza intervals.icu',
+    help: 'BodyStack niczego tam nie zmienia, a Twoich biegów i planów nie zmienia bez pytania.',
+    loading: 'Wczytywanie biegu z intervals.icu…',
+    noName: 'Bieg bez nazwy',
+    target: 'cel {{time}}',
+    start: 'Zacznij plan',
+    maybe: 'Wygląda na Twój bieg „{{name}}”, {{date}}. Czy to ten sam?',
+    same: 'Tak, to ten sam',
+    other: 'To inny bieg',
+    moved: 'To Twój bieg „{{name}}”, ale w BodyStack ma datę {{date}}.',
+    useDate: 'Zmień datę na {{date}}',
+    form: 'Nazwa, data i dystans są z intervals.icu, jeśli tam były. Możesz je zmienić. Sumę podejść trzeba wpisać albo wczytać plik GPX.',
+  },
   chart: {
     label:
       'Zapas węglowodanów na trasie: {{start}} na starcie, {{half}} w połowie, {{finish}} na mecie.',

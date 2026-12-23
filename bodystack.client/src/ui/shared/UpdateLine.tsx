@@ -28,7 +28,7 @@ export function UpdateLine({ updates, onRetry }: Props) {
         </>
       ) : expired.length > 0 ? (
         <>
-          <span>{t(`missing.${expired[0] === 'meals' ? 'meals' : 'watch'}.expired`)}.</span>{' '}
+          <span>{expired[0] === 'intervals' ? t('updates.intervalsExpired') : `${t(`missing.${expired[0]}.expired`)}.`}</span>{' '}
           <Link className={shared.secondary} to={paths.connections}>
             {t('updates.reconnect')}
           </Link>
