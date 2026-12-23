@@ -35,6 +35,13 @@ public sealed class ConnectionStore(AppDbContext db, ConnectionTokenProtector pr
             ?? throw new ConnectionUnavailableException(service, ConnectionStatus.Expired);
     }
 
+    /// <summary>When the service was connected, also when the connection has expired since. Null without one.</summary>
+    public Task<DateTimeOffset?> GetConnectedAtAsync(Guid accountId, ConnectionService service, CancellationToken cancellationToken)
+        => db.Connections
+            .Where(c => c.AccountId == accountId && c.Service == service)
+            .Select(c => (DateTimeOffset?)c.ConnectedAt)
+            .SingleOrDefaultAsync(cancellationToken);
+
     public async Task SaveAsync(
         Guid accountId,
         ConnectionService service,

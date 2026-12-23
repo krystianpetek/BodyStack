@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using BodyStack.Server.Application.Connections;
 using BodyStack.Server.Domain.Accounts;
 using BodyStack.Server.Domain.Exceptions;
+using BodyStack.Server.Domain.Intervals;
 using BodyStack.Server.Domain.Meals;
 using BodyStack.Server.Domain.Watch;
 using BodyStack.Server.Integrations.Fitatu;
@@ -11,7 +12,7 @@ using BodyStack.Server.Integrations.Suunto;
 namespace BodyStack.Server.Tests.Api;
 
 /// <summary>
-/// Made-up Fitatu and Suunto. Whoever connects as "alice" gets data marked "alice", and a different amount of energy
+/// Made-up Fitatu, Suunto and intervals.icu. Whoever connects as "alice" gets data marked "alice", and a different amount of energy
 /// than anybody else.
 /// </summary>
 public sealed class FakeServices : IServiceClientFactory
@@ -48,6 +49,18 @@ public sealed class FakeServices : IServiceClientFactory
 
     /// <summary>Weights in intervals.icu by the name of the person. Left out, they have one, on <see cref="WatchDay"/>.</summary>
     public ConcurrentDictionary<string, Dictionary<DateOnly, decimal>> Weights { get; } = new();
+
+    /// <summary>What intervals.icu says about days by the name of the person. Left out, it knows only weights.</summary>
+    public ConcurrentDictionary<string, List<IntervalsDay>> OtherDays { get; } = new();
+
+    /// <summary>Workouts in intervals.icu by the name of the person.</summary>
+    public ConcurrentDictionary<string, List<IntervalsWorkout>> OtherWorkouts { get; } = new();
+
+    /// <summary>Races in the calendar of intervals.icu by the name of the person.</summary>
+    public ConcurrentDictionary<string, List<PlannedRace>> PlannedRaces { get; } = new();
+
+    /// <summary>Kinds of data that intervals.icu refuses to everybody.</summary>
+    public ConcurrentDictionary<IntervalsKind, bool> RefusedKinds { get; } = new();
 
     /// <summary>Every range of weights somebody was asked for, in order.</summary>
     public ConcurrentQueue<(string Name, DateOnly From, DateOnly To)> AskedWeights { get; } = [];
@@ -159,11 +172,12 @@ public sealed class FakeServices : IServiceClientFactory
 
     private sealed class Intervals(FakeServices services, Guid accountId) : IIntervalsClient
     {
-        public async Task<IReadOnlyDictionary<DateOnly, decimal>> GetWeightsAsync(
+        public async Task<IReadOnlyList<IntervalsWellness>> GetWellnessAsync(
             string apiKey, DateOnly from, DateOnly to, CancellationToken cancellationToken)
         {
             await Task.Yield();
             var name = services.Check(ConnectionService.Intervals, accountId, apiKey);
+            await services.WaitAsync((name, ConnectionService.Intervals), cancellationToken);
             services.AskedWeights.Enqueue((name, from, to));
             if (services.Waits.TryGetValue(name, out var wait))
             {
@@ -171,7 +185,28 @@ public sealed class FakeServices : IServiceClientFactory
             }
 
             var weights = services.Weights.GetValueOrDefault(name) ?? new() { [services.WatchDay] = WeightOf(name) };
-            return weights.Where(w => w.Key >= from && w.Key <= to).ToDictionary();
+            var days = (services.OtherDays.GetValueOrDefault(name) ?? []).ToDictionary(day => day.Date);
+            return weights.Keys.Union(days.Keys).Where(date => date >= from && date <= to)
+                .Select(date => new IntervalsWellness(
+                    days.GetValueOrDefault(date) ?? new IntervalsDay { Date = date }, weights.TryGetValue(date, out var kilograms) ? kilograms : null))
+                .ToList();
+        }
+
+        public Task<IReadOnlyList<IntervalsWorkout>> GetWorkoutsAsync(
+            string apiKey, DateOnly from, DateOnly to, CancellationToken cancellationToken)
+            => GetAsync(IntervalsKind.Workouts, services.OtherWorkouts, apiKey);
+
+        public Task<IReadOnlyList<PlannedRace>> GetRacesAsync(
+            string apiKey, DateOnly from, DateOnly to, CancellationToken cancellationToken)
+            => GetAsync(IntervalsKind.Races, services.PlannedRaces, apiKey);
+
+        private async Task<IReadOnlyList<T>> GetAsync<T>(IntervalsKind kind, ConcurrentDictionary<string, List<T>> all, string apiKey)
+        {
+            await Task.Yield();
+            var name = services.Check(ConnectionService.Intervals, accountId, apiKey);
+            return services.RefusedKinds.ContainsKey(kind)
+                ? throw new ServiceUnauthorizedException(ConnectionService.Intervals)
+                : all.GetValueOrDefault(name) ?? [];
         }
     }
 
@@ -184,7 +219,7 @@ public sealed class FakeServices : IServiceClientFactory
             await Task.Yield();
             var name = services.Check(ConnectionService.Suunto, accountId, token);
             await services.WaitAsync((name, ConnectionService.Suunto), cancellationToken);
-            var sample = new ActivitySample(Morning, EnergyOf(name), EnergyOf(name), 1, 50);
+            var sample = new ActivitySample(Morning, EnergyOf(name), EnergyOf(name));
             return services.HasSecondMorning ? [sample, sample with { Start = Morning.AddDays(1) }] : [sample];
         }
 

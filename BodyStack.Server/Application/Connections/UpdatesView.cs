@@ -10,11 +10,11 @@ public sealed record UpdatesView(
     public static UpdatesView From(params (DataSource Source, UpdateState State)[] updates)
         => new(In(updates, UpdateState.Checking), In(updates, UpdateState.Failed), In(updates, UpdateState.Expired));
 
-    /// <summary>The same with one more source.</summary>
+    /// <summary>The same with one more source, which may be there already.</summary>
     public UpdatesView With(DataSource source, UpdateState state)
     {
         var other = From((source, state));
-        return new([.. Checking, .. other.Checking], [.. Failed, .. other.Failed], [.. Expired, .. other.Expired]);
+        return new([.. Checking.Union(other.Checking)], [.. Failed.Union(other.Failed)], [.. Expired.Union(other.Expired)]);
     }
 
     private static List<DataSource> In((DataSource Source, UpdateState State)[] updates, UpdateState state)

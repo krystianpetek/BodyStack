@@ -5,11 +5,16 @@ namespace BodyStack.Server.Application.Connections;
 
 /// <param name="ConnectedAt">The connection it came through. It must not be shown after connecting again.</param>
 /// <param name="FetchedAt">What the watch sent later is not in it.</param>
-public sealed record KnownWatchData(DateTimeOffset ConnectedAt, DateTimeOffset FetchedAt, DateTimeOffset FreshUntil, WatchData Data);
+public sealed record KnownWatchData(DateTimeOffset ConnectedAt, DateTimeOffset FetchedAt, DateTimeOffset FreshUntil, WatchData Data)
+{
+    /// <summary>For when nobody knows whether there is anything newer.</summary>
+    public WatchData AsOfFetch() => Data with { KnownUntil = FetchedAt };
+}
 
 /// <summary>
-/// The last watch data of each account. It stays until newer data replaces it, the watch is disconnected or the server
-/// restarts. When all of it together takes too much memory, the accounts that were away the longest lose theirs.
+/// The last watch data of each account, ready to be used. The same data is in the database (ADR 0009), so whatever is not
+/// here is read from there. When all of it together takes too much memory, the accounts that were away the longest lose
+/// theirs.
 /// </summary>
 public sealed class WatchMemory(IOptions<FetchOptions> options)
 {
@@ -43,7 +48,7 @@ public sealed class WatchMemory(IOptions<FetchOptions> options)
         {
             _kept[accountId] = new Kept(known, EstimateBytes(known.Data)) { LastUse = ++_uses };
 
-            // The newest one always stays. Without it the account would fetch everything again for every page.
+            // The newest one always stays. Without it the account would read everything again for every page.
             while (_kept.Count > 1 && _kept.Values.Sum(kept => kept.Bytes) > options.Value.WatchMemoryMegabytes * 1024L * 1024L)
             {
                 _kept.Remove(_kept.MinBy(kept => kept.Value.LastUse).Key);
@@ -70,5 +75,5 @@ public sealed class WatchMemory(IOptions<FetchOptions> options)
 
     /// <summary>Rounded up from what the records take in memory. The samples make up nearly all of it.</summary>
     public static long EstimateBytes(WatchData data)
-        => (data.Activity.Count * 80L) + (data.Workouts.Count * 1000L) + (data.Sleep.Count * 250L);
+        => (data.Activity.Count * 40L) + (data.Workouts.Count * 1000L) + (data.Sleep.Count * 250L);
 }

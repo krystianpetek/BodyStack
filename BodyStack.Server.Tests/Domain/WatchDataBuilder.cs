@@ -23,7 +23,7 @@ internal static class WatchDataBuilder
         var samples = new List<ActivitySample>();
         for (var start = from; start < to; start += ActivitySample.Length)
         {
-            samples.Add(new ActivitySample(start, kilocalories, 100, 1.2, null));
+            samples.Add(new ActivitySample(start, kilocalories, 100));
         }
 
         return samples;

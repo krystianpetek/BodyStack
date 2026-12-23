@@ -22,6 +22,7 @@ public sealed class SeparationTests(ApiFixture fixture)
         "/api/months/{month}/export.csv",
         "/api/races/",
         "/api/races/plan",
+        "/api/races/planned",
         "/api/tracking/export",
         "/api/tracking/export-weekly",
         "/api/weights/",
@@ -57,6 +58,11 @@ public sealed class SeparationTests(ApiFixture fixture)
         var bob = await _api.SignInConnectedAccountAsync();
         Assert.NotEqual(FakeServices.EnergyOf(alice.Name), FakeServices.EnergyOf(bob.Name));
         await Task.WhenAll(alice.RecalculateAsync("2025-05"), bob.RecalculateAsync("2025-05"));
+        foreach (var person in new[] { alice, bob })
+        {
+            _api.FakeServices.PlannedRaces[person.Name] = [new() { Id = "1", Name = $"Planned by {person.Name}", Date = new(2099, 7, 1) }];
+            await person.ConnectIntervalsAsync();
+        }
 
         await alice.SendAsync(HttpMethod.Put, "/api/weights/2025-05-12", new { kg = 61.5 });
         await bob.SendAsync(HttpMethod.Put, "/api/weights/2025-05-12", new { kg = 82.5 });

@@ -254,7 +254,8 @@ static void AddConnections(WebApplicationBuilder builder)
     builder.Services.AddScoped<FitatuMeals>();
     builder.Services.AddScoped<SuuntoWatch>();
     builder.Services.AddSingleton<IntervalsPauses>();
-    builder.Services.AddScoped<IntervalsWeights>();
+    builder.Services.AddScoped<IntervalsData>();
+    builder.Services.AddScoped<IntervalsHistory>();
 }
 
 static void AddDays(WebApplicationBuilder builder)
@@ -274,6 +275,7 @@ static void AddHistory(WebApplicationBuilder builder)
     builder.Services.AddScoped<WatchHistory>();
     builder.Services.AddScoped<WeightStore>();
     builder.Services.AddScoped<RaceStore>();
+    builder.Services.AddScoped<PlannedRaces>();
     builder.Services.AddScoped<RacePlanner>();
     builder.Services.AddScoped<CheckReader>();
 

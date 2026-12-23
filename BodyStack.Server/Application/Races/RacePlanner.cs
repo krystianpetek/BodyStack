@@ -1,10 +1,13 @@
 using BodyStack.Server.Application.Connections;
+using BodyStack.Server.Application.Days;
 using BodyStack.Server.Application.Demo;
 using BodyStack.Server.Application.Weights;
 using BodyStack.Server.Domain.Accounts;
 using BodyStack.Server.Domain.Days;
 using BodyStack.Server.Domain.Exceptions;
+using BodyStack.Server.Domain.Intervals;
 using BodyStack.Server.Domain.Races;
+using BodyStack.Server.Domain.Watch;
 
 namespace BodyStack.Server.Application.Races;
 
@@ -17,7 +20,9 @@ public sealed class RacePlanner(
     WatchHistory history,
     SuuntoWatch suunto,
     WeightStore weights,
-    FitatuMeals fitatu,
+    DayReader days,
+    PlannedRaces planned,
+    IntervalsHistory intervals,
     DemoAnswers demo,
     TimeProvider clock)
 {
@@ -59,7 +64,7 @@ public sealed class RacePlanner(
 
         // The same for every move of a slider.
         var person = await demo.GetAsync(account, "runner", () => ReadPersonAsync(account, today, cancellationToken), cancellationToken);
-        return Plan(race, tried, person);
+        return Plan(race, tried, await planned.GetTargetAsync(account.Id, race.Id, cancellationToken), person);
     }
 
     private async Task<Person> ReadPersonAsync(Account account, DateOnly today, CancellationToken cancellationToken)
@@ -71,7 +76,12 @@ public sealed class RacePlanner(
         var profile = watch.Data?.Profile;
         var workouts = await history.GetWorkoutsAsync(account, today.AddDays(-RunDays), today, cancellationToken);
         var nights = await history.GetSleepAsync(account, today.AddDays(-NightDays), today, cancellationToken);
-        var usual = await ReadUsualFoodAsync(account.Id, today, cancellationToken);
+        if (watch.CannotAnswer)
+        {
+            workouts = [.. workouts, .. await ReadOtherRunsAsync(account, workouts, today, cancellationToken)];
+        }
+
+        var usual = await ReadUsualFoodAsync(account, today, cancellationToken);
 
         var kilograms = weight is not null ? (double)weight.Kilograms : profile?.WeightKg is > 0 and var known ? known : (double?)null;
         var restingHeartRate = nights.Where(night => !night.IsNap && night.LowestHeartRate > 0)
@@ -85,7 +95,8 @@ public sealed class RacePlanner(
         return new Person(runner, kilograms is not null, weight?.Date, usual, UpdatesView.From((DataSource.Watch, watch.State)));
     }
 
-    private static RacePlanView Plan(Race race, TriedPlan tried, Person person)
+    /// <param name="target">The time to finish in that intervals.icu says, for a person who has not chosen one here yet.</param>
+    private static RacePlanView Plan(Race race, TriedPlan tried, int? target, Person person)
     {
         var (runner, isWeightKnown, weighedOn, usual, updates) = person;
         var route = race.GetRoute();
@@ -94,7 +105,7 @@ public sealed class RacePlanner(
             ?? UnknownSecondsPerKilometer * (route.DistanceMeters + ((10 - (2 * runner.MaleShare)) * route.AscentMeters)) / 1000;
         var saved = race.Plan;
         var plan = new RacePlan(
-            tried.Seconds ?? saved?.Seconds ?? Step(time, StepSeconds),
+            tried.Seconds ?? saved?.Seconds ?? target ?? Step(time, StepSeconds),
             tried.CarbohydrateDayBefore ?? saved?.CarbohydrateDayBefore
                 ?? Step(usual?.Carbohydrate ?? (CarbohydratePerKilogram * runner.Kilograms), StepGrams),
             tried.Gels ?? saved?.Gels ?? 0,
@@ -118,7 +129,8 @@ public sealed class RacePlanner(
             isWeightKnown
                 ? EstimateView.From(RaceEstimate.Create(route, runner, plan, usual?.Fat / runner.Kilograms ?? FatPerKilogram))
                 : null,
-            updates);
+            updates,
+            target);
     }
 
     private static int Step(double value, int step) => (int)Math.Round(value / step) * step;
@@ -143,14 +155,41 @@ public sealed class RacePlanner(
             (int?)usualCarbohydrate);
     }
 
-    private async Task<(double Carbohydrate, double Fat)?> ReadUsualFoodAsync(Guid accountId, DateOnly today, CancellationToken cancellationToken)
+    private async Task<(double Carbohydrate, double Fat)?> ReadUsualFoodAsync(Account account, DateOnly today, CancellationToken cancellationToken)
     {
         // Today is not over yet, so it would make the average too low.
-        var stored = await fitatu.GetStoredAsync(accountId, today.AddDays(-MealDays), today.AddDays(-1), cancellationToken);
-        var days = stored.Values.Select(day => EatenCalculator.Calculate(day.Meals ?? [])).OfType<Eaten>().ToList();
-        return days.Count < FewestMealDays
+        var eaten = await days.ReadEatenAsync(account, today.AddDays(-MealDays), today.AddDays(-1), cancellationToken);
+        var known = eaten.Where(day => day is { Carbohydrate: not null, Fat: not null }).ToList();
+        return known.Count < FewestMealDays
             ? null
-            : ((double)days.Average(day => day.Nutrients.Carbohydrate), (double)days.Average(day => day.Nutrients.Fat));
+            : ((double)known.Average(day => day.Carbohydrate!.Value), (double)known.Average(day => day.Fat!.Value));
+    }
+
+    /// <summary>
+    /// Runs that only intervals.icu knows, for the pace. Their energy is left out, because nobody says what is in it.
+    /// </summary>
+    private async Task<IEnumerable<WorkoutRecord>> ReadOtherRunsAsync(
+        Account account, IReadOnlyList<WorkoutRecord> known, DateOnly today, CancellationToken cancellationToken)
+    {
+        var others = IntervalsWorkout.WithoutThoseAt(
+            known.Select(workout => workout.ToWorkout().Time),
+            await intervals.GetWorkoutsAsync(account.Id, today.AddDays(-RunDays), today, cancellationToken));
+        return others.Where(workout => Runner.IsRun(workout.Type)).Select(workout => WorkoutRecord.From(
+            account.Id,
+            workout.Date,
+            account.GetTimeZone(),
+            new Workout(
+                workout.Id,
+                workout.Type,
+                workout.StartedAt,
+                TimeSpan.FromSeconds(workout.DurationSeconds),
+                Kilocalories: null,
+                workout.DistanceMeters,
+                workout.AscentMeters,
+                DescentMeters: null,
+                workout.AverageHeartRate,
+                MaxHeartRate: null,
+                HeartRateZones: [])));
     }
 
     private async Task<WatchReading> ReadWatchAsync(Account account, bool isNeeded, CancellationToken cancellationToken)

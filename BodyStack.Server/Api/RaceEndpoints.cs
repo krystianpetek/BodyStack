@@ -13,7 +13,12 @@ public static class RaceEndpoints
     private const int MaxPlanBytes = 1024;
 
     /// <param name="Heights">As answered for a GPX file. Without them, the ascent is needed.</param>
-    public sealed record AddRaceRequest(string? Name, DateOnly? Date, double? DistanceMeters, double? AscentMeters, IReadOnlyList<double>? Heights);
+    /// <param name="PlannedId">The race in intervals.icu that this one was started from.</param>
+    public sealed record AddRaceRequest(
+        string? Name, DateOnly? Date, double? DistanceMeters, double? AscentMeters, IReadOnlyList<double>? Heights, string? PlannedId = null);
+
+    /// <param name="RaceId">Null when it is none of the person's races.</param>
+    public sealed record SetPlannedRaceRequest(Guid? RaceId);
 
     public sealed record SetPlanRequest(int? Seconds, int? CarbohydrateDayBefore, int? Gels, int? GelGrams);
 
@@ -26,10 +31,27 @@ public static class RaceEndpoints
         races.MapGet("/", async (CurrentAccount current, RaceStore store, CancellationToken cancellationToken) =>
             (await store.GetAllAsync(await current.GetAsync(), cancellationToken)).Select(RaceView.From));
 
+        races.MapGet("/planned", async (CurrentAccount current, PlannedRaces planned, CancellationToken cancellationToken) =>
+            await planned.GetAsync(await current.GetAsync(), cancellationToken));
+
+        races.MapPut("/planned/{planned}/race", async (
+            string planned, SetPlannedRaceRequest request, CurrentAccount current, PlannedRaces store, CancellationToken cancellationToken) =>
+        {
+            await store.SetRaceAsync((await current.GetAsync()).Id, planned, request.RaceId, cancellationToken);
+            return Results.NoContent();
+        }).WithMetadata(new RequestSizeLimitAttribute(MaxPlanBytes));
+
+        races.MapPost("/planned/{planned}/use-date", async (
+            string planned, CurrentAccount current, PlannedRaces store, CancellationToken cancellationToken) =>
+        {
+            await store.UseDateAsync((await current.GetAsync()).Id, planned, cancellationToken);
+            return Results.NoContent();
+        });
+
         // Only calculates, so visitors of the demo can try out whatever they like.
         races.MapGet("/plan", async (
             Guid? race, int? seconds, int? carbohydrate, int? gels, int? gelGrams,
-            CurrentAccount current, IntervalsWeights intervals, RacePlanner planner, CancellationToken cancellationToken) =>
+            CurrentAccount current, IntervalsData intervals, RacePlanner planner, CancellationToken cancellationToken) =>
         {
             if (!new RacePlan(seconds ?? 3600, carbohydrate ?? 0, gels ?? 0, gelGrams ?? RacePlan.DefaultGelGrams).IsSensible)
             {
@@ -44,7 +66,7 @@ public static class RaceEndpoints
                 ? await intervals.StartRefreshWhenDueAsync(account, cancellationToken)
                 : UpdateState.Done;
             var plan = await planner.PlanAsync(account, race, tried, cancellationToken);
-            return plan is null ? null : plan with { Updates = plan.Updates.With(DataSource.Weight, weight) };
+            return plan is null ? null : plan with { Updates = plan.Updates.With(DataSource.Intervals, weight) };
         }).LimitAnswers();
 
         // Reads the profile out of a file and keeps nothing. The body is read here and not by the framework, so that the
@@ -60,7 +82,7 @@ public static class RaceEndpoints
         }).Accepts<string>("application/gpx+xml").WithMetadata(new RequestSizeLimitAttribute(GpxReader.MaxBytes + 1024));
 
         races.MapPost("/", async (
-            AddRaceRequest request, CurrentAccount current, RaceStore store, CancellationToken cancellationToken) =>
+            AddRaceRequest request, CurrentAccount current, RaceStore store, PlannedRaces planned, CancellationToken cancellationToken) =>
         {
             var name = request.Name?.Trim();
             if (string.IsNullOrEmpty(name) || name.Length > Race.MaxNameLength || name.Any(char.IsControl)
@@ -81,6 +103,18 @@ public static class RaceEndpoints
                 Heights = route.Heights?.ToArray(),
             };
             await store.AddAsync(race, cancellationToken);
+            if (request.PlannedId is { } plannedId)
+            {
+                try
+                {
+                    await planned.SetRaceAsync(race.AccountId, plannedId, race.Id, cancellationToken);
+                }
+                catch (RaceNotFoundException)
+                {
+                    // It has just been deleted in intervals.icu. The person's own race is there all the same.
+                }
+            }
+
             return new RaceAddedResponse(race.Id);
         }).WithMetadata(new RequestSizeLimitAttribute(MaxRaceBytes));
 

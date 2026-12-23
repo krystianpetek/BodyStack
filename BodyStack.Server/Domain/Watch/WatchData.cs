@@ -6,9 +6,7 @@ namespace BodyStack.Server.Domain.Watch;
 public readonly record struct ActivitySample(
     DateTimeOffset Start,
     double Kilocalories,
-    int Steps,
-    double? HeartRate,
-    double? HeartRateVariability)
+    int Steps)
 {
     public static readonly TimeSpan Length = TimeSpan.FromMinutes(10);
 
@@ -88,6 +86,9 @@ public sealed record WatchData(
 {
     /// <summary>What happened later is not known yet. Null when the data is up to date.</summary>
     public DateTimeOffset? KnownUntil { get; init; }
+
+    /// <summary>Nothing newer comes until the person connects the watch again.</summary>
+    public bool IsLast { get; init; }
 
     /// <summary>The samples that overlap a period. Years of samples are searched once for every day, so not one by one.</summary>
     public IReadOnlyList<ActivitySample> ActivityDuring(TimeRange period)

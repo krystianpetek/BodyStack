@@ -94,6 +94,7 @@ public sealed record EstimateView(
 /// <param name="IsSaved">Whether the plan is the one saved for the race.</param>
 /// <param name="Suggested">A realistic time from the person's own runs. Null with too few of them.</param>
 /// <param name="Runner">Null when nobody knows the body mass, and then there is no estimate either.</param>
+/// <param name="TargetSeconds">The time to finish in from the calendar of intervals.icu, if the race is there and has one.</param>
 public sealed record RacePlanView(
     Guid RaceId, RacePlan Plan, bool IsSaved, PlanLimits Limits, FinishTime? Suggested, RunnerView? Runner, EstimateView? Estimate,
-    UpdatesView Updates);
+    UpdatesView Updates, int? TargetSeconds);

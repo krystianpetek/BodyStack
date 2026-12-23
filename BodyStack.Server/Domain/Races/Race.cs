@@ -34,10 +34,11 @@ public sealed record RacePlan(int Seconds, int CarbohydrateDayBefore, int Gels, 
 {
     public const int DefaultGelGrams = 25;
     public const int MaxGels = 60;
+    public const int MaxSeconds = 48 * 3600;
 
     [JsonIgnore]
     public bool IsSensible
-        => Seconds is >= 60 and <= 48 * 3600
+        => Seconds is >= 60 and <= MaxSeconds
             && CarbohydrateDayBefore is >= 0 and <= 2000
             && Gels is >= 0 and <= MaxGels
             && GelGrams is >= 5 and <= 100;

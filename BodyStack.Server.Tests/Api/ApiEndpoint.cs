@@ -21,7 +21,7 @@ internal sealed record ApiEndpoint(string Method, string Pattern, bool IsOpen)
             .ToList();
 
     public static string FillIn(string pattern)
-        => Regex.Replace(pattern.Replace("{date}", "2025-05-12").Replace("{month}", "2025-05").Replace("{race:guid}", Guid.Empty.ToString()), "/$", "");
+        => Regex.Replace(pattern.Replace("{date}", "2025-05-12").Replace("{month}", "2025-05").Replace("{race:guid}", Guid.Empty.ToString()).Replace("{planned}", "1"), "/$", "");
 
     public override string ToString() => $"{Method} {Pattern}";
 }

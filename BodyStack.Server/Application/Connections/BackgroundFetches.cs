@@ -10,7 +10,9 @@ public enum DataSource
 {
     Meals,
     Watch,
-    Weight,
+
+    /// <summary>Everything from intervals.icu: weights, and what stands in for the other two (ADR 0008).</summary>
+    Intervals,
 }
 
 /// <summary>How getting newer data than what is stored is going.</summary>
@@ -68,6 +70,10 @@ public sealed class BackgroundFetches(
     /// <summary>In the order in which they were asked for.</summary>
     private readonly List<Fetch> _fetches = [];
 
+    /// <summary>How long a failure is remembered after the service may be asked again.</summary>
+    private static readonly TimeSpan RememberFailureFor = TimeSpan.FromDays(1);
+
+    /// <summary>Until when each service is left alone.</summary>
     private readonly Dictionary<FetchKey, DateTimeOffset> _failedUntil = [];
 
     private sealed class Fetch(FetchKey key, Func<Task> run, Task result)
@@ -107,6 +113,18 @@ public sealed class BackgroundFetches(
         }
     }
 
+    /// <summary>
+    /// Whether the last attempt that ended was a failure. It stays so while the next one is running, so that a page does
+    /// not change back and forth with every attempt.
+    /// </summary>
+    public bool HasFailed(FetchKey key)
+    {
+        lock (_lock)
+        {
+            return _failedUntil.ContainsKey(key);
+        }
+    }
+
     /// <summary>Lets the services be asked again right away.</summary>
     public void ForgetFailures(Guid accountId)
     {
@@ -114,7 +132,7 @@ public sealed class BackgroundFetches(
         {
             foreach (var key in _failedUntil.Keys.Where(key => key.AccountId == accountId).ToList())
             {
-                _failedUntil.Remove(key);
+                _failedUntil[key] = clock.GetUtcNow();
             }
         }
     }
@@ -172,7 +190,7 @@ public sealed class BackgroundFetches(
             _fetches.RemoveAll(f => f.Key == key);
 
             var now = clock.GetUtcNow();
-            foreach (var old in _failedUntil.Where(failed => failed.Value <= now).Select(failed => failed.Key).ToList())
+            foreach (var old in _failedUntil.Where(failed => failed.Key != key && failed.Value + RememberFailureFor <= now).Select(failed => failed.Key).ToList())
             {
                 _failedUntil.Remove(old);
             }

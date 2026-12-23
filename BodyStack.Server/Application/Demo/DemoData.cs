@@ -49,7 +49,7 @@ public sealed class DemoData(IServiceScopeFactory scopes, TimeProvider clock) : 
         using var scope = scopes.CreateScope();
         var account = await scope.ServiceProvider.GetRequiredService<DemoAccount>().GetAsync(cancellationToken);
         var fitatu = scope.ServiceProvider.GetRequiredService<FitatuMeals>();
-        var intervals = scope.ServiceProvider.GetRequiredService<IntervalsWeights>();
+        var intervals = scope.ServiceProvider.GetRequiredService<IntervalsData>();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
         var story = new DemoStory(account.GetTimeZone(), clock);

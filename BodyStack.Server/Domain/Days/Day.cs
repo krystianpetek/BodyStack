@@ -44,6 +44,9 @@ public sealed record Day(
     /// </param>
     /// <param name="watch">Null when there is no usable connection to the watch data, or none has come yet.</param>
     /// <param name="watchPending">Newer watch data may come, so a day without any is not known to have none.</param>
+    /// <param name="standIn">
+    /// The total from intervals.icu, for a day about which Fitatu cannot say anything. Meals always win over it.
+    /// </param>
     public static Day Create(
         DateOnly date,
         DateTimeOffset now,
@@ -51,13 +54,14 @@ public sealed record Day(
         IReadOnlyList<Meal>? meals,
         bool mealsPending,
         WatchData? watch,
-        bool watchPending = false)
+        bool watchPending = false,
+        EatenTotal? standIn = null)
     {
         var today = DayCalendar.DateOf(now, timeZone);
-        var eaten = EatenCalculator.Calculate(meals ?? []);
+        var eaten = EatenCalculator.Calculate(meals ?? []) ?? (standIn is null ? null : Eaten.FromTotal(standIn));
         var burned = date > today || watch is null ? null : CalculateBurned(date, now, timeZone, watch);
 
-        var isWatchPending = burned is null && (watchPending || !IsKnown(date, now, timeZone, watch));
+        var isWatchPending = burned is null && (watchPending || (watch is { IsLast: false } && !IsKnown(date, now, timeZone, watch)));
 
         var state = date > today ? DayState.Future
             : date == today ? DayState.Current
@@ -90,10 +94,10 @@ public sealed record Day(
     }
 
     /// <summary>Whether the watch data reaches the end of the day, or the present moment.</summary>
-    private static bool IsKnown(DateOnly date, DateTimeOffset now, TimeZoneInfo timeZone, WatchData? watch)
+    private static bool IsKnown(DateOnly date, DateTimeOffset now, TimeZoneInfo timeZone, WatchData watch)
     {
         var end = DayCalendar.RangeOf(date, timeZone).End;
-        return watch?.KnownUntil is not { } known || known >= (now < end ? now : end);
+        return watch.KnownUntil is not { } known || known >= (now < end ? now : end);
     }
 
     private static List<MissingSide> FindMissing(

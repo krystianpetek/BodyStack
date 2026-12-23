@@ -21,7 +21,7 @@ public sealed record YearView(
             .Where(day => day.State != DayState.Future)
             .Select(YearDayView.From)
             .ToList();
-        return new YearView(year, years, from, to, known, YearSummaryView.From(known), updates);
+        return new YearView(year, years, from, to, known, YearSummaryView.From(known, days.Count(day => day.Eaten?.Source == EatenSource.Intervals)), updates);
     }
 }
 
@@ -51,9 +51,9 @@ public sealed record YearDayView(
 }
 
 /// <summary>Counts of days for the filters, and averages over the complete days.</summary>
-public sealed record YearSummaryView(int Complete, int Deficit, int Surplus, int LongRuns, int Gaps, int? AverageEaten, int? AverageBurned)
+public sealed record YearSummaryView(int Complete, int Deficit, int Surplus, int LongRuns, int Gaps, int EatenFromIntervals, int? AverageEaten, int? AverageBurned)
 {
-    public static YearSummaryView From(IReadOnlyList<YearDayView> days)
+    public static YearSummaryView From(IReadOnlyList<YearDayView> days, int eatenFromIntervals)
     {
         var complete = days.Where(day => day.State == DayState.Complete).ToList();
         return new YearSummaryView(
@@ -62,6 +62,7 @@ public sealed record YearSummaryView(int Complete, int Deficit, int Surplus, int
             complete.Count(day => day.Balance > 0),
             days.Count(day => day.Run > YearDayView.LongRunMeters),
             days.Count(day => day.State == DayState.Incomplete && !day.Pending),
+            eatenFromIntervals,
             Average(day => day.Eaten!.Value),
             Average(day => day.Burned!.Value));
 

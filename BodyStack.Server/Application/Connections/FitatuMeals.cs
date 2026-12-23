@@ -13,7 +13,11 @@ namespace BodyStack.Server.Application.Connections;
 
 /// <param name="Meals">Null when they were never fetched.</param>
 /// <param name="IsFinal">Fetched after the day had ended.</param>
-public sealed record MealsReading(IReadOnlyList<Meal>? Meals, UpdateState State, bool IsFinal);
+/// <param name="CannotAnswer">
+/// There is no food, and Fitatu cannot say whether there should be: it is not connected, its connection has expired, or
+/// its last answer was a failure. Then intervals.icu may stand in for it (ADR 0008).
+/// </param>
+public sealed record MealsReading(IReadOnlyList<Meal>? Meals, UpdateState State, bool IsFinal, bool CannotAnswer = false);
 
 /// <summary>An account's Fitatu connection and the meals drawn from it.</summary>
 public sealed class FitatuMeals(
@@ -91,6 +95,7 @@ public sealed class FitatuMeals(
 
         // Asked before reading. The other way round, a fetch that ends in between would leave old meals that look new.
         var state = key is null ? UpdateState.Expired : fetches.GetState(key);
+        var hasFailed = key is not null && fetches.HasFailed(key);
         var stored = (await GetStoredAsync(account.Id, date, date, cancellationToken)).GetValueOrDefault(date);
         var ready = stored is { Status: EatenDayStatus.Ready, Meals: not null } ? stored : null;
         var end = DayCalendar.RangeOf(date, account.GetTimeZone()).End;
@@ -98,7 +103,7 @@ public sealed class FitatuMeals(
         if (key is null)
         {
             // Without any meals the day says by itself that there is no connection.
-            return new MealsReading(stored?.Meals, stored?.Meals is null ? UpdateState.Done : state, isFinal);
+            return new MealsReading(stored?.Meals, stored?.Meals is null ? UpdateState.Done : state, isFinal, !HasFood(stored));
         }
 
         var now = clock.GetUtcNow();
@@ -112,8 +117,44 @@ public sealed class FitatuMeals(
             state = UpdateState.Checking;
         }
 
-        return new MealsReading(stored?.Meals, state, isFinal);
+        return new MealsReading(stored?.Meals, state, isFinal, !isFinal && CannotAnswer(stored, hasFailed));
     }
+
+    /// <summary>The same for many days as they are stored, without fetching any of them.</summary>
+    public async Task<IReadOnlyDictionary<DateOnly, MealsReading>> ReadStoredDaysAsync(
+        Account account, DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    {
+        DateTimeOffset? connectedAt = null;
+        try
+        {
+            connectedAt = (await connections.GetCredentialsAsync(account.Id, Service, cancellationToken)).ConnectedAt;
+        }
+        catch (ConnectionUnavailableException)
+        {
+            // Meals fetched earlier are there all the same.
+        }
+
+        var timeZone = account.GetTimeZone();
+        var stored = await GetStoredAsync(account.Id, from, to, cancellationToken);
+        var readings = new Dictionary<DateOnly, MealsReading>();
+        for (var date = from; date <= to; date = date.AddDays(1))
+        {
+            var day = stored.GetValueOrDefault(date);
+            var isFinal = day is { Status: EatenDayStatus.Ready, Meals: not null } && day.UpdatedAt >= DayCalendar.RangeOf(date, timeZone).End;
+            var cannotAnswer = connectedAt is { } connected
+                ? !isFinal && CannotAnswer(day, fetches.HasFailed(new FetchKey(account.Id, DataSource.Meals, connected, date)))
+                : !HasFood(day);
+            readings[date] = new MealsReading(day?.Meals, UpdateState.Done, isFinal, cannotAnswer);
+        }
+
+        return readings;
+    }
+
+    /// <summary>For a connection that works. As long as Fitatu is only slow, its first answer is worth waiting for.</summary>
+    private static bool CannotAnswer(EatenDay? stored, bool hasFailed)
+        => !HasFood(stored) && (hasFailed || stored?.Status == EatenDayStatus.Error);
+
+    private static bool HasFood(EatenDay? stored) => stored?.Meals?.Any(meal => meal.Items.Count > 0) ?? false;
 
     /// <summary>Fetches a day from Fitatu and stores it.</summary>
     public async Task<IReadOnlyList<Meal>> FetchDayAsync(Account account, DateOnly date, CancellationToken cancellationToken)

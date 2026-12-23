@@ -12,19 +12,29 @@ public static class ConnectionEndpoints
 
     public sealed record ConnectIntervalsRequest(string? ApiKey);
 
-    public sealed record ConnectionResponse(ConnectionService Service, ConnectionStatus Status);
+    /// <param name="Arrived">What has come from intervals.icu so far. Null for the other services.</param>
+    /// <param name="IsChecking">Whether more of it may be on its way.</param>
+    public sealed record ConnectionResponse(
+        ConnectionService Service, ConnectionStatus Status, IReadOnlyList<IntervalsArrival>? Arrived = null, bool IsChecking = false);
 
     public static void MapConnectionEndpoints(this IEndpointRouteBuilder api)
     {
         var connections = api.MapGroup("/connections");
 
-        connections.MapGet("/", async (CurrentAccount current, ConnectionStore store, CancellationToken cancellationToken) =>
+        connections.MapGet("/", async (
+            CurrentAccount current, ConnectionStore store, IntervalsData intervals, IntervalsHistory history, CancellationToken cancellationToken) =>
         {
             var account = await current.GetAsync();
+
+            // Asked first, so that a fetch ending in between is not missed.
+            var state = await intervals.StartRefreshWhenDueAsync(account, cancellationToken);
             var response = new List<ConnectionResponse>();
             foreach (var service in Enum.GetValues<ConnectionService>())
             {
-                response.Add(new(service, await store.GetStatusAsync(account.Id, service, cancellationToken)));
+                var status = await store.GetStatusAsync(account.Id, service, cancellationToken);
+                response.Add(service == ConnectionService.Intervals && status != ConnectionStatus.Disconnected
+                    ? new(service, status, await history.GetArrivedAsync(account.Id, cancellationToken), state == UpdateState.Checking)
+                    : new(service, status));
             }
 
             return response;
@@ -69,21 +79,21 @@ public static class ConnectionEndpoints
         });
 
         connections.MapPut("/intervals", async (
-            ConnectIntervalsRequest request, CurrentAccount current, IntervalsWeights intervals, CancellationToken cancellationToken) =>
+            ConnectIntervalsRequest request, CurrentAccount current, IntervalsData intervals, CancellationToken cancellationToken) =>
         {
             await intervals.ConnectAsync(await current.GetAsync(), RequireToken(request.ApiKey), cancellationToken);
             return Results.NoContent();
         });
 
         connections.MapPost("/intervals/refresh", async (
-            CurrentAccount current, IntervalsWeights intervals, CancellationToken cancellationToken) =>
+            CurrentAccount current, IntervalsData intervals, CancellationToken cancellationToken) =>
         {
             await intervals.RefreshAsync(await current.GetAsync(), cancellationToken);
             return Results.NoContent();
         });
 
         connections.MapDelete("/intervals", async (
-            CurrentAccount current, IntervalsWeights intervals, CancellationToken cancellationToken) =>
+            CurrentAccount current, IntervalsData intervals, CancellationToken cancellationToken) =>
         {
             await intervals.DisconnectAsync((await current.GetAsync()).Id, cancellationToken);
             return Results.NoContent();

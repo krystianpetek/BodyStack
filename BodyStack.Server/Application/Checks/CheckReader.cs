@@ -14,6 +14,7 @@ public sealed class CheckReader(
     DayReader days,
     SuuntoWatch suunto,
     WatchHistory history,
+    IntervalsHistory intervals,
     WeightStore weights,
     ConnectionStore connections,
     DemoAnswers demo,
@@ -69,8 +70,11 @@ public sealed class CheckReader(
             await connections.GetCredentialsAsync(account.Id, ConnectionService.Suunto, cancellationToken);
         }
 
-        // Meals fetched earlier stay when Fitatu's connection expires, so only a missing one is in the way.
-        if (needsMeals && await connections.GetStatusAsync(account.Id, ConnectionService.Fitatu, cancellationToken) == ConnectionStatus.Disconnected)
+        // Meals fetched earlier stay when Fitatu's connection expires, so only a missing one is in the way. Then the totals
+        // from intervals.icu do as well.
+        if (needsMeals
+            && await connections.GetStatusAsync(account.Id, ConnectionService.Fitatu, cancellationToken) == ConnectionStatus.Disconnected
+            && !await intervals.HasFoodAsync(account.Id, cancellationToken))
         {
             throw new ConnectionUnavailableException(ConnectionService.Fitatu, ConnectionStatus.Disconnected);
         }

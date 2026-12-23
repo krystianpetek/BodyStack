@@ -99,8 +99,12 @@ public sealed class TestClient
     public async Task ConnectSuuntoAsync()
         => (await SendAsync(HttpMethod.Put, "/api/connections/suunto", new { token = Name })).EnsureSuccessStatusCode();
 
+    /// <summary>Also waits for the part that comes in the background.</summary>
     public async Task ConnectIntervalsAsync()
-        => (await SendAsync(HttpMethod.Put, "/api/connections/intervals", new { apiKey = Name })).EnsureSuccessStatusCode();
+    {
+        (await SendAsync(HttpMethod.Put, "/api/connections/intervals", new { apiKey = Name })).EnsureSuccessStatusCode();
+        await _api.WaitForFetchesAsync();
+    }
 
     /// <returns>The status per service, such as "connected".</returns>
     public async Task<(string? Fitatu, string? Suunto)> GetConnectionsAsync()

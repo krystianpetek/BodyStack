@@ -48,7 +48,7 @@ public static class WeightEndpoints
         var weights = api.MapGroup("/weights");
 
         weights.MapGet("/", async (
-            RouteDate? from, RouteDate? to, CurrentAccount current, IntervalsWeights intervals, WeightStore store, TimeProvider clock, CancellationToken cancellationToken) =>
+            RouteDate? from, RouteDate? to, CurrentAccount current, IntervalsData intervals, WeightStore store, TimeProvider clock, CancellationToken cancellationToken) =>
         {
             var account = await current.GetAsync();
             var range = DateRange.Create(from, to, clock, account, defaultDays: 365);

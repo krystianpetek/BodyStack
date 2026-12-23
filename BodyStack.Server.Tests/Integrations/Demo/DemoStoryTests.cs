@@ -156,7 +156,6 @@ public sealed class DemoStoryTests
         Assert.All(watch.Activity, sample =>
         {
             Assert.InRange(sample.Steps, 0, 1850);
-            Assert.InRange(sample.HeartRate!.Value * 60, 45, 188);
             Assert.True(sample.Kilocalories >= 0);
         });
 

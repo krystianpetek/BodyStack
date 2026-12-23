@@ -15,6 +15,7 @@ public sealed record MonthView(string Month, IReadOnlyList<MonthDayView> Days, M
             day.Missing,
             day.IsPending,
             day.EatenKilocalories,
+            day.Eaten?.Source,
             day.Burned?.Kilocalories,
             day.Balance,
             runningBalance += day.Balance ?? 0))
@@ -32,6 +33,7 @@ public sealed record MonthDayView(
     IReadOnlyList<MissingSide> Missing,
     bool Pending,
     int? Eaten,
+    EatenSource? EatenSource,
     int? Burned,
     int? Balance,
     int RunningBalance);

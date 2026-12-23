@@ -1,6 +1,7 @@
 using System.Text.Json;
 using BodyStack.Server.Domain.Accounts;
 using BodyStack.Server.Domain.Imports;
+using BodyStack.Server.Domain.Intervals;
 using BodyStack.Server.Domain.Meals;
 using BodyStack.Server.Domain.Races;
 using BodyStack.Server.Domain.Watch;
@@ -18,9 +19,15 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<EatenDay> EatenDays => Set<EatenDay>();
     public DbSet<SleepRecord> Sleep => Set<SleepRecord>();
     public DbSet<WorkoutRecord> Workouts => Set<WorkoutRecord>();
+    public DbSet<WatchExport> WatchExports => Set<WatchExport>();
+    public DbSet<WatchMonth> WatchMonths => Set<WatchMonth>();
     public DbSet<WeightRecord> Weights => Set<WeightRecord>();
     public DbSet<HistoryImport> HistoryImports => Set<HistoryImport>();
     public DbSet<Race> Races => Set<Race>();
+    public DbSet<IntervalsFetch> IntervalsFetches => Set<IntervalsFetch>();
+    public DbSet<IntervalsDay> IntervalsDays => Set<IntervalsDay>();
+    public DbSet<IntervalsWorkout> IntervalsWorkouts => Set<IntervalsWorkout>();
+    public DbSet<PlannedRace> PlannedRaces => Set<PlannedRace>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -95,6 +102,52 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             race.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
             race.Property(x => x.Name).HasMaxLength(Race.MaxNameLength);
             race.OwnsOne(x => x.Plan);
+        });
+
+        modelBuilder.Entity<WatchExport>(export =>
+        {
+            export.HasKey(x => x.AccountId);
+            export.HasOne<Account>().WithOne().HasForeignKey<WatchExport>(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
+            export.Property(x => x.Gender).HasMaxLength(32);
+        });
+
+        modelBuilder.Entity<WatchMonth>(month =>
+        {
+            month.HasKey(x => new { x.AccountId, x.Month });
+            month.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<IntervalsFetch>(fetch =>
+        {
+            fetch.HasKey(x => new { x.AccountId, x.Kind });
+            fetch.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
+            fetch.Property(x => x.Kind).HasConversion<string>().HasMaxLength(16);
+        });
+
+        modelBuilder.Entity<IntervalsDay>(day =>
+        {
+            day.HasKey(x => new { x.AccountId, x.Date });
+            day.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
+            day.Property(x => x.Protein).HasPrecision(6, 1);
+            day.Property(x => x.Fat).HasPrecision(6, 1);
+            day.Property(x => x.Carbohydrate).HasPrecision(6, 1);
+        });
+
+        modelBuilder.Entity<IntervalsWorkout>(workout =>
+        {
+            workout.HasKey(x => new { x.AccountId, x.Id });
+            workout.HasIndex(x => new { x.AccountId, x.Date });
+            workout.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
+            workout.Property(x => x.Id).HasMaxLength(IntervalsWorkout.MaxIdLength);
+            workout.Property(x => x.Type).HasMaxLength(32);
+        });
+
+        modelBuilder.Entity<PlannedRace>(race =>
+        {
+            race.HasKey(x => new { x.AccountId, x.Id });
+            race.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
+            race.Property(x => x.Id).HasMaxLength(IntervalsWorkout.MaxIdLength);
+            race.Property(x => x.Name).HasMaxLength(Race.MaxNameLength);
         });
     }
 }

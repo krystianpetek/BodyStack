@@ -26,7 +26,7 @@ public static class CheckEndpoints
             int? weeks,
             CurrentAccount current,
             CheckReader reader,
-            IntervalsWeights intervals,
+            IntervalsData intervals,
             ConnectionStore connections,
             CancellationToken cancellationToken) =>
         {
@@ -44,7 +44,7 @@ public static class CheckEndpoints
                 new(
                     await connections.GetStatusAsync(account.Id, ConnectionService.Intervals, cancellationToken),
                     await connections.GetFetchedAtAsync(account.Id, ConnectionService.Intervals, cancellationToken)),
-                updates.With(DataSource.Weight, weight));
+                updates.With(DataSource.Intervals, weight));
         }).LimitAnswers();
     }
 

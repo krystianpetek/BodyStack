@@ -9,13 +9,17 @@ using Microsoft.Extensions.Options;
 
 namespace BodyStack.Server.Application.Connections;
 
-/// <param name="Data">Null when the connection is missing or expired, or when nothing has come since the server started.</param>
-public sealed record WatchReading(WatchData? Data, UpdateState State);
+/// <param name="Data">Null when there is no connection, or when nothing has come through it yet.</param>
+/// <param name="CannotAnswer">
+/// Suunto is not connected, its connection has expired, or its last answer was a failure. Then intervals.icu may stand in
+/// for whatever is not in the data (ADR 0008).
+/// </param>
+public sealed record WatchReading(WatchData? Data, UpdateState State, bool CannotAnswer = false);
 
 /// <summary>An account's Suunto connection and the watch data drawn from it.</summary>
 /// <remarks>
-/// Suunto can only export the whole history at once, so it is kept in memory, and shown while a newer one is on its way.
-/// Nights and workouts are also stored each time, see <see cref="WatchHistory"/>. Positions and routes are never read.
+/// Suunto can only export the whole history at once, so it is stored, see <see cref="WatchHistory"/>, and shown while a
+/// newer one is on its way, also after a restart. Positions and routes are never read.
 /// </remarks>
 public sealed class SuuntoWatch(
     AppDbContext db,
@@ -46,14 +50,13 @@ public sealed class SuuntoWatch(
         await connections.SaveAsync(account.Id, Service, externalUserId: null, token, refreshToken: null, cancellationToken);
     }
 
-    /// <summary>Removes the connection, and the nights and workouts drawn from it. Reconnecting brings them back.</summary>
+    /// <summary>Removes the connection and everything drawn from it. Reconnecting brings it back.</summary>
     public async Task DisconnectAsync(Guid accountId, CancellationToken cancellationToken)
     {
         using var _ = await LockStoredAsync(accountId, cancellationToken);
         await connections.RemoveAsync(accountId, Service, cancellationToken);
         memory.Remove(accountId);
-        await db.Sleep.Where(s => s.AccountId == accountId).ExecuteDeleteAsync(cancellationToken);
-        await db.Workouts.Where(w => w.AccountId == accountId).ExecuteDeleteAsync(cancellationToken);
+        await WatchHistory.DeleteAsync(db, accountId, cancellationToken);
     }
 
     /// <summary>Makes the next read fetch newer data. What is known stays until it comes.</summary>
@@ -79,8 +82,9 @@ public sealed class SuuntoWatch(
             var credentials = await connections.GetCredentialsAsync(account.Id, Service, cancellationToken);
 
             // Asked before looking, so that a fetch ending in between is not started again.
-            var state = fetches.GetState(KeyOf(account, credentials));
-            var known = Find(account, credentials);
+            var key = KeyOf(account, credentials);
+            var (state, hasFailed) = (fetches.GetState(key), fetches.HasFailed(key));
+            var known = await FindAsync(account, credentials.ConnectedAt, cancellationToken);
             if (IsFresh(known))
             {
                 return new WatchReading(known!.Data, UpdateState.Done);
@@ -92,11 +96,13 @@ public sealed class SuuntoWatch(
                 state = UpdateState.Checking;
             }
 
-            return new WatchReading(known is null ? null : known.Data with { KnownUntil = known.FetchedAt }, state);
+            return new WatchReading(known?.AsOfFetch(), state, hasFailed);
         }
         catch (ConnectionUnavailableException)
         {
-            return new WatchReading(null, UpdateState.Done);
+            // Without any data the day says by itself that there is no connection.
+            var known = await FindExpiredAsync(account, cancellationToken);
+            return new WatchReading(known, known is null ? UpdateState.Done : UpdateState.Expired, CannotAnswer: true);
         }
     }
 
@@ -108,33 +114,72 @@ public sealed class SuuntoWatch(
         return reading switch
         {
             { Data: null, State: UpdateState.Failed } => throw new ServiceUnavailableException(Service),
-            { Data: null, State: UpdateState.Checking } => new WatchReading(await TryGetDataAsync(account, cancellationToken), UpdateState.Done),
+            { Data: null, State: UpdateState.Checking } => await WaitAsync(account, cancellationToken),
             _ => reading,
         };
     }
 
     /// <summary>Waits for Suunto unless the watch data is up to date. For work in the background, and for files.</summary>
-    /// <returns>Null when the connection is missing or expired.</returns>
+    /// <returns>What was stored before the connection expired. Null when nothing was, or there is none.</returns>
     public async Task<WatchData?> TryGetDataAsync(Account account, CancellationToken cancellationToken)
     {
         try
         {
             var credentials = await connections.GetCredentialsAsync(account.Id, Service, cancellationToken);
-            var known = Find(account, credentials);
+            var known = await FindAsync(account, credentials.ConnectedAt, cancellationToken);
             return IsFresh(known) ? known!.Data : await StartFetch(account, credentials).WaitAsync(cancellationToken);
         }
         catch (ConnectionUnavailableException)
         {
-            return null;
+            return await FindExpiredAsync(account, cancellationToken);
         }
+    }
+
+    /// <summary>The connection can turn out to have expired while somebody waits for it.</summary>
+    private async Task<WatchReading> WaitAsync(Account account, CancellationToken cancellationToken)
+    {
+        var data = await TryGetDataAsync(account, cancellationToken);
+        return new WatchReading(data, UpdateState.Done, CannotAnswer: data is null);
     }
 
     private static FetchKey KeyOf(Account account, ConnectionCredentials credentials)
         => new(account.Id, DataSource.Watch, credentials.ConnectedAt);
 
     /// <summary>Data fetched through an earlier connection must not survive reconnecting.</summary>
-    private KnownWatchData? Find(Account account, ConnectionCredentials credentials)
-        => memory.Find(account.Id) is { } known && known.ConnectedAt == credentials.ConnectedAt ? known : null;
+    private async Task<KnownWatchData?> FindAsync(Account account, DateTimeOffset connectedAt, CancellationToken cancellationToken)
+    {
+        if (FindInMemory() is { } known)
+        {
+            return known;
+        }
+
+        // The demo's watch makes everything up faster than it could be read.
+        if (account.IsDemo)
+        {
+            return null;
+        }
+
+        // Several pages open at once after a restart. One of them reads, and the others find it in memory.
+        using var _ = await LockStoredAsync(account.Id, cancellationToken);
+        if (FindInMemory() is not { } readByNow)
+        {
+            readByNow = await WatchHistory.LoadAsync(db, account.Id, connectedAt, cancellationToken);
+            if (readByNow is not null)
+            {
+                memory.Keep(account.Id, readByNow);
+            }
+        }
+
+        return readByNow;
+
+        KnownWatchData? FindInMemory() => memory.Find(account.Id) is { } kept && kept.ConnectedAt == connectedAt ? kept : null;
+    }
+
+    /// <summary>What came through a connection that no longer works. Null when there is none.</summary>
+    private async Task<WatchData?> FindExpiredAsync(Account account, CancellationToken cancellationToken)
+        => await connections.GetConnectedAtAsync(account.Id, Service, cancellationToken) is { } connectedAt
+            ? (await FindAsync(account, connectedAt, cancellationToken))?.AsOfFetch() is { } known ? known with { IsLast = true } : null
+            : null;
 
     private bool IsFresh(KnownWatchData? known) => known is not null && clock.GetUtcNow() < known.FreshUntil;
 
@@ -153,8 +198,7 @@ public sealed class SuuntoWatch(
 
             // The demo costs nothing to ask again, so its current day always reaches up to now.
             var freshUntil = account.IsDemo ? DemoStory.NextSampleAfter(now) : clock.GetUtcNow() + FreshFor;
-            await KeepAsync(account, new KnownWatchData(credentials.ConnectedAt, now, freshUntil, data), cancellationToken);
-            return data;
+            return await KeepAsync(account, new KnownWatchData(credentials.ConnectedAt, now, freshUntil, data), cancellationToken);
         }
         catch (ServiceUnauthorizedException)
         {
@@ -174,7 +218,8 @@ public sealed class SuuntoWatch(
         return new WatchData(await activity, await workouts, await sleep, await profile);
     }
 
-    private async Task KeepAsync(Account account, KnownWatchData fetched, CancellationToken cancellationToken)
+    /// <returns>The watch data as it was stored.</returns>
+    private async Task<WatchData> KeepAsync(Account account, KnownWatchData fetched, CancellationToken cancellationToken)
     {
         using var _ = await LockStoredAsync(account.Id, cancellationToken);
 
@@ -185,8 +230,9 @@ public sealed class SuuntoWatch(
             throw new ConnectionUnavailableException(Service, ConnectionStatus.Disconnected);
         }
 
-        await WatchHistory.StoreAsync(db, account, fetched.Data, cancellationToken);
-        memory.Keep(account.Id, fetched);
+        var data = await WatchHistory.StoreAsync(db, account, fetched.ConnectedAt, fetched.FetchedAt, fetched.Data, cancellationToken);
+        memory.Keep(account.Id, fetched with { Data = data });
+        return data;
     }
 
     /// <summary>Only for storing, so that disconnecting never waits for Suunto.</summary>

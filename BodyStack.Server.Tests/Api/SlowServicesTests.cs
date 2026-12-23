@@ -4,6 +4,8 @@ using System.Text.Json;
 using BodyStack.Server.Application.Connections;
 using BodyStack.Server.Application.Imports;
 using BodyStack.Server.Domain.Accounts;
+using BodyStack.Server.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -193,16 +195,21 @@ public sealed class SlowServicesTests(ApiFixture fixture) : IDisposable
     }
 
     [Fact]
-    public async Task After_a_restart_the_first_page_starts_the_watch_and_a_stored_day_waits_for_it_without_a_balance()
+    public async Task After_a_restart_everything_is_there_at_once_and_only_newer_data_is_fetched_behind_it()
     {
         TestClient client, other;
+        string yesterday, month, year;
         await using (var api = NewApi())
         {
             client = await api.SignInConnectedAccountAsync();
             other = await api.SignInConnectedAccountAsync();
-            await client.GetUpToDateAsync(Yesterday);
+            yesterday = WithoutUpdates(await client.GetUpToDateAsync(Yesterday));
+            await client.GetUpToDateAsync(Today);
+            month = WithoutUpdates(await client.GetJsonAsync("/api/months/2036-05"));
+            year = WithoutUpdates(await client.GetJsonAsync("/api/year"));
         }
 
+        Assert.Contains("\"state\":\"complete\"", yesterday);
         await using (var api = NewApi())
         {
             client = client.ReconnectTo(api);
@@ -211,17 +218,79 @@ public sealed class SlowServicesTests(ApiFixture fixture) : IDisposable
             await UntilAsync(() => api.FakeServices.CountCalls(Suunto, client.Name) == 4);
             Assert.Equal(0, api.FakeServices.CountCalls(Suunto, other.Name));
 
-            var day = await UntilAsync(client, Yesterday, day => Updates(day, "checking").Count == 1);
-            Assert.Equal(["watch"], Updates(day, "checking"));
-            Assert.Equal(("incomplete", 0), (State(day), day.GetProperty("missing").GetArrayLength()));
-            Assert.Equal(JsonValueKind.Null, day.GetProperty("balance").ValueKind);
-            Assert.Equal(JsonValueKind.Object, day.GetProperty("eaten").ValueKind);
-            Assert.Equal(JsonValueKind.Object, day.GetProperty("sleep").ValueKind); // nights are stored
+            var time = Stopwatch.StartNew();
+            var day = await client.GetJsonAsync(Yesterday);
+            Assert.Contains("watch", Updates(day, "checking"));
+            Assert.Equal(yesterday, WithoutUpdates(day));
+            Assert.Equal(month, WithoutUpdates(await client.GetJsonAsync("/api/months/2036-05")));
+            Assert.Equal(year, WithoutUpdates(await client.GetJsonAsync("/api/year")));
+            Assert.Equal(HttpStatusCode.OK, (await client.Http.GetAsync("/api/checks/nights")).StatusCode);
+            Assert.InRange(time.Elapsed.TotalSeconds, 0, 5);
+
+            // The other account's watch data never shows up here.
+            other = other.ReconnectTo(api);
+            Assert.NotEqual(yesterday, WithoutUpdates(await other.GetJsonAsync(Yesterday)));
 
             api.FakeServices.LetGo(client.Name, Suunto);
             Assert.Equal("complete", State(await client.GetUpToDateAsync(Yesterday)));
             Assert.Equal(4, api.FakeServices.CountCalls(Suunto, client.Name));
         }
+    }
+
+    [Fact]
+    public async Task Stored_watch_data_goes_with_the_connection_and_does_not_outlive_a_new_one()
+    {
+        TestClient client;
+        await using (var api = NewApi())
+        {
+            client = await api.SignInConnectedAccountAsync();
+            await client.GetUpToDateAsync(Yesterday);
+            Assert.Equal(1, await CountStoredAsync(api, client));
+
+            // Another person's watch could be behind the new connection.
+            _clock.SetTo("2036-05-13 12:10:00 +02:00");
+            await client.ConnectSuuntoAsync();
+        }
+
+        await using (var api = NewApi())
+        {
+            client = client.ReconnectTo(api);
+            api.FakeServices.Hold(client.Name, Suunto);
+            Assert.Equal(JsonValueKind.Null, (await client.GetJsonAsync(Yesterday)).GetProperty("burned").ValueKind);
+            api.FakeServices.LetGo(client.Name, Suunto);
+            Assert.Equal("complete", State(await client.GetUpToDateAsync(Yesterday)));
+
+            await client.SendAsync(HttpMethod.Delete, "/api/connections/suunto");
+            Assert.Equal(0, await CountStoredAsync(api, client));
+            Assert.Equal(["watch"], (await client.GetUpToDateAsync(Yesterday)).GetProperty("missing").EnumerateArray().Select(side => side.GetString()));
+        }
+
+        static async Task<int> CountStoredAsync(BodyStackApi api, TestClient client)
+        {
+            using var scope = api.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var exports = await db.WatchExports.CountAsync(export => export.AccountId == client.AccountId);
+            Assert.Equal(exports, await db.WatchMonths.CountAsync(month => month.AccountId == client.AccountId));
+            return exports;
+        }
+    }
+
+    [Fact]
+    public async Task What_the_watch_sent_stays_when_its_connection_expires_and_later_days_miss_it()
+    {
+        await using var api = NewApi();
+        var client = await api.SignInConnectedAccountAsync();
+        var before = await client.GetUpToDateAsync(Yesterday);
+        api.FakeServices.Reject(client.Name);
+        _clock.SetTo("2036-05-15 12:00:00 +02:00");
+
+        await client.GetUpToDateAsync(Yesterday);
+        var day = await client.GetUpToDateAsync(Yesterday);
+        Assert.Equal(["watch"], Updates(day, "expired"));
+        Assert.Equal(before.GetProperty("balance").GetInt32(), day.GetProperty("balance").GetInt32());
+
+        var later = await client.GetUpToDateAsync("/api/days/2036-05-14");
+        Assert.Equal(["watch"], later.GetProperty("missing").EnumerateArray().Select(side => side.GetString()));
     }
 
     [Fact]
@@ -285,6 +354,9 @@ public sealed class SlowServicesTests(ApiFixture fixture) : IDisposable
         api.FakeServices.LetGo(client.Name, Fitatu);
         api.FakeServices.LetGo(client.Name, Suunto);
     }
+
+    private static string WithoutUpdates(JsonElement page)
+        => string.Join(',', page.EnumerateObject().Where(property => property.Name != "updates").Select(property => $"\"{property.Name}\":{property.Value.GetRawText()}"));
 
     private static DateTimeOffset At(string local) => Domain.WatchDataBuilder.At(local);
 

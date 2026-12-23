@@ -18,14 +18,14 @@ public sealed class DayEndpointTests(ApiFixture fixture)
         var day = await client.GetUpToDateAsync("/api/days/2025-05-12");
 
         Assert.Equal(
-            ["date", "state", "missing", "asOf", "eaten", "burned", "sleep", "recentNights", "balance", "updates"],
+            ["date", "state", "missing", "asOf", "eaten", "burned", "sleep", "recentNights", "balance", "updates", "standIn"],
             Names(day));
         Assert.Equal("2025-05-12", day.GetProperty("date").GetString());
         Assert.Equal("complete", day.GetProperty("state").GetString());
         Assert.Equal(JsonValueKind.Null, day.GetProperty("asOf").ValueKind);
 
         var eaten = day.GetProperty("eaten");
-        Assert.Equal(["kcal", "protein", "fat", "carbohydrate", "fiber", "sugars", "salt", "meals"], Names(eaten));
+        Assert.Equal(["kcal", "protein", "fat", "carbohydrate", "fiber", "sugars", "salt", "meals", "source"], Names(eaten));
         Assert.Equal(["key", "name", "kcal", "items"], Names(eaten.GetProperty("meals")[0]));
         Assert.Equal(["name", "kcal"], Names(eaten.GetProperty("meals")[0].GetProperty("items")[0]));
 
@@ -54,7 +54,7 @@ public sealed class DayEndpointTests(ApiFixture fixture)
         Assert.Equal(["kind", "minutes"], Names(sleep.GetProperty("parts")[0]));
         Assert.Equal(["start", "end", "isNap"], Names(sleep.GetProperty("sessions")[0]));
         Assert.Equal(7, day.GetProperty("recentNights").GetArrayLength());
-        Assert.Equal(["date", "seconds"], Names(day.GetProperty("recentNights")[0]));
+        Assert.Equal(["date", "seconds", "isFromIntervals"], Names(day.GetProperty("recentNights")[0]));
         Assert.Equal(["checking", "failed", "expired"], Names(day.GetProperty("updates")));
     }
 
@@ -73,7 +73,7 @@ public sealed class DayEndpointTests(ApiFixture fixture)
         Assert.Equal(["month", "days", "averages", "updates"], Names(month));
         Assert.Equal(31, month.GetProperty("days").GetArrayLength());
         var inMonth = month.GetProperty("days")[11];
-        Assert.Equal(["date", "state", "missing", "pending", "eaten", "burned", "balance", "runningBalance"], Names(inMonth));
+        Assert.Equal(["date", "state", "missing", "pending", "eaten", "eatenSource", "burned", "balance", "runningBalance"], Names(inMonth));
         Assert.Equal("complete", inMonth.GetProperty("state").GetString());
         Assert.False(inMonth.GetProperty("pending").GetBoolean());
 
