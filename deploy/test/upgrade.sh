@@ -8,7 +8,9 @@ own_data() {
   database "SELECT \"Id\", \"Email\", \"PasswordHash\" FROM \"Accounts\" WHERE \"Email\" = '$email'"
   local id
   id=$(database "SELECT \"Id\" FROM \"Accounts\" WHERE \"Email\" = '$email'")
-  database "SELECT c::text FROM \"Connections\" c WHERE \"AccountId\" = '$id' ORDER BY 1"
+  # The columns that both releases know.
+  database "SELECT (\"Service\", \"ExternalUserId\", \"ProtectedToken\", \"ProtectedRefreshToken\", \"ConnectedAt\", \"ExpiredAt\")::text
+    FROM \"Connections\" WHERE \"AccountId\" = '$id' ORDER BY 1"
   database "SELECT e::text FROM \"EatenDays\" e WHERE \"AccountId\" = '$id' ORDER BY 1"
 }
 
@@ -54,6 +56,8 @@ expect "a day" "$(site "https://$HOST/api/days/2025-05-10")" '"eaten":{"kcal":50
 expect "the demo covers a year" "$([[ $(demo_days) -gt 365 ]] && echo yes)" yes
 expect "saving a weight" "$(change PUT weights/2025-05-10 --json '{"kg":71.4}')" 204
 expect "reading it" "$(site "https://$HOST/api/weights?from=2025-05-01&to=2025-05-31")" '"kg":71.4'
+expect "previewing a file with weights" "$(change POST weights/import/preview -H 'Content-Type: text/csv' --data-binary '2025-05-11;71.2')" 200
+expect "the watch against the weight, without a watch" "$(change GET checks/watch)" 409
 expect "fetching the whole history" "$(change POST history-import)" 202
 expect "it runs" "$(site "https://$HOST/api/history-import")" '"status":"running"'
 expect "stopping it" "$(change POST history-import/stop)" 204

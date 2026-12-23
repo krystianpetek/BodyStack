@@ -1,5 +1,4 @@
 using BodyStack.Server.Application.Connections;
-using BodyStack.Server.Application.Weights;
 using BodyStack.Server.Domain.Days;
 using BodyStack.Server.Infrastructure.Persistence;
 using BodyStack.Server.Integrations.Demo;
@@ -49,7 +48,7 @@ public sealed class DemoData(IServiceScopeFactory scopes, TimeProvider clock) : 
         using var scope = scopes.CreateScope();
         var account = await scope.ServiceProvider.GetRequiredService<DemoAccount>().GetAsync(cancellationToken);
         var fitatu = scope.ServiceProvider.GetRequiredService<FitatuMeals>();
-        var weights = scope.ServiceProvider.GetRequiredService<WeightStore>();
+        var intervals = scope.ServiceProvider.GetRequiredService<IntervalsWeights>();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
         var story = new DemoStory(account.GetTimeZone(), clock);
@@ -66,10 +65,7 @@ public sealed class DemoData(IServiceScopeFactory scopes, TimeProvider clock) : 
         var from = last?.Date.AddDays(-DemoGaps.ShownAfterDays) ?? story.FirstDay;
         var to = new YearMonth(story.Today.Year, story.Today.Month).LastDay;
         await fitatu.FetchDaysAsync(account, from, to, cancellationToken);
-        await weights.SetAsync(
-            account.Id,
-            story.GetWeights().Where(weight => weight.Key >= from).ToDictionary(),
-            cancellationToken);
+        await intervals.FetchForDemoAsync(account, from, cancellationToken);
 
         return new Update(story.Today, story.GetNextChange());
     }

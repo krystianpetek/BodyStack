@@ -63,7 +63,12 @@ describe('ConnectionsPage', () => {
     history: HistoryImport = historyImports.none,
   ) {
     const historyHandlers = { onStart: vi.fn(), onStop: vi.fn() }
-    const handlers = { onConnectFitatu: vi.fn(), onConnectSuunto: vi.fn(), onDisconnect: vi.fn() }
+    const handlers = {
+      onConnectFitatu: vi.fn(),
+      onConnectSuunto: vi.fn(),
+      onConnectIntervals: vi.fn(),
+      onDisconnect: vi.fn(),
+    }
     renderUi(
       <ConnectionsPage
         connections={{
@@ -99,6 +104,16 @@ describe('ConnectionsPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Połącz Suunto ponownie' }))
 
     expect(onConnectSuunto).toHaveBeenCalledWith({ token: 'made-up-token' })
+  })
+
+  it('says what it reads from intervals.icu before asking for the key', () => {
+    const { onConnectIntervals } = renderConnections('connected', 'connected')
+
+    expect(screen.getByText(/odczytuje i zapisuje u siebie tylko datę i wagę/)).toBeInTheDocument()
+    type('Klucz API intervals.icu', 'made-up-key')
+    fireEvent.click(screen.getByRole('button', { name: 'Połącz intervals.icu' }))
+
+    expect(onConnectIntervals).toHaveBeenCalledWith({ apiKey: 'made-up-key' })
   })
 
   it('disconnects a connected service and hides its form', () => {

@@ -5,7 +5,8 @@ import { problemOf } from '../api/client'
 import { paths } from './paths'
 import { useFetchAccount } from './queries'
 
-export function useOpenDemo() {
+/** @param returnTo The page to show in the demo, when the visitor came for a certain one. */
+export function useOpenDemo(returnTo: string = paths.days) {
   const navigate = useNavigate()
   const fetchAccount = useFetchAccount()
   const { mutate, isPending, error } = useMutation({
@@ -16,7 +17,7 @@ export function useOpenDemo() {
       await openDemo()
       await fetchAccount()
     },
-    onSuccess: () => navigate(paths.days),
+    onSuccess: () => navigate(returnTo),
   })
 
   return {

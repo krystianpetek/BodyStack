@@ -10,7 +10,8 @@ public sealed record ConnectionCredentials(
     string? ExternalUserId,
     string Token,
     string? RefreshToken,
-    DateTimeOffset ConnectedAt);
+    DateTimeOffset ConnectedAt,
+    DateTimeOffset? FetchedAt);
 
 /// <summary>Stores each account's connections, with the tokens encrypted.</summary>
 public sealed class ConnectionStore(AppDbContext db, ConnectionTokenProtector protector, TimeProvider clock)
@@ -52,6 +53,7 @@ public sealed class ConnectionStore(AppDbContext db, ConnectionTokenProtector pr
         connection.ExternalUserId = externalUserId;
         connection.ConnectedAt = clock.GetUtcNow();
         connection.ExpiredAt = null;
+        connection.FetchedAt = null;
         SetTokens(connection, token, refreshToken);
 
         await db.SaveChangesAsync(cancellationToken);
@@ -74,6 +76,19 @@ public sealed class ConnectionStore(AppDbContext db, ConnectionTokenProtector pr
             .Where(c => c.AccountId == accountId && c.Service == service && c.ConnectedAt == connectedAt)
             .ExecuteUpdateAsync(set => set.SetProperty(c => c.ExpiredAt, clock.GetUtcNow()), cancellationToken);
     }
+
+    /// <summary>Remembers that data from the service has just been stored.</summary>
+    public async Task SetFetchedAsync(Guid accountId, ConnectionService service, CancellationToken cancellationToken)
+        => await db.Connections
+            .Where(c => c.AccountId == accountId && c.Service == service)
+            .ExecuteUpdateAsync(set => set.SetProperty(c => c.FetchedAt, clock.GetUtcNow()), cancellationToken);
+
+    /// <summary>When data from the service was last stored. Null when it never was, or there is no connection.</summary>
+    public Task<DateTimeOffset?> GetFetchedAtAsync(Guid accountId, ConnectionService service, CancellationToken cancellationToken)
+        => db.Connections
+            .Where(c => c.AccountId == accountId && c.Service == service)
+            .Select(c => c.FetchedAt)
+            .SingleOrDefaultAsync(cancellationToken);
 
     public async Task RemoveAsync(Guid accountId, ConnectionService service, CancellationToken cancellationToken)
     {
@@ -109,6 +124,6 @@ public sealed class ConnectionStore(AppDbContext db, ConnectionTokenProtector pr
 
         return token is null
             ? null
-            : new ConnectionCredentials(connection.ExternalUserId, token, refreshToken, connection.ConnectedAt);
+            : new ConnectionCredentials(connection.ExternalUserId, token, refreshToken, connection.ConnectedAt, connection.FetchedAt);
     }
 }

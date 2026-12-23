@@ -4,6 +4,9 @@ public enum ConnectionService
 {
     Fitatu,
     Suunto,
+
+    /// <summary>intervals.icu, which only the weight is read from.</summary>
+    Intervals,
 }
 
 public enum ConnectionStatus
@@ -26,6 +29,9 @@ public sealed class Connection
     public string? ProtectedRefreshToken { get; set; }
 
     public DateTimeOffset ConnectedAt { get; set; }
+
+    /// <summary>When data was last stored from the service. Kept only for services that are asked now and then.</summary>
+    public DateTimeOffset? FetchedAt { get; set; }
 
     /// <summary>Set when the service rejected the tokens. The person has to connect again.</summary>
     public DateTimeOffset? ExpiredAt { get; set; }

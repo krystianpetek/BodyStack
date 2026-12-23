@@ -18,6 +18,8 @@ The same day can be read as a sentence, in English or Polish:
 
 - **Counts every calorie once.** The watch reports a workout both on its own and as part of the whole day's movement. BodyStack removes the overlap.
 - **Explains its numbers.** Every main number of a day opens the steps that lead to it, down to the rule in the code and the test that guards it.
+- **Answers questions about nights.** "Does a deficit over 500 kcal change HRV at night?" gets a yes with its size and likely range, no visible difference, or too few nights. It never claims that one thing causes the other.
+- **Judges the watch.** What the watch says was burned is compared with what food and weight imply, and the uncertainty is always shown.
 - **Keeps gaps visible.** A day without meals or watch data gets no balance and stays out of the averages.
 - **Recalculates a month live.** The work runs in the background, and its progress appears as each day is done.
 - **Fetches the whole history.** One button goes back to the first day the services have, slowly and in the background. It can be stopped, and it survives a restart.
@@ -36,7 +38,7 @@ BodyStack.Server/
   Api/             endpoints
   Application/     use cases
   Domain/          calculations, without any framework
-  Integrations/    Fitatu and Suunto clients, and the made-up ones for the demo
+  Integrations/    Fitatu, Suunto and intervals.icu clients, and the made-up ones for the demo
   Infrastructure/  database, encryption, background work
 bodystack.client/src/
   api/             requests, live updates and the shapes they carry
@@ -47,12 +49,13 @@ deploy/            the release package for the server, and its test
 
 Totals and balances are worked out on the server. The client only shows them.
 
-The demo runs the same code as real accounts, down to the parsers and the database. Only the answers of Fitatu and Suunto are made up (`BodyStack.Server/Integrations/Demo`). It covers the current month and the twelve before it, and visitors can recalculate a month but change nothing.
+The demo runs the same code as real accounts, down to the parsers and the database. Only the answers of Fitatu, Suunto and intervals.icu are made up (`BodyStack.Server/Integrations/Demo`). It covers the current month and the twelve before it, and visitors can recalculate a month but change nothing.
 
 More to read:
 
 - [Glossary](GLOSSARY.md): the words used in the code
-- [Decisions](docs/adr): [why the demo has a backend](docs/adr/0001-demo-runs-through-the-backend.md), [why it is an ordinary account](docs/adr/0002-the-demo-is-an-ordinary-account.md), [where the encryption keys live](docs/adr/0003-data-protection-keys-live-outside-the-database.md), [what workout calories include](docs/adr/0004-workout-calories-include-resting-energy.md), [what is kept from the watch](docs/adr/0005-nights-and-workouts-are-kept-without-routes.md)
+- [Decisions](docs/adr): [why the demo has a backend](docs/adr/0001-demo-runs-through-the-backend.md), [why it is an ordinary account](docs/adr/0002-the-demo-is-an-ordinary-account.md), [where the encryption keys live](docs/adr/0003-data-protection-keys-live-outside-the-database.md), [what workout calories include](docs/adr/0004-workout-calories-include-resting-energy.md), [what is kept from the watch](docs/adr/0005-nights-and-workouts-are-kept-without-routes.md), [where the weight comes from](docs/adr/0006-weight-comes-from-intervals-icu.md)
+- [Checks](docs/CHECKS.md): how questions about nights are answered and the watch is judged, with the assumptions and sources
 - [Errors](BodyStack.Server/docs/EXCEPTIONS.md) and [live updates](docs/SIGNALR-ISOLATION.md)
 
 ## Run it
@@ -84,6 +87,8 @@ Connecting a real Fitatu account also needs an API secret that is not in this re
 ```bash
 dotnet user-secrets set "Fitatu:ApiSecret" "<secret>" --project BodyStack.Server
 ```
+
+Weight can come from [intervals.icu](https://intervals.icu), with the personal API key from its settings, or be entered by hand or read from a CSV file.
 
 While `npm run dev` is running in `bodystack.client`, `/preview.html` shows every state of the interface with made-up data.
 
@@ -128,13 +133,17 @@ Everything except `/api/health`, signing in and opening the demo needs a signed-
 | --- | --- |
 | `GET /api/account`, `POST /api/account/sign-in`, `POST /api/account/sign-out` | The account and signing in |
 | `POST /api/demo` | Opens the demo |
-| `GET /api/connections`, `PUT` and `DELETE /api/connections/{fitatu\|suunto}` | The account's connections |
+| `GET /api/connections`, `PUT` and `DELETE /api/connections/{fitatu\|suunto\|intervals}` | The account's connections |
+| `POST /api/connections/intervals/refresh` | Fetches the latest weights from intervals.icu |
 | `GET /api/history-import`, `POST /api/history-import`, `POST /api/history-import/stop` | The import of the whole history: its progress, starting or resuming it, and stopping it |
 | `GET /api/days/{date}` | One day: eaten, burned, sleep and balance, with the steps that lead to each |
 | `GET /api/months/{month}` | A month day by day, with averages |
 | `POST /api/months/{month}/recalculate` | Fetches the month's meals again, with progress on `/hubs/months` |
-| `GET /api/weights?from=&to=`, `PUT` and `DELETE /api/weights/{date}` | Weights by day, in kg |
+| `GET /api/weights?from=&to=`, `PUT` and `DELETE /api/weights/{date}` | Weights by day, in kg, with where each comes from |
+| `POST /api/weights/import/preview` | What a CSV file with weights holds. Stores nothing |
 | `POST /api/weights/import` | Weights from a CSV file with a date and a weight in every line. Answers how many were read, and which lines were not |
+| `GET /api/checks/nights?cause=&effect=` | Whether nights after such a day differ from the others, with the nights compared |
+| `GET /api/checks/watch?weeks=` | The watch against food and weight over 3, 8, 12 or 16 weeks |
 | `GET /api/days/{date}/export.csv`, `GET /api/months/{month}/export.csv` | Meals as CSV |
 | `GET /api/tracking/export`, `GET /api/tracking/export-weekly` | Daily and weekly summary, as JSON or with `?format=csv` |
 
@@ -154,4 +163,4 @@ A request over a limit gets the status 429 and a `Retry-After` header. An IPv6 a
 | Live connections from one address | 50 |
 | Recalculations in the demo | One at a time and 6 in 5 minutes for a visitor, 3 at a time and 30 in 5 minutes for an address |
 
-BodyStack is not affiliated with Fitatu or Suunto.
+BodyStack is not affiliated with Fitatu, Suunto or intervals.icu.

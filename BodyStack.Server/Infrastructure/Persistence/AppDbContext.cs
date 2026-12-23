@@ -73,9 +73,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
 
         modelBuilder.Entity<WeightRecord>(weight =>
         {
-            weight.HasKey(x => new { x.AccountId, x.Date });
+            weight.HasKey(x => new { x.AccountId, x.Date, x.Source });
             weight.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
             weight.Property(x => x.Kilograms).HasPrecision(5, 2);
+            weight.Property(x => x.Source).HasConversion<string>().HasMaxLength(16);
         });
 
         modelBuilder.Entity<HistoryImport>(import =>

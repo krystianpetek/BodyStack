@@ -12,7 +12,7 @@ Expected failures are subclasses of `DomainException` (in `Domain/Exceptions`), 
 | 400 | `invalid_csrf_token` | The `X-XSRF-TOKEN` header is missing or out of date |
 | 400 | `invalid_request` | The request itself is wrong |
 | 400 | `weights_unreadable` | No line of the file has a date and a weight |
-| 401 | | Nobody is signed in. Never used for problems with Fitatu or Suunto |
+| 401 | | Nobody is signed in. Never used for problems with a connected service |
 | 403 | `demo_read_only` | Visitors of the demo cannot change this |
 | 409 | `connection_missing` | The account is not connected to `service` |
 | 409 | `connection_expired` | `service` no longer accepts the account's tokens; connect again |
@@ -20,6 +20,7 @@ Expected failures are subclasses of `DomainException` (in `Domain/Exceptions`), 
 | 413 | `invalid_request` | The request is larger than 64 KB, or a file with weights than 256 KB |
 | 429 | `too_many_requests` | This address asked for too much in a short time |
 | 429 | `too_many_attempts` | Too many sign-in attempts. Says nothing about whether the account exists |
+| 429 | `service_busy` | intervals.icu asked the app to wait |
 | 429 | `exports_busy` | Too many exports are waiting already |
 | 429 | `recalculation_running` | Demo: this visitor's previous recalculation is still running |
 | 429 | `recalculation_limit` | Demo: this visitor started too many recalculations in a short time |

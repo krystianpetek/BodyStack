@@ -9,7 +9,11 @@ namespace BodyStack.Server.Tests.Api;
 /// </summary>
 public sealed class ApiFixture : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:16-alpine").Build();
+    // Every test database keeps connections of its own for a while, and together they are more than the usual 100.
+    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:16-alpine")
+        .WithCommand("-c", "max_connections=500")
+        .Build();
+
     private readonly DirectoryInfo _keys = Directory.CreateTempSubdirectory("bodystack-test-keys");
 
     /// <summary>One app shared by the tests that do not need to restart it.</summary>

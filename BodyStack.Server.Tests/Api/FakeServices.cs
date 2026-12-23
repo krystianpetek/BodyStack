@@ -5,6 +5,7 @@ using BodyStack.Server.Domain.Exceptions;
 using BodyStack.Server.Domain.Meals;
 using BodyStack.Server.Domain.Watch;
 using BodyStack.Server.Integrations.Fitatu;
+using BodyStack.Server.Integrations.Intervals;
 using BodyStack.Server.Integrations.Suunto;
 
 namespace BodyStack.Server.Tests.Api;
@@ -30,8 +31,22 @@ public sealed class FakeServices : IServiceClientFactory
     /// <summary>The only day the watch recorded anything.</summary>
     public DateOnly WatchDay { get; init; } = new(2025, 5, 12);
 
+    /// <summary>Whether there is a night after <see cref="WatchDay"/> as well.</summary>
+    public bool HasSecondNight { get; init; }
+
     /// <summary>The first day on which a person entered meals. Left out, they always did.</summary>
     public ConcurrentDictionary<string, DateOnly> FirstMeals { get; } = new();
+
+    /// <summary>Weights in intervals.icu by the name of the person. Left out, they have one, on <see cref="WatchDay"/>.</summary>
+    public ConcurrentDictionary<string, Dictionary<DateOnly, decimal>> Weights { get; } = new();
+
+    /// <summary>Every range of weights somebody was asked for, in order.</summary>
+    public ConcurrentQueue<(string Name, DateOnly From, DateOnly To)> AskedWeights { get; } = [];
+
+    /// <summary>People whom intervals.icu asks to wait, and for how long.</summary>
+    public ConcurrentDictionary<string, TimeSpan> Waits { get; } = new();
+
+    public static decimal WeightOf(string name) => 50 + (EnergyOf(name) / 100m);
 
     public void Reject(string token) => _rejected[token] = true;
 
@@ -44,6 +59,8 @@ public sealed class FakeServices : IServiceClientFactory
     public IFitatuClient CreateFitatuClient(Account account) => new Fitatu(this, account.Id);
 
     public ISuuntoClient CreateSuuntoClient(Account account) => new Suunto(this, account.Id);
+
+    public IIntervalsClient CreateIntervalsClient(Account account) => new Intervals(this, account.Id);
 
     /// <returns>The name of the person the token belongs to.</returns>
     private string Check(ConnectionService service, Guid accountId, string token)
@@ -88,6 +105,24 @@ public sealed class FakeServices : IServiceClientFactory
         }
     }
 
+    private sealed class Intervals(FakeServices services, Guid accountId) : IIntervalsClient
+    {
+        public async Task<IReadOnlyDictionary<DateOnly, decimal>> GetWeightsAsync(
+            string apiKey, DateOnly from, DateOnly to, CancellationToken cancellationToken)
+        {
+            await Task.Yield();
+            var name = services.Check(ConnectionService.Intervals, accountId, apiKey);
+            services.AskedWeights.Enqueue((name, from, to));
+            if (services.Waits.TryGetValue(name, out var wait))
+            {
+                throw new LimitReachedException("service_busy", wait);
+            }
+
+            var weights = services.Weights.GetValueOrDefault(name) ?? new() { [services.WatchDay] = WeightOf(name) };
+            return weights.Where(w => w.Key >= from && w.Key <= to).ToDictionary();
+        }
+    }
+
     private sealed class Suunto(FakeServices services, Guid accountId) : ISuuntoClient
     {
         private DateTimeOffset Morning => new(services.WatchDay.ToDateTime(new TimeOnly(6, 0)), TimeSpan.Zero);
@@ -110,7 +145,8 @@ public sealed class FakeServices : IServiceClientFactory
         {
             await Task.Yield();
             var name = services.Check(ConnectionService.Suunto, accountId, token);
-            return [new SleepSession(Morning.AddHours(-9), TimeSpan.FromSeconds(20000 + EnergyOf(name)), IsNap: false)];
+            var night = new SleepSession(Morning.AddHours(-9), TimeSpan.FromSeconds(20000 + EnergyOf(name)), IsNap: false);
+            return services.HasSecondNight ? [night, night with { Start = night.Start.AddDays(1) }] : [night];
         }
 
         public async Task<BodyProfile> GetProfileAsync(string token, CancellationToken cancellationToken)

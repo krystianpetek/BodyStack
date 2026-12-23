@@ -11,6 +11,8 @@ public sealed class SeparationTests(ApiFixture fixture)
     /// <summary>Every endpoint that answers with an account's data.</summary>
     private static readonly string[] Reads =
     [
+        CheckNights,
+        CheckWatch,
         "/api/connections/",
         "/api/days/{date}",
         "/api/days/{date}/export.csv",
@@ -24,6 +26,11 @@ public sealed class SeparationTests(ApiFixture fixture)
 
     /// <summary>Says nothing personal until an import runs, so <see cref="HistoryImportTests"/> covers it.</summary>
     private const string HistoryImport = "/api/history-import/";
+
+    /// <summary>These ask about the last weeks and months, so <see cref="CheckTests"/> covers them.</summary>
+    private const string CheckNights = "/api/checks/nights";
+
+    private const string CheckWatch = "/api/checks/watch";
 
     private const string Range = "?from=2025-05-12&to=2025-05-12";
 
@@ -49,7 +56,7 @@ public sealed class SeparationTests(ApiFixture fixture)
         await alice.SendAsync(HttpMethod.Put, "/api/weights/2025-05-12", new { kg = 61.5 });
         await bob.SendAsync(HttpMethod.Put, "/api/weights/2025-05-12", new { kg = 82.5 });
 
-        foreach (var pattern in Reads.Except(["/api/connections/", HistoryImport]))
+        foreach (var pattern in Reads.Except(["/api/connections/", HistoryImport, CheckNights, CheckWatch]))
         {
             // Twice each and interleaved, so an answer cached for one account would show up for the other.
             var url = ApiEndpoint.FillIn(pattern) + (pattern.Contains('{') ? "" : Range);
