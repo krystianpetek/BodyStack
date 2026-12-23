@@ -63,6 +63,18 @@ describe('QuestionPage', () => {
   })
 })
 
+describe('what a “yes” is worth', () => {
+  it.each([
+    ['pl', /około 5%, gdy takie dni są rozrzucone.*długimi okresami.*około 15%.*wygląda na większy, niż jest/],
+    ['en', /about 5% when such days are spread.*long phases.*about 15%.*looks larger than it really is/],
+  ] as const)('is said without promising too much: %s', (language, text) => {
+    const check = nightChecks.lowerHrv
+    renderUi(<QuestionPage question={check} check={{ status: 'ready', data: check }} onAsk={vi.fn()} />, language)
+
+    expect(screen.getByText(text)).toBeInTheDocument()
+  })
+})
+
 describe('WatchPage', () => {
   function open(check: WatchCheck) {
     renderUi(
