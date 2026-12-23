@@ -78,6 +78,7 @@ expect "the watch against the weight, without a watch" "$(change GET checks/watc
 expect "a year" "$(site "https://$HOST/api/year?year=2025")" '"eaten":500'
 expect "adding a race" "$(change POST races --json '{"name":"Bieg","date":"2099-05-10","distanceMeters":10000,"ascentMeters":120}')" 200
 expect "planning it from the new weight or without one" "$(change GET races/plan)" 200
+expect "races from the calendar, without a connection to it" "$(site "https://$HOST/api/races/planned")" '"races":[]'
 expect "fetching the whole history" "$(change POST history-import)" 202
 expect "it runs" "$(site "https://$HOST/api/history-import")" '"status":"running"'
 expect "stopping it" "$(change POST history-import/stop)" 204
