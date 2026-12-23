@@ -67,11 +67,15 @@ public static class CarbohydrateStore
 
     private const double MostUsefulIntake = 10;
 
-    private const double GramsPerMillimole = 0.18016;
+    /// <summary>
+    /// A unit of glycogen. It is glucose without a molecule of water, so it weighs less than glucose (180.16). What is
+    /// used is counted in grams of glycogen as well, see <see cref="CarbohydrateUse.KilocaloriesPerGram"/>.
+    /// </summary>
+    private const double GramsPerMillimole = 0.16214;
     private const double DryShareOfMuscle = 0.23;
 
-    // A liver of 1.8 kg holds 88 g after normal meals, and weighs 2.5 percent of the body.
-    private const double LiverGramsPerKilogram = 0.025 * 88 / 1.8;
+    // Rapoport 2010: after normal meals the liver holds 270 mmol per kilogram, and it weighs 2.5 percent of the body.
+    private const double LiverGramsPerKilogram = 0.025 * 270 * GramsPerMillimole;
 
     /// <summary>
     /// Jones et al. 2026, doi:10.1111/sms.70312: 460.9, 506.1 and 635.5 mmol after 6, 8 and 10 g of carbohydrate per

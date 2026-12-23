@@ -71,6 +71,8 @@ headline "Going back"
 if [[ -n $new_migrations ]]; then
   echo "The new version changed the database: $new_migrations"
   deploy new rollback <<< "nie"
+  expect "the warning names the weights" "$output" "wpisane wagi"
+  expect "and the races" "$output" "biegi z planami"
   expect "without TAK nothing changes" "$(running_version)" "bodystack-app:new healthy"
   deploy new rollback <<< "TAK"
   before=$before_update

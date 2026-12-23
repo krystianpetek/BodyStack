@@ -182,6 +182,8 @@ export const watchPeriods = [3, 8, 12, 16]
 export interface WatchCheck {
   weeks: number
   periods: number[]
+  /** No shorter period gets a result. */
+  reliableWeeks: number
   from: string
   to: string
   answer: 'difference' | 'noDifference' | 'tooUncertain' | 'tooFewWeights' | 'tooFewDays'

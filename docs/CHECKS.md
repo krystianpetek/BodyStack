@@ -32,9 +32,21 @@ A night is left out, and counted on the screen, when it was not recorded, when t
 
 1. **Groups of unequal size and spread.** Welch's comparison does not assume that the groups are alike (Welch 1947), with the Welch–Satterthwaite degrees of freedom.
 2. **Neighbouring nights are alike.** A bad week gives seven low nights, but not seven separate facts. The variance therefore includes how nights up to 7 days apart move together (Newey and West 1987, with Bartlett weights). Days are counted in the calendar, so a missing night stays a gap (Datta and Du 2012). The margin is never smaller than it would be for unrelated nights.
-3. **Many questions.** There are 20, and with 95% confidence each, about one would answer "yes" by chance. Each is therefore held to 99.75%, so that all 20 together have about a 5% chance of even one false "yes" (Bonferroni).
+3. **Many questions.** There are 20, and with 95% confidence each, about one would answer "yes" by chance. Each is therefore held to 99.75%, so that all 20 together have about a 5% chance of even one false "yes" (Bonferroni). That holds when the days in question are spread over the year.
 
-A test draws 2,000 made-up years without any relation, once with unrelated nights and once with nights that take over much of the one before. Where 5% false answers are promised, it accepts from 2% to 8.5%. The 5% is therefore approximate.
+**When such days come in long phases, the chance is higher.** A diet of four weeks is only a few separate facts, however many nights it has, and looking 7 days around each night does not see that. In simulations without any real effect, at least one of the 20 answers was a false "yes" in:
+
+| How the days in question fall | Years with a false "yes" |
+| --- | --- |
+| Scattered over the year | 3 to 4% |
+| In rows of a few days, each night related to the one before | 7 to 10% |
+| Four-week phases of a diet, and values that drift over weeks | up to about 15% |
+
+Almost all of the last row comes from the questions about a deficit. Looking further around each night is no way out: it helped long phases only a little, and made short rows worse. So a "yes" about something done in long phases deserves more doubt than one about scattered days.
+
+**A small effect looks larger than it is.** It gets a "yes" only in the years when chance happened to make it large. In simulations, small effects that got a "yes" were shown about 1.7 times too large on average. The likely range still held the true size.
+
+A test draws 2,000 made-up years without any relation, once with unrelated nights and once with nights that take over much of the one before. Where 5% false answers are promised, it accepts from 2% to 8.5%. The 5% is therefore approximate. Another test repeats the diet phases, and checks that the share of false answers stays near what is written here.
 
 ### What it cannot tell
 
@@ -62,11 +74,17 @@ It is the 95% range, and it adds up:
 - the **energy in a kilogram**
 - **days without data**, which could have been different from the others: their share of the scatter of the watch, besides leaving fewer days of food
 
-An uncertainty over 5 percentage points says nothing useful about a watch, so there is no result then. There is none either with fewer than two weights a week, when the weights span less than two thirds of the period, or when fewer than half the days are complete.
+An uncertainty over 5 percentage points says nothing useful about a watch, so there is no result then.
+
+**Only 12 weeks or more are reliable, and shorter periods get no result.** Over 8 weeks the uncertainty is rarely that small, and when it is, it was often underestimated by luck. In simulated people whose data varied much from day to day, the range of the 8-week results that would have been shown held the true error of the watch in only about 84% of cases, instead of 95%. From 12 weeks it did in at least 97% of cases, also with a fifth of the days missing. A test repeats this. The shorter periods stay on the screen for their chart.
+
+There is no result either with fewer than two weights a week, when the weights span less than two thirds of the period, or when fewer than half the days are complete.
 
 ### What it cannot tell
 
-Food that is never entered looks exactly like a watch that shows too much. So does water leaving the body, above all in a short period. The screen says so next to every result.
+Food that is never entered looks exactly like a watch that shows too much. So does water leaving the body, above all in a short period. **Days that were not logged count as average days.** If more was eaten on them, the watch looks as if it shows too much. This cannot be worked out from the data: when one day in five was missing, and each of those had 500 kcal more, simulations called a perfect watch wrong in about a quarter of cases, even over 16 weeks.
+
+The screen says both next to every result.
 
 The correction moves one line in one chart. No other number in the app is ever corrected with it.
 

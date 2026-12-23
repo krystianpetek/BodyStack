@@ -32,8 +32,12 @@ public sealed record EnergyFit(FitKind Kind, int Runs, double Scale, double PerK
 public sealed record PaceFit(
     FitKind Kind, int Runs, double SecondsPerKilometer, double SecondsPerMeterOfAscent, IReadOnlyList<(double Kilometers, double Seconds)> EquivalentRuns)
 {
-    /// <summary>Riegel 1981: time grows with distance to this power, because nobody keeps the pace of a short run on a long one.</summary>
-    private const double Fatigue = 1.06;
+    /// <summary>Riegel 1977: time grows with distance to this power, because nobody keeps the pace of a short run on a long one.</summary>
+    /// <remarks>It comes from world records, and is right for the best runners.</remarks>
+    private const double SmallFatigue = 1.06;
+
+    /// <summary>Blythe and Király 2016: the median of ordinary British runners, who slow down more.</summary>
+    private const double UsualFatigue = 1.12;
 
     private const double ShortestComparedKilometers = 5;
 
@@ -42,18 +46,19 @@ public sealed record PaceFit(
     public FinishTime? Suggest(RaceRoute route)
     {
         var race = ToFlat(route.DistanceMeters / 1000, route.AscentMeters);
-        var times = EquivalentRuns
-            .Where(run => run.Kilometers >= ShortestComparedKilometers)
-            .Select(run => run.Seconds * Math.Pow(race / run.Kilometers, Fatigue))
-            .ToList();
-        if (times.Count < Runner.FewestRuns)
+        var runs = EquivalentRuns.Where(run => run.Kilometers >= ShortestComparedKilometers).ToList();
+        if (runs.Count < Runner.FewestRuns)
         {
             return null;
         }
 
-        // Between the best tenth of the runs and an ordinary one: a race is run harder than most training.
-        var (fast, slow) = (times.Quantile(0.1), times.Quantile(0.5));
+        // Between the best tenth of the runs and an ordinary one: a race is run harder than most training. Nobody knows
+        // how quickly this person tires, so each end takes the exponent that moves it further out.
+        var fast = runs.Select(run => run.Seconds * Math.Min(Longer(run, SmallFatigue), Longer(run, UsualFatigue))).Quantile(0.1);
+        var slow = runs.Select(run => run.Seconds * Math.Max(Longer(run, SmallFatigue), Longer(run, UsualFatigue))).Quantile(0.5);
         return new FinishTime((int)fast, (int)((fast + slow) / 2), (int)slow);
+
+        double Longer((double Kilometers, double Seconds) run, double fatigue) => Math.Pow(race / run.Kilometers, fatigue);
     }
 
     public double ToFlat(double kilometers, double ascentMeters)

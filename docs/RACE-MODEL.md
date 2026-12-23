@@ -16,7 +16,8 @@ The race plan estimates how much carbohydrate a runner has along a route, and wh
 6. **The store at the start** is the glycogen in the leg muscles and the liver:
    - Muscle glycogen after 6, 8 and 10 g of carbohydrate per kg a day was 461, 506 and 636 mmol per kg of dry muscle [5]. BodyStack uses the straight line through them, never below 209, the level after emptying the muscles and eating little carbohydrate [6].
    - 23% of muscle is dry [6], and leg muscle is 21.4% of body mass [7].
-   - The liver is 2.5% of body mass and holds 88 g in 1.8 kg [7].
+   - The liver is 2.5% of body mass and holds 270 mmol per kg [7].
+   - A mmol of glycogen is **0.16214 g**. Glycogen is a chain of glucose, and each link loses a molecule of water, so it weighs less than the 0.18016 g of free glucose. The energy in step 5, 4.15 kcal/g, is that of glycogen too: 162.14 g × 4.15 kcal is 673 kcal, about what a mole of glucose gives when burned (670 kcal). With the weight of glucose it would be 748 kcal, and every plan would start with 11% more fuel than there is. Rapoport's own 88 g in a liver of 1.8 kg are grams of glucose, which is 79 g of glycogen.
 7. **Gels** are spread evenly over the distance. The body uses at most 1 g a minute from them [8], and the rest waits.
 
 The store counts as **low** when less than a tenth of it is left. This limit is BodyStack's own choice, not a published one.
@@ -28,13 +29,22 @@ Runs of at least 3 km from the last year are used.
 | | With enough runs | With fewer |
 | --- | --- | --- |
 | Energy | From 8 runs that differ enough in ascent: kcal per kilometre and per metre of ascent, by least squares. From 5: the published energy, moved up or down by the median of the runs | The published energy |
-| Finish time | From 5 runs of at least 5 km. Each is turned into flat distance and scaled to the race with Riegel's formula, time × (distance ratio)^1.06 [9]. The suggestion goes from the best tenth of them to the median | No suggestion |
+| Finish time | From 5 runs of at least 5 km. Each is turned into flat distance and scaled to the race with Riegel's formula, time × (distance ratio)^k. The suggestion goes from the best tenth of them with k = 1.06 [9] to the median with k = 1.12 [14] | No suggestion |
 | What ascent costs in time | From 8 runs that differ enough in ascent, by least squares. From 5: 1 m up takes as long as 8 m on the flat for men and 10 m for women [10] | |
 | Aerobic capacity | From 5 runs with a heart rate: share of heart rate reserve and of oxygen reserve go together [11], with a maximum heart rate of 208 − 0.7 × age [12] or higher if measured | A median for age and sex [13] |
 
 Runs "differ enough" when the error of the ascent's coefficient is at most 30% of it. The screen says which of these was used and for how many runs.
 
 The carbohydrate on the first plan is the average of the last four weeks, with at least 7 days of meals. Otherwise it is 5 g per kg.
+
+### How quickly a runner tires
+
+Nobody knows a person's own k, so the suggestion covers both values. When the race is shorter than the run, they change places, so that the range always gets wider.
+
+- **1.06** is the exponent of Riegel's formula from 1977 [9]. It was derived from world records [14], so it is the best case. Riegel's paper of 1981 gives values from about 1.05 to 1.08, depending on age and sex [15].
+- **1.12** is the median of individual exponents of British runners from amateurs to the elite, 90% of whom are between 1.10 and 1.15 [14]. Their races went from 100 m to the marathon, so it need not be exact for long races alone.
+
+According to its abstract, a survey of 2,303 recreational runners [16] found Riegel's formula right up to the half marathon, and at least 10 minutes too fast for half of them in the marathon.
 
 ## The range
 
@@ -56,6 +66,7 @@ So the real value should be inside the range about two times out of three, if th
 - Below 6 g of carbohydrate per kg, the line for glycogen goes beyond what was measured.
 - Glycogen is taken to follow what was eaten on the one day before. The studies had two days.
 - Breakfast is taken to have 1 g of carbohydrate per kg.
+- A gram in a gel counts like a gram of glycogen. That fits maltodextrin, which most gels are made of. A gram of pure sugar gives up to a tenth less.
 - Only running on a firm surface is modelled. Mud, snow, heat, height above the sea, poles and stops are not.
 - When age or sex is not known, 40 years and the middle between men and women are used.
 
@@ -73,8 +84,13 @@ A GPX file is read as it arrives and is never stored. Its positions are only use
 6. Areta JL, Hopkins WG. Skeletal muscle glycogen content at rest and during endurance exercise in humans: a meta-analysis. *Sports Med* 2018. [doi:10.1007/s40279-018-0941-1](https://doi.org/10.1007/s40279-018-0941-1)
 7. Rapoport BI. Metabolic factors limiting performance in marathon runners. *PLoS Comput Biol* 2010;6(10):e1000960. [doi:10.1371/journal.pcbi.1000960](https://doi.org/10.1371/journal.pcbi.1000960)
 8. Jeukendrup A. A step towards personalized sports nutrition: carbohydrate intake during exercise. *Sports Med* 2014. [PMC4008807](https://pmc.ncbi.nlm.nih.gov/articles/PMC4008807/)
-9. Riegel PS. Athletic records and human endurance. *American Scientist* 1981.
+9. Riegel PS. Time predicting. *Runner's World*, August 1977. **Not read in the original.** The formula, its exponent and where it comes from are as described in [14].
 10. Scarf P. Route choice in mountain navigation, Naismith's rule, and the equivalence of distance and climb. *J Sports Sci* 2007. [doi:10.1080/02640410600874906](https://doi.org/10.1080/02640410600874906)
 11. Swain DP et al. Relationship between % heart rate reserve and % VO2 reserve in treadmill exercise. *Med Sci Sports Exerc* 1998. [doi:10.1097/00005768-199802000-00022](https://doi.org/10.1097/00005768-199802000-00022)
 12. Tanaka H et al. Age-predicted maximal heart rate revisited. *J Am Coll Cardiol* 2001. [doi:10.1016/S0735-1097(00)01054-8](https://doi.org/10.1016/S0735-1097(00)01054-8)
 13. Kaminsky LA et al. Reference standards for cardiorespiratory fitness measured with cardiopulmonary exercise testing. *Mayo Clin Proc* 2015. [doi:10.1016/j.mayocp.2015.07.026](https://doi.org/10.1016/j.mayocp.2015.07.026)
+14. Blythe DAJ, Király FJ. Prediction and quantification of individual athletic performance of runners. *PLoS ONE* 2016. [doi:10.1371/journal.pone.0157257](https://doi.org/10.1371/journal.pone.0157257). Read as the preprint [arXiv:1505.01147v2](https://arxiv.org/abs/1505.01147v2), finding IV.iii.
+15. Riegel PS. Athletic records and human endurance. *American Scientist* 1981;69(3):285–290. **Not read in the original.** The values are as cited by Mulligan M, Adam G, Emig T, [arXiv:1807.10595](https://arxiv.org/abs/1807.10595), and in [14].
+16. Vickers AJ, Vertosick EA. An empirical study of race times in recreational endurance runners. *BMC Sports Sci Med Rehabil* 2016. [doi:10.1186/s13102-016-0052-y](https://doi.org/10.1186/s13102-016-0052-y). **Only the abstract was read.**
+
+[5], [6], [10], [11], [12] and [13] were not read in full either, only their abstracts, or their values as quoted by others. Two values could not be confirmed in the original: that 23% of muscle is dry [6], and the exact polynomial of Minetti [1], though a test checks it against that paper's measured costs.

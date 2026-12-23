@@ -10,7 +10,7 @@ public enum WatchAnswer
     /// <summary>What the watch shows fits the weight, within the uncertainty.</summary>
     NoDifference,
 
-    /// <summary>The uncertainty is too large to say anything useful.</summary>
+    /// <summary>The uncertainty is too large to say anything useful, or the period is too short to know how large it is.</summary>
     TooUncertain,
 
     TooFewWeights,
@@ -71,6 +71,12 @@ public sealed record WatchCheck(
     /// <summary>A result less exact than this says nothing useful about a watch.</summary>
     public const double MaxMargin = 0.05;
 
+    /// <summary>
+    /// Over a shorter period, the margin gets small enough mostly when it was underestimated by luck. The result would
+    /// then be wrong much more often than it says, so there is none. A test shows this with made-up people.
+    /// </summary>
+    public const int ReliableWeeks = 12;
+
     private const double Confidence = 0.95;
 
     /// <summary>On average, somebody who weighs themselves less often leaves too little to draw a line through.</summary>
@@ -110,7 +116,7 @@ public sealed record WatchCheck(
             return result with { Answer = WatchAnswer.TooUncertain };
         }
 
-        var answer = estimate.ExcessMargin > MaxMargin ? WatchAnswer.TooUncertain
+        var answer = weeks < ReliableWeeks || estimate.ExcessMargin > MaxMargin ? WatchAnswer.TooUncertain
             : Math.Abs(estimate.Excess) > estimate.ExcessMargin ? WatchAnswer.Difference
             : WatchAnswer.NoDifference;
         double? correction = answer == WatchAnswer.Difference ? 1 / (1 + estimate.Excess) : null;

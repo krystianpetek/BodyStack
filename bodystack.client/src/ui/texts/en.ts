@@ -373,7 +373,7 @@ export const en: Texts = {
     neighbours:
       'Nights next to each other are alike, so two in a row say less than two far apart. The range takes that into account, which is why it can be wide.',
     manyQuestions:
-      'There are {{questions}} questions to choose from. With that many tries something could turn up by chance, so a “yes” only appears when the difference is very clear. The chance of even one false “yes” across all the questions together is about 5%.',
+      'There are {{questions}} questions to choose from. With that many tries something could turn up by chance, so a “yes” only appears when the difference is very clear. The chance of even one false “yes” across all the questions together is about 5% when such days are spread over the year. When they come in long phases, such as weeks on a diet, it can reach about 15%. A small effect that does turn up usually looks larger than it really is.',
     definitions: {
       deficit: 'The deficit is that of the complete day before the night: burned minus eaten.',
       lateWorkout: 'What counts is when the workout ended, on the clock where it took place.',
@@ -405,7 +405,7 @@ export const en: Texts = {
     correct: 'Correct the watch line',
     correctHelp: 'The correction only changes the line in this chart. Numbers from the watch stay as they are on other screens.',
     sameSignal:
-      'Inaccurate entries in Fitatu and changes in body water give the same result. They cannot be told apart, so the difference need not be the fault of the watch.',
+      'Inaccurate entries in Fitatu and changes in body water give the same result. They cannot be told apart, so the difference need not be the fault of the watch. Days you did not log count as average days. If you ate more on them, the watch looks as if it shows too much.',
     chart: 'Weight and the line by the watch',
     summary: 'Weight trend: from {{start}} to {{end}}.',
     summaryWatch: 'By the watch, the weight would have reached {{end}}.',
@@ -422,7 +422,7 @@ export const en: Texts = {
     howTitle: 'Where this result comes from',
     how: 'A kilogram of weight is about 7,700 kcal. So food and the change in weight tell how much energy the body used. BodyStack compares that with the watch’s average over {{days}} complete days out of {{all}}.',
     uncertainty:
-      'The uncertainty covers swings in weight, differences in food from day to day, days without data, and the fact that a kilogram does not always hold the same energy.',
+      'The uncertainty covers swings in weight, differences in food from day to day, days without data, and the fact that a kilogram does not always hold the same energy. It can only be trusted over 12 weeks or more, so shorter periods get no result.',
   },
   weights: {
     title: 'Your weight',
@@ -634,6 +634,10 @@ export const en: Texts = {
     weights_unreadable: {
       title: 'There are no weights in this file',
       help: 'No line has both a date and a weight from 20 to 400 kg. Check that this is the right CSV file.',
+    },
+    weights_other_unit: {
+      title: 'The weights in this file are not in kilograms',
+      help: 'The file mentions another unit, such as pounds. Convert the weights to kilograms, and name the column “Weight (kg)”.',
     },
     file_too_large: {
       title: 'This file is too large',

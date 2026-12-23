@@ -149,9 +149,9 @@ Everything except `/api/health`, signing in and opening the demo needs a signed-
 | `POST /api/months/{month}/recalculate` | Fetches the month's meals again, with progress on `/hubs/months` |
 | `GET /api/weights?from=&to=`, `PUT` and `DELETE /api/weights/{date}` | Weights by day, in kg, with where each comes from |
 | `POST /api/weights/import/preview` | What a CSV file with weights holds. Stores nothing |
-| `POST /api/weights/import` | Weights from a CSV file with a date and a weight in every line. Answers how many were read, and which lines were not |
+| `POST /api/weights/import` | Weights from a CSV file with a date and a weight in every line. Answers how many were read, and which lines were not. A file in another unit than kilograms is refused |
 | `GET /api/checks/nights?cause=&effect=` | Whether nights after such a day differ from the others, with the nights compared |
-| `GET /api/checks/watch?weeks=` | The watch against food and weight over 3, 8, 12 or 16 weeks |
+| `GET /api/checks/watch?weeks=` | The watch against food and weight over 3, 8, 12 or 16 weeks. Only 12 weeks or more get a result |
 | `GET /api/days/{date}/export.csv`, `GET /api/months/{month}/export.csv` | Meals as CSV |
 | `GET /api/tracking/export`, `GET /api/tracking/export-weekly` | Daily and weekly summary, as JSON or with `?format=csv` |
 
@@ -167,6 +167,7 @@ A request over a limit gets the status 429 and a `Retry-After` header. An IPv6 a
 | Sign-in attempts from one address | 10 a minute, and 10 in 15 minutes for the same email |
 | Sign-in attempts for one email | Every address has 3 in 15 minutes of its own. After those, all addresses share 30. Wrong passwords from elsewhere never lock the account |
 | Exports running at once | 4 for an account, 2 of them from one address. Up to 8 more wait |
+| Checks and race plans being worked out at once | 4 for an account, 2 of them from one address. Up to 100 more wait for an address, and 2,000 for an account. In the demo, answers to checks stay in memory until its data changes |
 | Days in a tracking export | 366. In the demo, only the months it covers |
 | Races | 30 for an account |
 | Live connections from one address | 50 |

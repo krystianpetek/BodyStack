@@ -256,6 +256,48 @@ public sealed class HistoryImportTests(ApiFixture fixture) : IDisposable
     }
 
     [Fact]
+    public async Task A_failing_import_does_not_hold_up_the_others()
+    {
+        // One failure would keep a worker with a pause of its own busy for longer than the test waits.
+        await using var api = NewApi(pauseAfterFailure: TimeSpan.FromMinutes(10));
+        var alice = await api.SignInConnectedAccountAsync();
+        var bob = await api.SignInConnectedAccountAsync();
+        api.FakeServices.TakeDown(alice.Name);
+        api.FakeServices.FirstMeals[bob.Name] = new(2036, 6, 1);
+
+        await alice.SendAsync(HttpMethod.Post, Url);
+        await UntilAsync(() => api.FakeServices.UsedTokens.Any(used => used.AccountId == alice.AccountId && used.Token.Contains(alice.Name)));
+        await Task.Delay(300);
+        await bob.SendAsync(HttpMethod.Post, Url);
+
+        Assert.Null((await WaitForAsync(bob, "finished")).Error);
+        Assert.Equal("running", (await ReadAsync(alice)).Status);
+    }
+
+    [Fact]
+    public async Task An_import_whose_meals_the_database_refuses_gives_up_and_lets_the_others_go_on()
+    {
+        await using var api = NewApi(pauseAfterFailure: TimeSpan.FromMilliseconds(100));
+        var alice = await api.SignInConnectedAccountAsync();
+        var bob = await api.SignInConnectedAccountAsync();
+        api.FakeServices.Products[alice.Name] = "Por\0ridge"; // the real client leaves this character out
+        api.FakeServices.FirstMeals[bob.Name] = new(2036, 6, 1);
+
+        await alice.SendAsync(HttpMethod.Post, Url);
+        await bob.SendAsync(HttpMethod.Post, Url);
+
+        Assert.Null((await WaitForAsync(bob, "finished")).Error);
+        Assert.Equal("unexpected", (await WaitForAsync(alice, "failed")).Error);
+        Assert.Equal(5, api.FakeServices.AskedDays.Count(day => day.Name == alice.Name));
+
+        // Started again, it gets all its attempts again.
+        api.FakeServices.Products.Clear();
+        api.FakeServices.FirstMeals[alice.Name] = new(2036, 6, 1);
+        await alice.SendAsync(HttpMethod.Post, Url);
+        Assert.Null((await WaitForAsync(alice, "finished")).Error);
+    }
+
+    [Fact]
     public async Task Nights_and_workouts_are_stored_until_suunto_is_disconnected()
     {
         await using var api = NewApi();
@@ -296,13 +338,13 @@ public sealed class HistoryImportTests(ApiFixture fixture) : IDisposable
         }
     }
 
-    private BodyStackApi NewApi(int pause = 0) => new(_database, _keys.FullName, new TestClock("2036-06-10 12:00:00 +02:00"))
+    private BodyStackApi NewApi(int pause = 0, TimeSpan? pauseAfterFailure = null) => new(_database, _keys.FullName, new TestClock("2036-06-10 12:00:00 +02:00"))
     {
         FakeServices = new FakeServices { WatchDay = new(2036, 5, 12) },
         ConfigureServices = services => services.Configure<HistoryImportOptions>(options =>
         {
             options.PauseBetweenDays = TimeSpan.FromMilliseconds(pause);
-            options.PauseAfterFailure = TimeSpan.FromMilliseconds(5);
+            options.PauseAfterFailure = pauseAfterFailure ?? TimeSpan.FromMilliseconds(5);
         }),
     };
 

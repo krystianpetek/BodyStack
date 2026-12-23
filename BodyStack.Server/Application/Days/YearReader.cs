@@ -1,60 +1,20 @@
-using BodyStack.Server.Application.Connections;
+using BodyStack.Server.Application.Demo;
 using BodyStack.Server.Domain.Accounts;
 using BodyStack.Server.Domain.Days;
 using BodyStack.Server.Domain.Watch;
 using BodyStack.Server.Infrastructure.Persistence;
-using BodyStack.Server.Integrations.Demo;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Caching.Memory;
 
 namespace BodyStack.Server.Application.Days;
 
 /// <summary>Reads a whole year of days for one picture.</summary>
-public sealed class YearReader(DayReader days, AppDbContext db, AccountLocks locks, IMemoryCache cache, TimeProvider clock)
+public sealed class YearReader(DayReader days, AppDbContext db, DemoAnswers demo, TimeProvider clock)
 {
     private const int Months = 12;
 
-    private sealed record CacheKey(Guid AccountId, int? Year);
-
-    private sealed record CacheEntry(DateTimeOffset FreshUntil, YearView View);
-
     /// <param name="year">Left out, it is the current month and the eleven before it.</param>
-    /// <remarks>
-    /// A year takes a few hundred times the work of a day. All visitors of the demo see the same one, so it is put
-    /// together only when the story has changed. Other accounts always get what is stored now.
-    /// </remarks>
-    public async Task<YearView> ReadAsync(Account account, int? year, CancellationToken cancellationToken)
-    {
-        if (!account.IsDemo)
-        {
-            return await CreateAsync(account, year, cancellationToken);
-        }
-
-        var key = new CacheKey(account.Id, year);
-        if (Find(key) is { } ready)
-        {
-            return ready;
-        }
-
-        // The others wait for the first one instead of doing the same work.
-        using var _ = await locks.AcquireAsync(account.Id, "year", cancellationToken);
-        if (Find(key) is { } readyByNow)
-        {
-            return readyByNow;
-        }
-
-        var now = clock.GetUtcNow();
-        var nextMeal = new DemoStory(account.GetTimeZone(), clock).GetNextChange();
-        var nextSample = DemoStory.NextSampleAfter(now);
-        var freshUntil = nextMeal < nextSample ? nextMeal : nextSample;
-
-        var view = await CreateAsync(account, year, cancellationToken);
-        cache.Set(key, new CacheEntry(freshUntil, view), freshUntil - now);
-        return view;
-    }
-
-    private YearView? Find(CacheKey key)
-        => cache.TryGetValue(key, out CacheEntry? entry) && clock.GetUtcNow() < entry!.FreshUntil ? entry.View : null;
+    public Task<YearView> ReadAsync(Account account, int? year, CancellationToken cancellationToken)
+        => demo.GetAsync(account, ("year", year), () => CreateAsync(account, year, cancellationToken), cancellationToken);
 
     private async Task<YearView> CreateAsync(Account account, int? year, CancellationToken cancellationToken)
     {

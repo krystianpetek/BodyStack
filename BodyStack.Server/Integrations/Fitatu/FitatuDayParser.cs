@@ -17,7 +17,7 @@ public static class FitatuDayParser
 
         return dietPlan.EnumerateObject()
             .Where(meal => meal.Value.ValueKind == JsonValueKind.Object)
-            .Select(meal => new Meal(meal.Name, GetString(meal.Value, "mealName") ?? meal.Name, ParseItems(meal.Value)))
+            .Select(meal => new Meal(WithoutNul(meal.Name), GetString(meal.Value, "mealName") ?? WithoutNul(meal.Name), ParseItems(meal.Value)))
             .ToList();
     }
 
@@ -59,5 +59,8 @@ public static class FitatuDayParser
     }
 
     private static string? GetString(JsonElement element, string name)
-        => element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+        => element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? WithoutNul(value.GetString()!) : null;
+
+    /// <summary>PostgreSQL cannot store this character, and it means nothing in a name.</summary>
+    private static string WithoutNul(string text) => text.Replace("\0", "");
 }

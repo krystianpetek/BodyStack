@@ -37,6 +37,9 @@ public sealed class FakeServices : IServiceClientFactory
     /// <summary>The first day on which a person entered meals. Left out, they always did.</summary>
     public ConcurrentDictionary<string, DateOnly> FirstMeals { get; } = new();
 
+    /// <summary>What a person's product is called. Left out, it is porridge.</summary>
+    public ConcurrentDictionary<string, string> Products { get; } = new();
+
     /// <summary>Weights in intervals.icu by the name of the person. Left out, they have one, on <see cref="WatchDay"/>.</summary>
     public ConcurrentDictionary<string, Dictionary<DateOnly, decimal>> Weights { get; } = new();
 
@@ -101,7 +104,7 @@ public sealed class FakeServices : IServiceClientFactory
                 return [];
             }
 
-            return [new Meal("breakfast", $"Breakfast of {name}", [new($"Porridge of {name}", new(EnergyOf(name), 10, 10, 10, 1, 1, 1))])];
+            return [new Meal("breakfast", $"Breakfast of {name}", [new(services.Products.GetValueOrDefault(name) ?? $"Porridge of {name}", new(EnergyOf(name), 10, 10, 10, 1, 1, 1))])];
         }
     }
 

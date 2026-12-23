@@ -19,6 +19,7 @@ public sealed class ApiErrorHandler(IProblemDetailsService problemDetails, ILogg
             MonthExportIncompleteException ex => (StatusCodes.Status409Conflict, ex.ErrorCode),
             ConnectionRejectedException ex => (StatusCodes.Status400BadRequest, ex.ErrorCode),
             WeightsUnreadableException ex => (StatusCodes.Status400BadRequest, ex.ErrorCode),
+            WeightsInOtherUnitException ex => (StatusCodes.Status400BadRequest, ex.ErrorCode),
             GpxRefusedException { ErrorCode: GpxRefusedException.TooLarge } ex => (StatusCodes.Status413PayloadTooLarge, ex.ErrorCode),
             GpxRefusedException ex => (StatusCodes.Status400BadRequest, ex.ErrorCode),
             TooManyRacesException ex => (StatusCodes.Status409Conflict, ex.ErrorCode),

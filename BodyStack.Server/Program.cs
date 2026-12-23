@@ -283,6 +283,7 @@ static void AddDemo(WebApplicationBuilder builder)
 {
     builder.Services.AddScoped<DemoAccount>();
     builder.Services.AddSingleton<DemoData>();
+    builder.Services.AddSingleton<DemoAnswers>();
     builder.Services.AddSingleton<DemoRecalculationQueue>();
     builder.Services.AddHostedService<DemoRecalculationWorker>();
     builder.Services.Configure<SecurityStampValidatorOptions>(options =>

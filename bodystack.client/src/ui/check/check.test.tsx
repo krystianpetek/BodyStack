@@ -93,7 +93,10 @@ describe('WatchPage', () => {
   it.each(['tooMuch', 'agrees', 'tooUncertain'] as const)('says what else gives the same signal: %s', name => {
     open(watchChecks[name])
 
-    expect(screen.getByText(/niedokładne wpisy w Fitatu i zmiany ilości wody w ciele/)).toBeInTheDocument()
+    expect(screen.getByText(/niedokładne wpisy w Fitatu i zmiany ilości wody w ciele/)).toHaveTextContent(
+      'Dni bez wpisów liczą się jak przeciętne. Jeśli jesz wtedy więcej, zegarek wygląda, jakby pokazywał za dużo.',
+    )
+    expect(screen.getByText(/dopiero od 12 tygodni/)).toBeInTheDocument()
   })
 
   it('links to every period and marks the current one', () => {
@@ -106,7 +109,7 @@ describe('WatchPage', () => {
       '/check/watch/12',
       '/check/watch/16',
     ])
-    expect(periods.getByRole('link', { current: 'page' })).toHaveTextContent('8')
+    expect(periods.getByRole('link', { current: 'page' })).toHaveTextContent('16')
   })
 })
 
@@ -195,6 +198,29 @@ describe('WeightsSection', () => {
 
     fireEvent.click(preview.getByRole('button', { name: 'Nie zapisuj' }))
     expect(onChooseFile).toHaveBeenCalledWith(null)
+  })
+
+  it.each([
+    [undefined, 'Waga w tym pliku nie jest w kilogramach', /funty.*„Waga \(kg\)”/],
+    ['en', 'The weights in this file are not in kilograms', /pounds.*“Weight \(kg\)”/],
+  ] as const)('explains why a file in pounds was refused (%s)', (language, title, help) => {
+    const file = new File(['made up'], 'waga.csv')
+    renderUi(
+      <WeightsSection
+        weights={{ status: 'ready', data: weights }}
+        today="2026-12-22"
+        isDemo={false}
+        intervals={{ status: 'disconnected', fetchedAt: null }}
+        request={null}
+        chosenFile={{ file, preview: null, problem: { code: 'weights_other_unit' } }}
+        onChange={vi.fn()}
+        onChooseFile={vi.fn()}
+      />,
+      language,
+    )
+
+    expect(screen.getByText(title)).toBeInTheDocument()
+    expect(screen.getByText(help)).toBeInTheDocument()
   })
 
   it('fetches from intervals.icu only when it is connected', () => {

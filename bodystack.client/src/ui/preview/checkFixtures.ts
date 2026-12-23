@@ -133,6 +133,7 @@ function watchCheck({ weeks, watch, body, answer, excessMargin }: WatchShape): W
   return {
     weeks,
     periods: [3, 8, 12, 16],
+    reliableWeeks: 12,
     from,
     to: today,
     answer,
@@ -168,8 +169,10 @@ const noEstimate = {
 export const watchChecks = {
   tooMuch,
   tooLittle: watchCheck({ weeks: 16, watch: 2410, body: 2560, answer: 'difference', excessMargin: 0.031 }),
-  agrees: watchCheck({ weeks: 8, watch: 2560, body: 2515, answer: 'noDifference', excessMargin: 0.044 }),
-  tooUncertain: watchCheck({ weeks: 3, watch: 2650, body: 2577, answer: 'tooUncertain', excessMargin: 0.12 }),
+  agrees: watchCheck({ weeks: 16, watch: 2560, body: 2515, answer: 'noDifference', excessMargin: 0.044 }),
+  tooUncertain: watchCheck({ weeks: 12, watch: 2650, body: 2577, answer: 'tooUncertain', excessMargin: 0.12 }),
+  // The margin looks small enough, but over so few weeks it cannot be trusted.
+  tooShort: watchCheck({ weeks: 8, watch: 2650, body: 2577, answer: 'tooUncertain', excessMargin: 0.046 }),
   tooFewDays: { ...tooMuch, ...noEstimate, answer: 'tooFewDays', completeDays: 31 } satisfies WatchCheck,
   tooFewWeights: {
     ...tooMuch,

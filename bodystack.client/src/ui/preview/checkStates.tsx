@@ -54,6 +54,7 @@ export const checkStates: Record<string, ReactElement> = {
   'watch-too-little': watch(watchChecks.tooLittle),
   'watch-agrees': watch(watchChecks.agrees),
   'watch-too-uncertain': watch(watchChecks.tooUncertain),
+  'watch-too-short': watch(watchChecks.tooShort),
   'watch-too-few-days': watch(watchChecks.tooFewDays),
   'watch-too-few-weights': watch(watchChecks.tooFewWeights, { ...byHand, weights: ready(weights.slice(-9)) }),
   'watch-weights-too-close': watch(watchChecks.weightsTooClose),
@@ -80,6 +81,9 @@ export const checkStates: Record<string, ReactElement> = {
   'watch-file-preview': watch(watchChecks.tooMuch, { chosenFile: { file, preview: weightPreview, problem: null } }),
   'watch-file-unreadable': watch(watchChecks.tooMuch, {
     chosenFile: { file, preview: null, problem: { code: 'weights_unreadable' } },
+  }),
+  'watch-file-other-unit': watch(watchChecks.tooMuch, {
+    chosenFile: { file, preview: null, problem: { code: 'weights_other_unit' } },
   }),
   'watch-intervals-busy': watch(watchChecks.tooMuch, {
     request: {

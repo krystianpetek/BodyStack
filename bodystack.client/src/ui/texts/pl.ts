@@ -372,7 +372,7 @@ export const pl = {
     neighbours:
       'Noce obok siebie są podobne, więc dwie sąsiednie mówią mniej niż dwie odległe. Zakres to uwzględnia i dlatego bywa szeroki.',
     manyQuestions:
-      'Pytań do wyboru jest {{questions}}. Przy tylu próbach coś mogłoby wyjść przypadkiem, więc „tak” pojawia się tylko przy bardzo wyraźnej różnicy. Szansa na choć jedno fałszywe „tak” we wszystkich pytaniach razem to około 5%.',
+      'Pytań do wyboru jest {{questions}}. Przy tylu próbach coś mogłoby wyjść przypadkiem, więc „tak” pojawia się tylko przy bardzo wyraźnej różnicy. Szansa na choć jedno fałszywe „tak” we wszystkich pytaniach razem to około 5%, gdy takie dni są rozrzucone po całym roku. Gdy przychodzą długimi okresami, na przykład podczas kilkutygodniowej diety, może sięgnąć około 15%. Mały efekt, który już się pokaże, zwykle wygląda na większy, niż jest.',
     definitions: {
       deficit: 'Deficyt liczy się z pełnego dnia przed nocą: spalone minus zjedzone.',
       lateWorkout: 'Liczy się godzina zakończenia treningu, w miejscu, w którym trwał.',
@@ -404,7 +404,7 @@ export const pl = {
     correct: 'Popraw linię zegarka',
     correctHelp: 'Poprawka zmienia tylko linię na tym wykresie. Na innych ekranach liczby z zegarka zostają bez zmian.',
     sameSignal:
-      'Taki sam wynik dają niedokładne wpisy w Fitatu i zmiany ilości wody w ciele. Tego nie da się rozróżnić, więc różnica nie musi być winą zegarka.',
+      'Taki sam wynik dają niedokładne wpisy w Fitatu i zmiany ilości wody w ciele. Tego nie da się rozróżnić, więc różnica nie musi być winą zegarka. Dni bez wpisów liczą się jak przeciętne. Jeśli jesz wtedy więcej, zegarek wygląda, jakby pokazywał za dużo.',
     chart: 'Waga i linia według zegarka',
     summary: 'Trend wagi: z {{start}} do {{end}}.',
     summaryWatch: 'Według zegarka waga doszłaby do {{end}}.',
@@ -421,7 +421,7 @@ export const pl = {
     howTitle: 'Skąd ten wynik',
     how: 'Kilogram wagi to około 7700 kcal. Z jedzenia i zmiany wagi wynika więc, ile energii ciało zużyło. BodyStack porównuje to ze średnią z zegarka z {{days}} pełnych dni na {{all}}.',
     uncertainty:
-      'Niepewność obejmuje wahania wagi, różnice w jedzeniu między dniami, dni bez danych i to, że kilogram nie zawsze ma tyle samo energii.',
+      'Niepewność obejmuje wahania wagi, różnice w jedzeniu między dniami, dni bez danych i to, że kilogram nie zawsze ma tyle samo energii. Można na niej polegać dopiero od 12 tygodni, więc krótsze okresy nie dają wyniku.',
   },
   weights: {
     title: 'Twoja waga',
@@ -633,6 +633,10 @@ export const pl = {
     weights_unreadable: {
       title: 'W tym pliku nie ma wagi',
       help: 'Żaden wiersz nie ma i daty, i wagi od 20 do 400 kg. Sprawdź, czy to właściwy plik CSV.',
+    },
+    weights_other_unit: {
+      title: 'Waga w tym pliku nie jest w kilogramach',
+      help: 'W pliku jest inna jednostka, na przykład funty. Przelicz wagę na kilogramy i nazwij kolumnę „Waga (kg)”.',
     },
     file_too_large: {
       title: 'Ten plik jest za duży',

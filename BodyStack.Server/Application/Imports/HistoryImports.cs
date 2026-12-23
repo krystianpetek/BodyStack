@@ -86,14 +86,15 @@ public sealed class HistoryImports(
     }
 }
 
-/// <summary>Wakes the worker up when there is something to import.</summary>
+/// <summary>Wakes the worker up when there is something new to import.</summary>
 public sealed class HistoryImportSignal : IDisposable
 {
     private readonly SemaphoreSlim _raised = new(0);
 
     public void Raise() => _raised.Release();
 
-    public Task WaitAsync(CancellationToken cancellationToken) => _raised.WaitAsync(cancellationToken);
+    /// <param name="longest">Waits at most this long.</param>
+    public Task WaitAsync(TimeSpan longest, CancellationToken cancellationToken) => _raised.WaitAsync(longest, cancellationToken);
 
     public void Dispose() => _raised.Dispose();
 }
@@ -103,7 +104,7 @@ public sealed class HistoryImportOptions
     /// <summary>Pause after each day fetched from Fitatu. The service is not ours, so the import takes its time.</summary>
     public TimeSpan PauseBetweenDays { get; set; } = TimeSpan.FromSeconds(1.5);
 
-    /// <summary>Pause after the first failure. It doubles with each one that follows.</summary>
+    /// <summary>How long an import waits after its first failure. It doubles with each one that follows. Other accounts go on.</summary>
     public TimeSpan PauseAfterFailure { get; set; } = TimeSpan.FromSeconds(30);
 
     /// <summary>After this many failures in a row the import gives up until the person starts it again.</summary>

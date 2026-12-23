@@ -10,6 +10,7 @@ using BodyStack.Server.Realtime;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Npgsql;
 
 namespace BodyStack.Server.Infrastructure.Background;
 
@@ -26,7 +27,11 @@ public sealed class HistoryImportWorker(
     ILogger<HistoryImportWorker> logger) : BackgroundService
 {
     // Only for the time the server runs. After a restart each import gets all its attempts again.
-    private readonly Dictionary<Guid, int> _failures = [];
+    private readonly Dictionary<Guid, Failures> _failures = [];
+
+    /// <param name="Count">In a row.</param>
+    /// <param name="NotBefore">When the import is worth another try.</param>
+    private readonly record struct Failures(int Count, DateTimeOffset NotBefore);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -34,42 +39,41 @@ public sealed class HistoryImportWorker(
         {
             try
             {
-                if (await RunNextAsync(stoppingToken) is { } pause)
-                {
-                    await Task.Delay(pause, stoppingToken);
-                }
-                else
-                {
-                    await signal.WaitAsync(stoppingToken);
-                }
+                await RunNextAsync(stoppingToken);
             }
             catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
             {
-                // Most likely the database. The import is still marked as running, so it goes on later.
+                // Most likely the database is away, which stops every import. They are still marked as running, so they go on later.
                 logger.LogError(ex, "Importing history failed");
                 await Task.Delay(options.Value.PauseAfterFailure, stoppingToken);
             }
         }
     }
 
-    /// <returns>How long to wait before the next step, or null when nothing is left to import.</returns>
-    private async Task<TimeSpan?> RunNextAsync(CancellationToken cancellationToken)
+    /// <summary>Imports one day of the account that waited longest. When there is nothing to do, waits until there is.</summary>
+    private async Task RunNextAsync(CancellationToken cancellationToken)
     {
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
+        // An account that has just failed waits without keeping the others.
+        var now = clock.GetUtcNow();
+        var waiting = _failures.Where(failed => failed.Value.NotBefore > now).Select(failed => failed.Key).ToList();
         var import = await db.HistoryImports.AsNoTracking()
-            .Where(i => i.Status == HistoryImportStatus.Running)
+            .Where(i => i.Status == HistoryImportStatus.Running && !waiting.Contains(i.AccountId))
             .OrderBy(i => i.UpdatedAt)
             .FirstOrDefaultAsync(cancellationToken);
         if (import is null)
         {
-            return null;
+            var untilNext = waiting.Count == 0 ? Timeout.InfiniteTimeSpan : waiting.Min(id => _failures[id].NotBefore) - now;
+            await signal.WaitAsync(untilNext, cancellationToken);
+            return;
         }
 
         var account = await db.Users.AsNoTracking().SingleAsync(a => a.Id == import.AccountId, cancellationToken);
         var reached = import.NextDate;
-        TimeSpan pause;
+        var pause = TimeSpan.Zero;
+        var failed = false;
         try
         {
             var askedFitatu = import.WatchDone
@@ -78,37 +82,51 @@ public sealed class HistoryImportWorker(
             _failures.Remove(account.Id);
             pause = askedFitatu ? options.Value.PauseBetweenDays : TimeSpan.Zero;
         }
-        catch (ServiceUnavailableException ex)
+        catch (Exception ex) when (ex is ServiceUnavailableException || IsRefusedWrite(ex))
         {
-            var failures = _failures[account.Id] = _failures.GetValueOrDefault(account.Id) + 1;
-            logger.LogWarning(ex, "Importing the history of {Date} failed {Count} times in a row", reached, failures);
-            if (failures >= options.Value.MaxFailures)
-            {
-                GiveUp(import, ex.ErrorCode);
-            }
-
-            pause = options.Value.PauseAfterFailure * Math.Pow(2, failures - 1);
+            failed = true;
+            CountFailure(import, ex);
         }
         catch (ConnectionUnavailableException ex)
         {
             GiveUp(import, ex.ErrorCode);
-            pause = TimeSpan.Zero;
         }
         catch (Exception ex) when (ex is not (OperationCanceledException or DbUpdateException or System.Data.Common.DbException))
         {
             logger.LogError(ex, "Importing the history of {Date} failed", reached);
             GiveUp(import, "unexpected");
-            pause = TimeSpan.Zero;
         }
 
         import.UpdatedAt = clock.GetUtcNow();
-        if (await SaveAsync(db, import, reached, cancellationToken) && IsWorthTelling(import, reached, pause))
+        if (await SaveAsync(db, import, reached, cancellationToken) && (pause > TimeSpan.Zero || failed || IsWorthTelling(import, reached)))
         {
             await hub.Clients.User(account.Id.ToString()).HistoryProgress(HistoryImportView.From(import));
         }
 
-        return pause;
+        // Fitatu is one service for all accounts, so this pause is for everybody.
+        await Task.Delay(pause, cancellationToken);
     }
+
+    private void CountFailure(HistoryImport import, Exception ex)
+    {
+        var count = _failures.GetValueOrDefault(import.AccountId).Count + 1;
+        logger.LogWarning(ex, "Importing the history of {Date} failed {Count} times in a row", import.NextDate, count);
+        if (count >= options.Value.MaxFailures)
+        {
+            GiveUp(import, (ex as DomainException)?.ErrorCode ?? "unexpected");
+            return;
+        }
+
+        var pause = options.Value.PauseAfterFailure * Math.Pow(2, count - 1);
+        _failures[import.AccountId] = new Failures(count, clock.GetUtcNow() + pause);
+    }
+
+    /// <summary>
+    /// Whether the database works, but does not take what the import wants to store. Trying again will hardly help, and
+    /// it concerns only this account.
+    /// </summary>
+    private static bool IsRefusedWrite(Exception ex)
+        => (ex as PostgresException ?? ex.InnerException as PostgresException) is { IsTransient: false };
 
     /// <summary>Suunto exports everything at once. Reading it stores the nights and workouts.</summary>
     private static async Task<bool> ImportWatchAsync(
@@ -146,8 +164,10 @@ public sealed class HistoryImportWorker(
         return !isFinal;
     }
 
-    private static void GiveUp(HistoryImport import, string errorCode)
+    private void GiveUp(HistoryImport import, string errorCode)
     {
+        // When the person starts it again, it gets all its attempts again.
+        _failures.Remove(import.AccountId);
         import.Status = HistoryImportStatus.Failed;
         import.ErrorCode = errorCode;
     }
@@ -173,9 +193,8 @@ public sealed class HistoryImportWorker(
                 cancellationToken) == 1;
 
     /// <summary>Days that are stored already go by too fast to look at, so only their months are reported.</summary>
-    private static bool IsWorthTelling(HistoryImport import, DateOnly reached, TimeSpan pause)
-        => pause > TimeSpan.Zero
-            || import.Status != HistoryImportStatus.Running
+    private static bool IsWorthTelling(HistoryImport import, DateOnly reached)
+        => import.Status != HistoryImportStatus.Running
             || import.NextDate == reached
             || import.NextDate.Month != reached.Month;
 }

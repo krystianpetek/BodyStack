@@ -26,6 +26,8 @@ test('judges the watch in the demo, where weights can only be read', async ({ pa
 
   await page.getByRole('link', { name: '3 wks' }).click()
   await expect(page.getByText('This period is too short to judge the watch.')).toBeVisible()
+  await page.getByRole('link', { name: '8 wks' }).click()
+  await expect(page.getByText('It takes at least 12 weeks.')).toBeVisible()
 
   await expect(page.getByText('The weight in the demo is made up and cannot be changed.')).toBeVisible()
   await expect(page.getByLabel('Weight in kg')).toHaveCount(0)
@@ -43,6 +45,14 @@ test('enters, changes and deletes a weight, and reads a file after showing it', 
   await expect(page.getByRole('listitem').filter({ hasText: 'entered by hand' })).toContainText('74.35')
 
   const day = (daysAgo: number) => new Date(Date.now() - daysAgo * 86_400_000).toISOString().slice(0, 10)
+  await page.getByLabel('Choose a CSV file').setInputFiles({
+    name: 'pounds.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(`Date,Weight (lbs)\n${day(12)},165.2\n`),
+  })
+  await expect(page.getByText('The weights in this file are not in kilograms')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Save these weigh-ins' })).toHaveCount(0)
+
   await page.getByLabel('Choose a CSV file').setInputFiles({
     name: 'weights.csv',
     mimeType: 'application/vnd.ms-excel',

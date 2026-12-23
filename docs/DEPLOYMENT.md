@@ -58,7 +58,7 @@ Everything it keeps is in `~/bodystack` on the server: the secrets (readable onl
 The app migrates the database when it starts, and an older version may not understand the result. `deploy.sh` compares the migrations in the database with the list in each package:
 
 - **The older version knows them all.** Only the app changes, and the data stays.
-- **It does not.** The backup from just before the update is restored too. After a failed update this happens by itself. `rollback` first explains that everything saved since the update will disappear, and waits for confirmation. It also backs up the current database.
+- **It does not.** The backup from just before the update is restored too. After a failed update this happens by itself. `rollback` first explains that everything saved since the update will disappear, including weights and races, which cannot be fetched again, and waits for confirmation. It also backs up the current database.
 - **An older package is run as an update.** The script refuses.
 
 A restore goes into a new database that replaces the old one only when it is complete.

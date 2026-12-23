@@ -60,6 +60,74 @@ public sealed class WatchCheckTests
         Assert.All(check.Line, point => Assert.Null(point.ByCorrectedWatch));
     }
 
+    /// <summary>
+    /// Made-up people whose watch is off by 0, 6 or 12%, with food and water that vary much. A result only appears when
+    /// its margin is small, and over 8 weeks that is mostly luck.
+    /// </summary>
+    [Fact]
+    public void Results_hold_the_truth_as_often_as_promised_and_eight_weeks_would_not()
+    {
+        var (shown, right) = Simulate(8, missing: 0, people: 12_000, check => check.Estimate!.ExcessMargin <= WatchCheck.MaxMargin);
+        Assert.True(shown > 50);
+        Assert.True((double)right / shown < 0.92, $"{right} of {shown}");
+        Assert.Equal(0, Simulate(8, missing: 0, people: 500, HasResult).Shown);
+
+        foreach (var (weeks, missing) in new[] { (12, 0.0), (12, 0.2), (16, 0.0), (16, 0.2) })
+        {
+            (shown, right) = Simulate(weeks, missing, people: 3000, HasResult);
+            Assert.True(shown > 150);
+            Assert.True((double)right / shown >= 0.95, $"{weeks} weeks, {missing}: {right} of {shown}");
+        }
+
+        static bool HasResult(WatchCheck check) => check.Answer is WatchAnswer.Difference or WatchAnswer.NoDifference;
+    }
+
+    private static (int Shown, int Right) Simulate(int weeks, double missing, int people, Func<WatchCheck, bool> isShown)
+    {
+        const double body = 2600;
+        var random = new Random(20261223);
+        var (shown, right) = (0, 0);
+        for (var person = 0; person < people; person++)
+        {
+            var error = person % 3 * 0.06;
+            var usualFood = 2300 + (400 * random.NextDouble());
+            var kilocaloriesPerKilogram = WatchCheck.KilocaloriesPerKilogram * (1 + (0.1 * Normal(random)));
+            var (mass, water, appetite) = (75.0, 0.6 * Normal(random), 0.0);
+            var days = new List<EnergyDay>();
+            var weights = new List<Weighing>();
+            for (var date = Today.AddDays(-7 * weeks); date <= Today; date = date.AddDays(1))
+            {
+                if (random.NextDouble() < 0.85)
+                {
+                    weights.Add(new(date, mass + water + (0.1 * Normal(random))));
+                }
+
+                var burned = body + (250 * Normal(random));
+                appetite = (0.2 * appetite) + (Math.Sqrt(0.96) * Normal(random));
+                var eaten = usualFood + (450 * appetite);
+                if (random.NextDouble() >= missing)
+                {
+                    days.Add(new(date, (int)eaten, (int)(burned * (1 + error))));
+                }
+
+                mass += (eaten - burned) / kilocaloriesPerKilogram;
+                water = (0.6 * water) + (0.8 * 0.6 * Normal(random));
+            }
+
+            var check = Run(weeks, days, weights);
+            if (check.Estimate is { } estimate && isShown(check))
+            {
+                shown++;
+                right += Math.Abs(estimate.Excess - error) <= estimate.ExcessMargin ? 1 : 0;
+            }
+        }
+
+        return (shown, right);
+    }
+
+    private static double Normal(Random random)
+        => Math.Sqrt(-2 * Math.Log(1 - random.NextDouble())) * Math.Cos(Math.Tau * random.NextDouble());
+
     [Fact]
     public void Too_little_data_gives_no_estimate_at_all()
     {

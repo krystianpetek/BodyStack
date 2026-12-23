@@ -62,9 +62,34 @@ public class RaceModelTests
     [Fact]
     public void A_typical_runner_stores_as_much_as_in_the_literature()
     {
-        // Rapoport 2010: 110 mmol per kilogram of wet muscle, which is 478 of dry, gives 310 g in 45 percent * 0.5 * 70 kg
-        // of leg muscle. The liver of 1.8 kg adds 88 g, so one of 1.75 kg adds 85.6 g.
-        Assert.Equal(310 + 85.6, CarbohydrateStore.Grams(70, 478, 0.225), 3.0);
+        // Rapoport 2010: 110 mmol per kilogram of wet muscle, which is 478 of dry, in 45 percent * 0.5 * 70 kg of leg
+        // muscle, and 270 mmol per kilogram in a liver of 1.75 kg. The paper turns them into 310 and 85.6 g of glucose.
+        // The same units weigh a tenth less as glycogen.
+        const double glycogenPerGlucose = 162.14 / 180.16;
+        Assert.Equal((310 + 85.6) * glycogenPerGlucose, CarbohydrateStore.Grams(70, 478, 0.225), 3.0);
+    }
+
+    [Fact]
+    public void The_store_and_what_is_used_are_grams_of_the_same_thing()
+    {
+        // Burning a mole of glucose units gives about 670 kcal (2,803 kJ), whether they were stored as glycogen or not.
+        // So the energy of what the store calls a mole must not be more.
+        const double muscleKilograms = 70 * 0.2 * 0.23;
+        var gramsPerMole = (CarbohydrateStore.Grams(70, 1000, 0.2) - CarbohydrateStore.Grams(70, 0, 0.2)) / muscleKilograms;
+
+        Assert.InRange(gramsPerMole * CarbohydrateUse.KilocaloriesPerGram, 660, 680);
+    }
+
+    [Theory]
+    [InlineData(6, 327)] // 70 * (0.025 * 270 + 0.23 * 0.214 * (446.9 or 534.2)) * 0.16214
+    [InlineData(8, 375)]
+    public void A_race_starts_with_the_store_worked_out_by_hand(double carbohydratePerKilogram, double start)
+    {
+        var plan = new RacePlan(12_600, (int)(carbohydratePerKilogram * 70), 0, 25);
+
+        var estimate = RaceEstimate.Create(RaceRoute.FromTotals(42_195, 0)!, Average, plan, 1.2);
+
+        Assert.Equal(start, estimate.Start.Value, 1.0);
     }
 
     [Fact]
@@ -85,7 +110,7 @@ public class RaceModelTests
         var hard = Create(new RacePlan(3 * 3600, 200, 0, 25));
 
         Assert.NotNull(hard.RunsLowAt);
-        Assert.True(Create(new RacePlan(3 * 3600, 500, 0, 25)).Finish.Value > hard.Finish.Value);
+        Assert.True((Create(new RacePlan(3 * 3600, 500, 0, 25)).RunsLowAt?.Meters ?? 30_000) > hard.RunsLowAt!.Meters);
         Assert.True((Create(new RacePlan(3 * 3600, 200, 4, 25)).RunsLowAt?.Meters ?? 30_000) > hard.RunsLowAt!.Meters);
         Assert.True(Create(new RacePlan(4 * 3600, 200, 0, 25)).CarbohydrateUsed < hard.CarbohydrateUsed);
 
@@ -169,10 +194,21 @@ public class RaceModelTests
 
         var time = Runner.From(72, runs, null, 35, true).Pace!.Suggest(RaceRoute.FromTotals(20_000, 0)!)!;
 
-        // Twice as far takes 2 to the power of 1.06 as long.
-        Assert.Equal(3600 * 2.0849, time.Slow, 0.5 + 3);
+        // Twice as far takes 2 to the power of 1.06 as long for the best runners, and of 1.12 for ordinary ones.
+        Assert.Equal(3600 * 2.1735, time.Slow, 0.5 + 3);
         Assert.Equal(3000 * 2.0849, time.Fast, 0.5 + 3);
         Assert.Equal((time.Fast + time.Slow) / 2, time.Likely, 1.0);
+    }
+
+    [Fact]
+    public void A_race_shorter_than_the_runs_has_a_range_as_well()
+    {
+        var runs = Enumerable.Repeat(0, 6).Select(_ => Run(10, 0, 72, 0, seconds: 3600)).ToList();
+
+        var time = Runner.From(72, runs, null, 35, true).Pace!.Suggest(RaceRoute.FromTotals(5_000, 0)!)!;
+
+        Assert.Equal(3600 / 2.1735, time.Fast, 3.0);
+        Assert.Equal(3600 / 2.0849, time.Slow, 3.0);
     }
 
     [Fact]

@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.WebSockets;
 using System.Text.Json;
 using BodyStack.Server.Api;
+using BodyStack.Server.Application.Demo;
 using BodyStack.Server.Application.Limits;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -131,7 +132,7 @@ public sealed class ProtectionTests(ApiFixture fixture) : IDisposable
         var account = await api.SignInConnectedAccountAsync();
         var limits = api.Services.GetRequiredService<ExportLimits>();
         var places = new List<IDisposable>();
-        for (var i = 0; i < ExportLimits.MaxRunningPerAccount; i++)
+        for (var i = 0; i < RunningLimits.MaxRunningPerAccount; i++)
         {
             places.Add(await limits.WaitAsync(account.AccountId.ToString(), $"address {i}", default));
         }
@@ -146,6 +147,38 @@ public sealed class ProtectionTests(ApiFixture fixture) : IDisposable
             places[0].Dispose();
             await answer.WaitAsync(TimeSpan.FromSeconds(10));
             places[0] = await limits.WaitAsync(account.AccountId.ToString(), "address 0", default);
+        }
+    }
+
+    /// <summary>Each reads up to a year, so without a limit a flood of them would use up the memory.</summary>
+    [Fact]
+    public async Task Checks_and_race_plans_wait_while_too_many_are_running()
+    {
+        await using var api = new BodyStackApi(fixture.NewDatabase(), _keys.FullName);
+        var limits = api.Services.GetRequiredService<AnswerLimits>();
+        foreach (var client in new[] { await api.SignInConnectedAccountAsync(), await api.OpenDemoAsync() })
+        {
+            var id = client.AccountId != default ? client.AccountId : await FindDemoAsync(api);
+            foreach (var url in new[] { "/api/checks/nights", "/api/checks/watch", "/api/races/plan" })
+            {
+                var places = new List<IDisposable>();
+                for (var i = 0; i < RunningLimits.MaxRunningPerAccount; i++)
+                {
+                    places.Add(await limits.WaitAsync(id.ToString(), $"address {i}", default));
+                }
+
+                var answer = client.Http.GetAsync(url);
+                await Assert.ThrowsAsync<TimeoutException>(() => answer.WaitAsync(TimeSpan.FromMilliseconds(700)));
+
+                places.ForEach(place => place.Dispose());
+                Assert.Equal(HttpStatusCode.OK, (await answer.WaitAsync(TimeSpan.FromSeconds(10))).StatusCode);
+            }
+        }
+
+        static async Task<Guid> FindDemoAsync(BodyStackApi api)
+        {
+            using var scope = api.Services.CreateScope();
+            return (await scope.ServiceProvider.GetRequiredService<DemoAccount>().GetAsync(default)).Id;
         }
     }
 

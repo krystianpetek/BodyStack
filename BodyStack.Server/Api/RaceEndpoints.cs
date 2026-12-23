@@ -45,7 +45,7 @@ public static class RaceEndpoints
             }
 
             return await planner.PlanAsync(account, race, tried, cancellationToken);
-        });
+        }).LimitAnswers();
 
         // Reads the profile out of a file and keeps nothing. The body is read here and not by the framework, so that the
         // demo is refused before anything is read.

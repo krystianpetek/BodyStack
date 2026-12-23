@@ -1,5 +1,6 @@
 using BodyStack.Server.Application.Connections;
 using BodyStack.Server.Application.Days;
+using BodyStack.Server.Application.Demo;
 using BodyStack.Server.Application.Weights;
 using BodyStack.Server.Domain.Accounts;
 using BodyStack.Server.Domain.Checks;
@@ -15,13 +16,22 @@ public sealed class CheckReader(
     WatchHistory history,
     WeightStore weights,
     ConnectionStore connections,
+    DemoAnswers demo,
     TimeProvider clock)
 {
     /// <summary>A year holds every season once. Older nights say less about the person of today.</summary>
     private const int NightDays = 365;
 
     /// <exception cref="ConnectionUnavailableException">A connection the question depends on is missing or expired.</exception>
-    public async Task<NightCheck> CompareNightsAsync(Account account, NightQuestion question, CancellationToken cancellationToken)
+    public Task<NightCheck> CompareNightsAsync(Account account, NightQuestion question, CancellationToken cancellationToken)
+        => demo.GetAsync(account, question, () => ReadNightsAsync(account, question, cancellationToken), cancellationToken);
+
+    /// <param name="weeks">One of <see cref="WatchCheck.Periods"/>.</param>
+    /// <inheritdoc cref="CompareNightsAsync" path="/exception"/>
+    public Task<WatchCheck> CheckWatchAsync(Account account, int weeks, CancellationToken cancellationToken)
+        => demo.GetAsync(account, ("watch", weeks), () => ReadWatchAsync(account, weeks, cancellationToken), cancellationToken);
+
+    private async Task<NightCheck> ReadNightsAsync(Account account, NightQuestion question, CancellationToken cancellationToken)
     {
         await RequireConnectionsAsync(account, question.NeedsMeals, cancellationToken);
 
@@ -33,8 +43,7 @@ public sealed class CheckReader(
         return NightCheck.Run(question, new NightHistory(range, sleep, workouts), from, today);
     }
 
-    /// <inheritdoc cref="CompareNightsAsync" path="/exception"/>
-    public async Task<WatchCheck> CheckWatchAsync(Account account, int weeks, CancellationToken cancellationToken)
+    private async Task<WatchCheck> ReadWatchAsync(Account account, int weeks, CancellationToken cancellationToken)
     {
         await RequireConnectionsAsync(account, needsMeals: true, cancellationToken);
 

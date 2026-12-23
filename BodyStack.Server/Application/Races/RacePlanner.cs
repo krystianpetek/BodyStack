@@ -1,4 +1,5 @@
 using BodyStack.Server.Application.Connections;
+using BodyStack.Server.Application.Demo;
 using BodyStack.Server.Application.Weights;
 using BodyStack.Server.Domain.Accounts;
 using BodyStack.Server.Domain.Days;
@@ -13,7 +14,13 @@ public sealed record TriedPlan(int? Seconds, int? CarbohydrateDayBefore, int? Ge
 
 /// <summary>Brings a race together with what is known about the person, and works out how far the fuel lasts.</summary>
 public sealed class RacePlanner(
-    RaceStore races, WatchHistory history, SuuntoWatch suunto, WeightStore weights, FitatuMeals fitatu, TimeProvider clock)
+    RaceStore races,
+    WatchHistory history,
+    SuuntoWatch suunto,
+    WeightStore weights,
+    FitatuMeals fitatu,
+    DemoAnswers demo,
+    TimeProvider clock)
 {
     private const int RunDays = 365;
     private const int NightDays = 90;
@@ -31,6 +38,11 @@ public sealed class RacePlanner(
     private const int StepSeconds = 300;
     private const int StepGrams = 25;
 
+    /// <summary>What is known about the person, whatever the race and the plan are.</summary>
+    /// <param name="Runner">With a made-up body mass when <paramref name="IsWeightKnown"/> is false.</param>
+    /// <param name="WeighedOn">Null when the body mass is not from a weigh-in.</param>
+    private sealed record Person(Runner Runner, bool IsWeightKnown, DateOnly? WeighedOn, (double Carbohydrate, double Fat)? UsualFood);
+
     /// <param name="raceId">Left out, it is the next race, or the last one when all are over.</param>
     /// <returns>Null when the account has no race yet.</returns>
     /// <exception cref="RaceNotFoundException">The account has no race with this id.</exception>
@@ -46,6 +58,13 @@ public sealed class RacePlanner(
             return null;
         }
 
+        // The same for every move of a slider.
+        var person = await demo.GetAsync(account, "runner", () => ReadPersonAsync(account, today, cancellationToken), cancellationToken);
+        return Plan(race, tried, person);
+    }
+
+    private async Task<Person> ReadPersonAsync(Account account, DateOnly today, CancellationToken cancellationToken)
+    {
         var profile = (await TryGetWatchAsync(account, cancellationToken))?.Profile;
         var workouts = await history.GetWorkoutsAsync(account, today.AddDays(-RunDays), today, cancellationToken);
         var nights = await history.GetSleepAsync(account, today.AddDays(-NightDays), today, cancellationToken);
@@ -61,7 +80,12 @@ public sealed class RacePlanner(
             restingHeartRate.Count > 0 ? restingHeartRate[restingHeartRate.Count / 2] : null,
             profile?.GetAge(today),
             profile?.Gender switch { "MALE" => true, "FEMALE" => false, _ => null });
+        return new Person(runner, kilograms is not null, weight?.Date, usual);
+    }
 
+    private static RacePlanView Plan(Race race, TriedPlan tried, Person person)
+    {
+        var (runner, isWeightKnown, weighedOn, usual) = person;
         var route = race.GetRoute();
         var suggested = runner.Pace?.Suggest(route);
         var time = suggested?.Likely
@@ -88,10 +112,10 @@ public sealed class RacePlanner(
             plan == saved,
             limits,
             suggested,
-            kilograms is null ? null : Describe(runner, weight?.Date, usual?.Carbohydrate),
-            kilograms is null
-                ? null
-                : EstimateView.From(RaceEstimate.Create(route, runner, plan, usual?.Fat / runner.Kilograms ?? FatPerKilogram)));
+            isWeightKnown ? Describe(runner, weighedOn, usual?.Carbohydrate) : null,
+            isWeightKnown
+                ? EstimateView.From(RaceEstimate.Create(route, runner, plan, usual?.Fat / runner.Kilograms ?? FatPerKilogram))
+                : null);
     }
 
     private static int Step(double value, int step) => (int)Math.Round(value / step) * step;
