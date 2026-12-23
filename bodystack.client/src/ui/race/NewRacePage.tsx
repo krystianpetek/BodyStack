@@ -93,6 +93,7 @@ export function NewRacePage({ adding, onAdd, route, reading, onRead, planned }: 
         {source === 'file' ? (
           <>
             <TextField
+              key="file"
               name="file"
               label={t('race.form.file')}
               hint={t('race.form.fileHint')}

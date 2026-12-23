@@ -71,6 +71,7 @@ export const english: Wording = {
     return side === 'meals' ? 'No meals were logged in Fitatu.' : 'The watch sent no data.'
   },
   open: (side, reason) => {
+    if (reason === 'early') return 'The eaten calories were fetched before the day ended, so some may be missing.'
     if (side === 'meals') {
       if (reason === 'expired') return 'Some meals may be missing, because the Fitatu connection has expired.'
       return reason === 'waiting'
@@ -82,6 +83,7 @@ export const english: Wording = {
       ? 'The data from the watch is still on its way.'
       : 'The data from the watch could not be fetched.'
   },
+  waitingForIntervals: 'The data from intervals.icu is still on its way.',
   balanceLater: 'The balance will follow.',
   noBalance: 'That is why there is no balance.',
   noSleep: 'There is no sleep data.',

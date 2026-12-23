@@ -149,6 +149,8 @@ export const states: Record<string, ReactElement> = {
   'day-current-no-watch': dayState(days.currentWithoutWatch),
   'day-current-nothing': dayState(days.currentWithNothing),
   'day-eaten-elsewhere': dayState(days.eatenElsewhere, connections('expired', 'connected', 'connected')),
+  'day-waiting-for-intervals': withLine(days.waitingForIntervals),
+  'day-eaten-early': withLine(days.eatenEarly),
   'day-watch-elsewhere': dayState(days.watchElsewhere, connections('connected', 'disconnected', 'connected')),
   'day-explain-eaten-elsewhere': explanation(days.eatenElsewhere, 'eaten'),
   'day-no-meals': dayState(days.withoutMeals),

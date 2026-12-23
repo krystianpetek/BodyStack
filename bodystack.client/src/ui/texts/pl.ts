@@ -70,16 +70,18 @@ export const pl = {
     future: 'Ten dzień dopiero nadejdzie',
     futureHelp: 'Bilans pojawi się, gdy dzień się skończy.',
     waiting: { meals: 'posiłki', watch: 'zegarek' },
-    fetching: { fitatu: 'Pobieramy posiłki…', suunto: 'Pobieramy dane z zegarka…' },
+    fetching: { fitatu: 'Pobieramy posiłki…', suunto: 'Pobieramy dane z zegarka…', intervals: 'Pobieramy dane z intervals.icu…' },
     slow: {
       fitatu: 'Fitatu odpowiada powoli. Posiłki pojawią się tu same.',
       suunto: 'Suunto odpowiada powoli. Dane pojawią się tu same.',
+      intervals: 'intervals.icu odpowiada powoli. Dane pojawią się tu same.',
     },
     noBalanceYet: 'Jeszcze bez bilansu',
     open: {
       waiting: 'Bilans pojawi się, gdy będą wszystkie dane.',
       failed: 'Nie udało się pobrać wszystkich danych z tego dnia.',
       expired: 'Danych może brakować, bo połączenie wygasło, zanim ten dzień się skończył.',
+      early: 'Zjedzone kalorie pobrano z intervals.icu, zanim ten dzień się skończył, więc mogą być niepełne.',
     },
     noBalance: 'Bez bilansu',
     missingMeals: 'Brakuje posiłków, więc ten dzień nie wchodzi do średnich.',
@@ -174,6 +176,7 @@ export const pl = {
       waiting: 'Dane do tej liczby są jeszcze w drodze.',
       failed: 'Danych do tej liczby nie udało się pobrać.',
       expired: 'Danych do tej liczby może brakować, bo połączenie wygasło.',
+      early: 'Dane do tej liczby pobrano, zanim dzień się skończył.',
     },
     missing: {
       eaten: 'Tego dnia nie ma posiłków, więc nie ma czego dodać.',

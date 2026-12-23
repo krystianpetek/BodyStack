@@ -28,6 +28,8 @@ export interface Wording {
   cause(side: MissingSide, reason: MissingReason): string
   /** For a side that is on its way or could not be fetched, which is something else than missing. */
   open(side: MissingSide, reason: OpenReason): string
+  /** Fitatu cannot answer, and intervals.icu is being asked. */
+  waitingForIntervals: string
   balanceLater: string
   noBalance: string
   noSleep: string

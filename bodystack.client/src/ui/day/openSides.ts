@@ -3,12 +3,19 @@ import type { DayView, MissingSide } from '../../api/contract'
 /**
  * Why a side of the day is not known yet, which is something else than missing:
  * it is on its way ('waiting'), it could not be fetched ('failed'), or it is only known up to the moment when the
- * connection stopped working ('expired').
+ * connection stopped working ('expired'), or up to when intervals.icu was last asked ('early').
  */
-export type OpenReason = 'waiting' | 'failed' | 'expired'
+export type OpenReason = 'waiting' | 'failed' | 'expired' | 'early'
 
-function reasonOf({ updates }: DayView, side: MissingSide): OpenReason | null {
-  if (updates.checking.includes(side)) return 'waiting'
+/** Whether eaten calories may still come from intervals.icu, which stands in for Fitatu. */
+export function waitsForIntervals({ eaten, updates }: DayView): boolean {
+  return eaten?.source !== 'fitatu' && updates.checking.includes('intervals') && !updates.checking.includes('meals')
+}
+
+function reasonOf(day: DayView, side: MissingSide): OpenReason | null {
+  const { updates } = day
+  if (updates.checking.includes(side) || (side === 'meals' && waitsForIntervals(day))) return 'waiting'
+  if (side === 'meals' && day.eaten?.source === 'intervals') return 'early'
   if (updates.failed.includes(side)) return 'failed'
   return updates.expired.includes(side) ? 'expired' : null
 }

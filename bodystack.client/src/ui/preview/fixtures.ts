@@ -234,6 +234,8 @@ export const days = {
   deficit: day(),
   surplus: day({ date: '2026-12-20', burned: burned(1720, 590) }),
   eatenElsewhere: day({ eaten: eatenElsewhere(2480) }),
+  waitingForIntervals: open(['meals'], { checking: ['intervals'] }),
+  eatenEarly: { ...day({ eaten: eatenElsewhere(1240) }), state: 'incomplete', balance: null } satisfies DayView,
   watchElsewhere: day({
     state: 'incomplete',
     missing: ['watch'],

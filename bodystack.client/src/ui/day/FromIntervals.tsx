@@ -20,7 +20,7 @@ export function WatchStandIn({ day: { standIn, burned } }: { day: DayView }) {
   const facts: Fact[] = []
   if (night?.seconds) facts.push([t('details.sleep'), format.duration(night.seconds)])
   if (night?.hrv) {
-    facts.push([t('explain.sleep.hrv'), t('explain.sleep.milliseconds', { value: format.number(night.hrv) })])
+    facts.push([t('connections.arrived.hrv'), t('explain.sleep.milliseconds', { value: format.number(night.hrv) })])
   }
   if (night?.restingHeartRate) {
     facts.push([t('standIn.restingHeartRate'), t('details.beats', { value: format.number(night.restingHeartRate) })])

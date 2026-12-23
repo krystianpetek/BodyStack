@@ -82,6 +82,24 @@ describe('DayPage', () => {
     expect(screen.getByText(/jedną sumę na cały dzień, bez podziału na posiłki/)).toBeInTheDocument()
   })
 
+  it.each([
+    ['Stosy', 'Pobieramy dane z intervals.icu…'],
+    ['Zdanie', /Na dane z intervals\.icu jeszcze czekamy\. Bilans pojawi się potem/],
+  ])('waits for intervals.icu instead of calling the meals missing, in the view "%s"', (view, text) => {
+    renderDay(days.waitingForIntervals)
+    fireEvent.click(screen.getByRole('button', { name: view }))
+
+    expect(screen.getByText(text)).toBeInTheDocument()
+    expect(screen.queryByText(/Brakuje posiłków|nic nie zapisano/)).not.toBeInTheDocument()
+  })
+
+  it('says why a total from before the day ended gives no balance', () => {
+    renderDay(days.eatenEarly)
+
+    expect(screen.getByText('Bez bilansu')).toBeInTheDocument()
+    expect(screen.getByText(/pobrano z intervals\.icu, zanim ten dzień się skończył/)).toBeInTheDocument()
+  })
+
   it('says nothing about intervals.icu on a day with meals from Fitatu', () => {
     renderDay(days.deficit)
     expect(screen.queryByText(/intervals\.icu/)).not.toBeInTheDocument()

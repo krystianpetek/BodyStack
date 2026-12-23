@@ -71,16 +71,18 @@ export const en: Texts = {
     future: 'This day is still to come',
     futureHelp: 'The balance will appear once the day is over.',
     waiting: { meals: 'meals', watch: 'watch' },
-    fetching: { fitatu: 'Getting the meals…', suunto: 'Getting the watch data…' },
+    fetching: { fitatu: 'Getting the meals…', suunto: 'Getting the watch data…', intervals: 'Getting the data from intervals.icu…' },
     slow: {
       fitatu: 'Fitatu is slow to answer. The meals will appear here by themselves.',
       suunto: 'Suunto is slow to answer. The data will appear here by itself.',
+      intervals: 'intervals.icu is slow to answer. The data will appear here by itself.',
     },
     noBalanceYet: 'No balance yet',
     open: {
       waiting: 'The balance will appear once all the data is here.',
       failed: 'Not all data of this day could be fetched.',
       expired: 'Some data may be missing, because the connection expired before this day was over.',
+      early: 'The eaten calories were fetched from intervals.icu before this day was over, so some may be missing.',
     },
     noBalance: 'No balance',
     missingMeals: 'There are no meals, so this day is left out of the averages.',
@@ -175,6 +177,7 @@ export const en: Texts = {
       waiting: 'The data for this number is still on its way.',
       failed: 'The data for this number could not be fetched.',
       expired: 'Some data for this number may be missing, because the connection has expired.',
+      early: 'The data for this number was fetched before the day was over.',
     },
     missing: {
       eaten: 'There are no meals on this day, so there is nothing to add up.',
