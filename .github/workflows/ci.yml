@@ -51,8 +51,8 @@ jobs:
   update:
     runs-on: ubuntu-latest
     env:
-      EARLIER_VERSION: 1.1.0
-      EARLIER_COMMIT: 4772ab549d29589dd70bade42e467501544d2862
+      EARLIER_VERSION: 1.1.2
+      EARLIER_COMMIT: b156fc2225e71be2eb870cee50fc819d8a8f9e90
     steps:
       - uses: actions/checkout@v4
         with:

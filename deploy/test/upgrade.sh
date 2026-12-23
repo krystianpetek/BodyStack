@@ -14,6 +14,13 @@ own_data() {
   database "SELECT e::text FROM \"EatenDays\" e WHERE \"AccountId\" = '$id' ORDER BY 1"
 }
 
+# What the person has entered by hand: a weight, and a race with a saved plan.
+weight_and_race() {
+  site "https://$HOST/api/weights?from=2025-05-09&to=2025-05-09"
+  site "https://$HOST/api/races" | grep -o "{\"id\":\"$race\"[^}]*}"
+  site "https://$HOST/api/races/plan?race=$race" | grep -o '"plan":{[^}]*},"isSaved":[a-z]*'
+}
+
 demo_days() {
   database "SELECT count(DISTINCT \"Date\") FROM \"EatenDays\" e JOIN \"Accounts\" a ON a.\"Id\" = e.\"AccountId\" WHERE a.\"IsDemo\""
 }
@@ -36,6 +43,15 @@ expect_connection
 expect_connection
 before=$(own_data)
 expect "there are meals to lose" "$before" Porridge
+expect "saving a weight" "$(change PUT weights/2025-05-09 --json '{"kg":72.3}')" 204
+race=$(site -X POST -H "X-XSRF-TOKEN: $(csrf)" "https://$HOST/api/races" \
+  --json '{"name":"Maraton","date":"2099-04-12","distanceMeters":42195,"ascentMeters":80}' | sed 's/.*"id":"\([^"]*\)".*/\1/')
+expect "saving its plan" \
+  "$(change PUT "races/$race/plan" --json '{"seconds":14400,"carbohydrateDayBefore":410,"gels":4,"gelGrams":30}')" 204
+entered=$(weight_and_race)
+expect "there is a weight to lose" "$entered" '"kg":72.3'
+expect "and a race" "$entered" Maraton
+expect "and its plan" "$entered" '"gels":4,"gelGrams":30},"isSaved":true'
 before_update=$before password_before_update=$password
 
 headline "Update"
@@ -43,6 +59,7 @@ deploy new < /dev/null
 expect "exit code" "$status" 0
 expect "running" "$(running_version)" "bodystack-app:new healthy"
 expect "the data is the same" "$(own_data)" "$before"
+expect "the weight and the race with its plan are the same" "$(weight_and_race)" "$entered"
 expect "still signed in" "$(account)" "$email"
 expect_connection
 deploy new set-password <<< "$email"$'\n'"changed after update"$'\n'"changed after update"
@@ -84,6 +101,7 @@ expect "exit code" "$status" 0
 expect "running" "$(running_version)" "bodystack-app:earlier healthy"
 expect "the data is as it should be" "$(own_data)" "$before"
 expect "signing in" "$(sign_in)" "204 after 0 redirects"
+expect "the weight and the race with its plan are the same" "$(weight_and_race)" "$entered"
 expect "the account" "$(account)" "$email"
 expect_connection
 before=$(own_data)
@@ -93,6 +111,7 @@ deploy new < /dev/null
 expect "exit code" "$status" 0
 expect "running" "$(running_version)" "bodystack-app:new healthy"
 expect "the data is the same" "$(own_data)" "$before"
+expect "the weight and the race with its plan are the same" "$(weight_and_race)" "$entered"
 expect "still signed in" "$(account)" "$email"
 expect_connection
 
