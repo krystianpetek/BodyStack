@@ -17,7 +17,7 @@ export const raceEn: typeof racePl = {
   suggested: 'Your own runs point to a time between {{fast}} and {{slow}}.',
   suggestedUse: 'Set {{time}}',
   target: 'The target in intervals.icu is {{time}}.',
-  notSuggested: 'There are too few runs in the last year to suggest a time. It takes five, each at least 5 km long.',
+  notSuggested: 'There are too few runs in the last year to suggest a time. It takes five, each at least 5 km long and with a possible distance and time.',
   save: 'Save the plan',
   saving: 'Saving…',
   saved: 'The plan is saved.',
@@ -61,9 +61,11 @@ export const raceEn: typeof racePl = {
     title: 'Where these numbers come from',
     fitted: 'Energy is matched to your own runs from the last year. Number of runs: {{runs}}.',
     scaled:
-      'Energy uses values from research, adjusted to match your own runs from the last year. Number of runs: {{runs}}. The routes are too alike to work out the ascent separately.',
+      'Energy uses values from research, adjusted to match your own runs from the last year. Number of runs: {{runs}}. These runs cannot reliably tell what ascent costs, so that comes from research too.',
+    paceScaled:
+      'Time spent on ascent is worked out from research. Only the pace on the flat comes from your own runs.',
     published:
-      'Energy uses values from research, not your own. Matching it to you takes five runs with calories from the last year. So far there are: {{runs}}.',
+      'Energy uses values from research, not your own. Matching it to you takes five runs from the last year with a possible distance, time and calories. So far there are: {{runs}}.',
     perKilometer: 'Energy per kilometre',
     perAscent: 'Energy per 100 m of ascent',
     pace: 'Usual pace on the flat',

@@ -24,7 +24,7 @@ The store counts as **low** when less than a tenth of it is left. This limit is 
 
 ## What comes from the runner's own runs
 
-Runs of at least 3 km from the last year are used.
+Runs of at least 3 km from the last year are used, except those with impossible numbers.
 
 | | With enough runs | With fewer |
 | --- | --- | --- |
@@ -33,7 +33,28 @@ Runs of at least 3 km from the last year are used.
 | What ascent costs in time | From 8 runs that differ enough in ascent, by least squares. From 5: 1 m up takes as long as 8 m on the flat for men and 10 m for women [10] | |
 | Aerobic capacity | From 5 runs with a heart rate: share of heart rate reserve and of oxygen reserve go together [11], with a maximum heart rate of 208 − 0.7 × age [12] or higher if measured | A median for age and sex [13] |
 
-Runs "differ enough" when the error of the ascent's coefficient is at most 30% of it. The screen says which of these was used and for how many runs.
+Runs "differ enough" when all of this is true:
+
+- The ascent itself has a standard deviation of at least 25% of its average. When every run has about the same ascent, a fixed amount in every run, such as a warm-up, looks like the cost of the ascent.
+- The ascent per kilometre has one of at least 25% too. When ascent grows evenly with distance, the two cannot be told apart.
+- The error of the ascent's coefficient is at most 30% of it.
+
+The 25% and 30% are BodyStack's own choice. Even then the least squares are used only when both numbers are possible, see below. Otherwise the way for 5 runs is used. The screen says which one it was and for how many runs.
+
+### What is possible
+
+A fit can be exact and still make no sense, and a watch can record a wrong distance, ascent or energy. So these limits hold for energy and for time. They are wide on purpose, because they should stop only what no person can do. The edges are BodyStack's own choice, based on the sources.
+
+| | Limits | Why |
+| --- | --- | --- |
+| Energy of a flat kilometre | 0.5 to 1.5 kcal per kg, with resting energy | The cheapest walk costs 1.64 J per kg and metre [1], which is 0.67 kcal per kg and kilometre with rest. Running costs 3.40 [1], which is about 0.9. The rest is for differences between people and for watches, most of which estimate energy poorly [17] |
+| Energy of a metre of ascent | 0.001 to 0.015 kcal per kg | On gentle hills the way down gives most of it back: the polynomial of step 2 gives 0.0011 on slopes of 5%. Straight up the steepest measured slope [1] it is about 0.011. The rest is for resting energy during a slow climb and for watches |
+| Pace on the flat | 150 to 1,200 seconds a kilometre | The world record over 5 km is 151 [18]. The slow end is a walk at 3 km/h |
+| Time of a metre of ascent | As long as 1 to 20 m on the flat, and at most 20 seconds | On slopes of 5% a metre up costs the energy of about 1.3 m on the flat, and on the steepest about 13. Scarf found 8 to 10 [10]. A slow hiker goes up 300 m and down 500 m in an hour [19], so 19 seconds for a metre up and down again |
+| Scale of the published energy | 0.5 to 1.6 | On the flat it gives about the same limits as the first row |
+| Aerobic capacity | 10 to 100 ml per kg and minute | Only stops what is plainly wrong |
+
+A single run is left out when no possible person could have made it: its pace, its energy, or an average climb steeper than 45%. When the published values are moved to match the runs, each run must also be possible by itself after its ascent is taken out, so the median or average of them always is. With fewer than 5 such runs, the published values are used, and the screen says how many runs there were.
 
 The carbohydrate on the first plan is the average of the last four weeks, with at least 7 days of meals. Otherwise it is 5 g per kg.
 
@@ -92,5 +113,8 @@ A GPX file is read as it arrives and is never stored. Its positions are only use
 14. Blythe DAJ, Király FJ. Prediction and quantification of individual athletic performance of runners. *PLoS ONE* 2016. [doi:10.1371/journal.pone.0157257](https://doi.org/10.1371/journal.pone.0157257). Read as the preprint [arXiv:1505.01147v2](https://arxiv.org/abs/1505.01147v2), finding IV.iii.
 15. Riegel PS. Athletic records and human endurance. *American Scientist* 1981;69(3):285–290. **Not read in the original.** The values are as cited by Mulligan M, Adam G, Emig T, [arXiv:1807.10595](https://arxiv.org/abs/1807.10595), and in [14].
 16. Vickers AJ, Vertosick EA. An empirical study of race times in recreational endurance runners. *BMC Sports Sci Med Rehabil* 2016. [doi:10.1186/s13102-016-0052-y](https://doi.org/10.1186/s13102-016-0052-y). **Only the abstract was read.**
+17. Shcherbina A et al. Accuracy in wrist-worn, sensor-based measurements of heart rate and energy expenditure in a diverse cohort. *J Pers Med* 2017;7(2):3. [doi:10.3390/jpm7020003](https://doi.org/10.3390/jpm7020003). **Only the abstract was read.**
+18. World Athletics. [Cheptegei's 5000m world record ratified](https://worldathletics.org/news/press-release/cheptegei-5000m-world-record-ratified): 12:35.36, on 14 August 2020.
+19. DIN 33466, signposts for hiking trails. **Not read in the original.** The speeds are as [described by Bergfreunde](https://www.bergfreunde.eu/walking-time-calculator/).
 
 [5], [6], [10], [11], [12] and [13] were not read in full either, only their abstracts, or their values as quoted by others. Two values could not be confirmed in the original: that 23% of muscle is dry [6], and the exact polynomial of Minetti [1], though a test checks it against that paper's measured costs.

@@ -86,6 +86,15 @@ describe('RacePage', () => {
     renderRace(racePlans.runsLow)
     expect(screen.getByText(/dopasowana do Twoich biegów.*Ich liczba: 161/)).toBeInTheDocument()
     expect(screen.getByText(/nie porada medyczna/)).toBeInTheDocument()
+    expect(screen.queryByText(/Czas na podejściach jest policzony według badań/)).not.toBeInTheDocument()
+  })
+
+  it('says that the ascent comes from research when the runs cannot tell what it costs', () => {
+    renderRace(racePlans.scaled)
+    expect(screen.getByText(/nie da się wiarygodnie policzyć, ile kosztuje podejście/)).toBeInTheDocument()
+    expect(screen.getByText(/Czas na podejściach jest policzony według badań/)).toBeInTheDocument()
+    expect(screen.queryByText('Energia na 100 m podejścia')).not.toBeInTheDocument()
+    expect(screen.queryByText('Dodatkowy czas na 100 m podejścia')).not.toBeInTheDocument()
   })
 
   it('says plainly when there are too few runs', () => {

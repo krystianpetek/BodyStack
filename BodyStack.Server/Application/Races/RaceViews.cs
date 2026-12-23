@@ -24,7 +24,7 @@ public sealed record PlanLimits(int MinSeconds, int MaxSeconds, int MaxCarbohydr
 /// <summary>Where the numbers about the runner come from.</summary>
 /// <param name="KilogramsOn">The day of the weight. Null when it comes from the watch's profile.</param>
 /// <param name="KcalPerKilometer">Null unless both this and the next come from the person's own runs.</param>
-/// <param name="EnergyRuns">Runs behind the energy. Zero or few when published values are used.</param>
+/// <param name="EnergyRuns">Runs behind the energy, without those with impossible numbers. Zero or few when published values are used.</param>
 /// <param name="FitnessRuns">Runs behind the aerobic capacity. Zero when a typical value for age and sex is used.</param>
 /// <param name="UsualCarbohydrate">Average eaten in a day in the last four weeks. Null with too few days.</param>
 public sealed record RunnerView(

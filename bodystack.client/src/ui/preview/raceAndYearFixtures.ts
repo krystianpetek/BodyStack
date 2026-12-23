@@ -146,7 +146,16 @@ export const racePlans = {
   }),
   short: racePlan({ raceId: 'without-file', estimate: { ...lasting, couldRunLowAt: 8.1, gelsAt: [4.3] } }),
   scaled: racePlan({
-    runner: { ...fittedRunner, energyFit: 'scaled', energyRuns: 6, kcalPerKilometer: null, kcalPer100MetersOfAscent: null },
+    runner: {
+      ...fittedRunner,
+      energyFit: 'scaled',
+      energyRuns: 6,
+      kcalPerKilometer: null,
+      kcalPer100MetersOfAscent: null,
+      paceFit: 'scaled',
+      paceRuns: 6,
+      secondsPer100MetersOfAscent: null,
+    },
   }),
   fewRuns: racePlan({ suggested: null, runner: publishedRunner }),
   tooFast: racePlan({ estimate: estimate({ intensity: 118 }) }),

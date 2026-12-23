@@ -171,11 +171,120 @@ public class RaceModelTests
     }
 
     [Fact]
+    public void Runs_with_the_same_ascent_never_give_a_kilometre_that_costs_nothing()
+    {
+        // Energy and time have nothing to do with the distance here. The best fit is a kilometre for a few kcal and a few
+        // seconds, and a metre of ascent for all the rest.
+        var runs = Enumerable.Range(0, 180)
+            .Select(i => Run(10 + (i * 37 % 41 / 10.0), 90, 0, 0, seconds: 3600 + (i * 613 % 1800), kilocalories: 600 + (i * 97 % 300)))
+            .ToList();
+
+        var runner = Runner.From(74, runs, null, 35, true);
+
+        Assert.Equal((FitKind.Scaled, 180), (runner.Energy.Kind, runner.Energy.Runs));
+        Assert.Equal((FitKind.Scaled, 180), (runner.Pace!.Kind, runner.Pace.Runs));
+        Assert.InRange(runner.Pace.SecondsPerKilometer, 330, 380);
+        var flat = RaceEstimate.Create(RaceRoute.FromTotals(12_000, 0)!, runner, Plan with { Seconds = 4500 }, 1.2);
+        Assert.InRange(flat.Kilocalories, 650, 850);
+    }
+
+    [Theory]
+    [InlineData(90, 0)] // The same ascent: 54 kcal and 225 seconds in every run could come from anything.
+    [InlineData(90, 5)]
+    [InlineData(0, 10)] // As much ascent in every kilometre
+    public void Believable_numbers_are_not_a_fit_when_the_runs_cannot_tell_the_ascent_apart(double ascent, double ascentPerKilometer)
+    {
+        // The ascent differs a little, as it does between two measurements of the same loop.
+        var runs = Enumerable.Range(0, 24)
+            .Select(i => (Kilometers: 6 + (i % 5), Error: 1 + ((i % 3 - 1) * 0.05)))
+            .Select(run => Run(run.Kilometers, (ascent + (ascentPerKilometer * run.Kilometers)) * run.Error, 72, 0.6))
+            .ToList();
+
+        var runner = Runner.From(72, runs, null, 35, true);
+
+        Assert.Equal((FitKind.Scaled, FitKind.Scaled), (runner.Energy.Kind, runner.Pace!.Kind));
+    }
+
+    [Theory]
+    [InlineData(20, 0.6, 330, 2.5)] // 20 kcal a kilometre is a third of the cheapest walk
+    [InlineData(72, 2.5, 330, 2.5)]
+    [InlineData(72, 0.02, 330, 2.5)]
+    [InlineData(72, 0.6, 140, 2.5)]
+    [InlineData(72, 0.6, 330, 9)] // 27 metres on the flat for a metre up
+    public void A_fit_is_used_only_when_both_of_its_numbers_are_possible(
+        double kilocalories, double perMeter, double seconds, double secondsPerMeter)
+    {
+        var runs = Enumerable.Range(0, 12).Select(i => (Kilometers: 6 + (i % 5 * 3), Ascent: 150 + (i % 4 * 200)))
+            .Select(run => Run(
+                run.Kilometers, run.Ascent, kilocalories, perMeter,
+                seconds: (int)Math.Round((run.Kilometers * seconds) + (run.Ascent * secondsPerMeter)))).ToList();
+
+        var runner = Runner.From(72, runs, null, 35, true);
+
+        Assert.Equal(kilocalories == 72 && perMeter == 0.6, runner.Energy.Kind == FitKind.Fitted);
+        Assert.Equal(seconds == 330 && secondsPerMeter == 2.5, runner.Pace?.Kind == FitKind.Fitted);
+        Assert.InRange(runner.Energy.Scale, 0.5, 1.6);
+        Assert.True(runner.Pace is null or { SecondsPerKilometer: >= 150 and <= 1200 });
+    }
+
+    [Theory]
+    [InlineData(65, 10, 160, 0.4)] // The best
+    [InlineData(50, 40, 420, 3)]
+    [InlineData(110, 80, 480, 5)]
+    [InlineData(70, 60, 900, 12)] // Walks, and slowly uphill
+    public void Fast_slow_light_and_heavy_people_are_all_possible(
+        double kilograms, double kilocaloriesPer100Meters, double seconds, double secondsPerMeter)
+    {
+        var runs = Enumerable.Range(0, 12).Select(i => (Kilometers: 6 + (i % 5 * 3), Ascent: 20 + (i % 4 * 90)))
+            .Select(run => Run(
+                run.Kilometers, run.Ascent, kilograms * 0.95, kilocaloriesPer100Meters / 100,
+                seconds: (int)Math.Round((run.Kilometers * seconds) + (run.Ascent * secondsPerMeter)))).ToList();
+
+        var runner = Runner.From(kilograms, runs, null, 35, true);
+
+        Assert.Equal((FitKind.Fitted, FitKind.Fitted), (runner.Energy.Kind, runner.Pace!.Kind));
+    }
+
+    [Fact]
+    public void Runs_with_impossible_numbers_do_not_move_the_published_values()
+    {
+        var right = Enumerable.Range(0, 6).Select(_ => Run(10, 100, 72, 0)).ToList();
+        Runner[] runners =
+        [
+            Runner.From(72, right, 50, 35, true),
+            Runner.From(72, [.. right, .. Enumerable.Range(0, 9).Select(_ => Run(10, 100, 300, 0, seconds: 1200))], 50, 35, true),
+            Runner.From(72, [.. right, .. Enumerable.Range(0, 9).Select(_ => Run(10, 4_400, 1, 0, seconds: 3300))], 50, 35, true),
+        ];
+
+        Assert.All(runners, runner =>
+        {
+            Assert.Equal((FitKind.Scaled, 6), (runner.Energy.Kind, runner.Energy.Runs));
+            Assert.Equal((FitKind.Scaled, 6), (runner.Pace!.Kind, runner.Pace.Runs));
+            Assert.Equal(runners[0].Energy.Scale, runner.Energy.Scale, 9);
+            Assert.Equal(runners[0].Pace!.SecondsPerKilometer, runner.Pace.SecondsPerKilometer, 9);
+            Assert.Equal(runners[0].MaxOxygen, runner.MaxOxygen, 9);
+        });
+    }
+
+    [Fact]
+    public void Only_impossible_runs_are_as_good_as_none()
+    {
+        // Ten times the real ascent, and four times the real energy.
+        var runs = Enumerable.Range(0, 12).Select(i => Run(8 + (i % 4), 4_000, 290, 0, seconds: 3300)).ToList();
+
+        var runner = Runner.From(72, runs, 50, 35, true);
+
+        Assert.Equal((FitKind.Published, 0), (runner.Energy.Kind, runner.Energy.Runs));
+        Assert.Null(runner.Pace);
+        Assert.Equal(0, runner.MaxOxygenRuns);
+    }
+
+    [Fact]
     public void Too_few_runs_and_other_sports_change_nothing_and_suggest_no_time()
     {
-        var workouts = Enumerable.Range(5, 4).Select(km => Run(km, 100, 200, 0))
-            .Concat(Enumerable.Range(5, 20).Select(km => Run(km, 100, 200, 0, type: "cycling")))
-            .Append(Run(2, 10, 200, 0)).ToList();
+        var workouts = Enumerable.Range(5, 4).Select(km => Run(km, 100, 100, 0))
+            .Concat(Enumerable.Range(5, 20).Select(km => Run(km, 100, 100, 0, type: "cycling")))
+            .Append(Run(2, 10, 100, 0)).ToList();
 
         var runner = Runner.From(72, workouts, 50, 35, true);
 
@@ -225,14 +334,15 @@ public class RaceModelTests
     }
 
     private static WorkoutRecord Run(
-        double kilometers, double ascent, double kilocaloriesPerKilometer, double perMeter, string type = "running", int? seconds = null) => new()
+        double kilometers, double ascent, double kilocaloriesPerKilometer, double perMeter, string type = "running", int? seconds = null,
+        double? kilocalories = null) => new()
     {
         Id = Guid.NewGuid().ToString(),
         Type = type,
         DistanceMeters = kilometers * 1000,
         AscentMeters = ascent,
         DurationSeconds = seconds ?? (int)((kilometers * 330) + (ascent * 2.5)),
-        Kilocalories = (kilometers * kilocaloriesPerKilometer) + (ascent * perMeter),
+        Kilocalories = kilocalories ?? (kilometers * kilocaloriesPerKilometer) + (ascent * perMeter),
         AverageHeartRate = 145,
         MaxHeartRate = 165,
     };

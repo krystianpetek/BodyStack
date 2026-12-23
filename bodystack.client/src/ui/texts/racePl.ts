@@ -15,7 +15,7 @@ export const racePl = {
   suggested: 'Z Twoich biegów wynika czas od {{fast}} do {{slow}}.',
   suggestedUse: 'Ustaw {{time}}',
   target: 'Cel zapisany w intervals.icu to {{time}}.',
-  notSuggested: 'Masz za mało biegów z ostatniego roku, żeby podpowiedzieć czas. Potrzeba pięciu, każdy na co najmniej 5 km.',
+  notSuggested: 'Masz za mało biegów z ostatniego roku, żeby podpowiedzieć czas. Potrzeba pięciu, każdy na co najmniej 5 km oraz z możliwym dystansem i czasem.',
   save: 'Zapisz plan',
   saving: 'Zapisywanie…',
   saved: 'Plan jest zapisany.',
@@ -60,9 +60,11 @@ export const racePl = {
     title: 'Skąd te liczby',
     fitted: 'Energia jest dopasowana do Twoich biegów z ostatniego roku. Ich liczba: {{runs}}.',
     scaled:
-      'Energia to wartości z badań, przesunięte tak, by pasowały do Twoich biegów z ostatniego roku. Ich liczba: {{runs}}. Trasy są zbyt podobne, żeby osobno policzyć podejścia.',
+      'Energia to wartości z badań, przesunięte tak, by pasowały do Twoich biegów z ostatniego roku. Ich liczba: {{runs}}. Z tych biegów nie da się wiarygodnie policzyć, ile kosztuje podejście, więc to też jest z badań.',
+    paceScaled:
+      'Czas na podejściach jest policzony według badań. Z Twoich biegów jest tylko tempo po płaskim.',
     published:
-      'Energia to wartości z badań, a nie Twoje. Do dopasowania potrzeba pięciu biegów z zapisanymi kaloriami z ostatniego roku. Na razie jest ich: {{runs}}.',
+      'Energia to wartości z badań, a nie Twoje. Do dopasowania potrzeba pięciu biegów z ostatniego roku, z możliwym dystansem, czasem i kaloriami. Na razie jest ich: {{runs}}.',
     perKilometer: 'Energia na kilometr',
     perAscent: 'Energia na 100 m podejścia',
     pace: 'Zwykłe tempo po płaskim',
