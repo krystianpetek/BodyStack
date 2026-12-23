@@ -5,6 +5,7 @@ import {
   queryOptions,
   useQuery,
   useQueryClient,
+  type QueryKey,
   type UseQueryResult,
 } from '@tanstack/react-query'
 import { getAccount, getConnections, getDay, getMonth, getNightCheck, getWatchCheck, getWeights } from '../api/bodyStackApi'
@@ -12,6 +13,15 @@ import { ApiError, problemOf } from '../api/client'
 import type { Account, NightQuestion } from '../api/contract'
 import type { Loadable } from '../ui/shared/loadable'
 import { useTexts } from '../ui/texts'
+
+/**
+ * Asks again for what a change on the server has made old. Requests already on their way are dropped, because they may
+ * have been answered before the change. Only invalidating would wait for such an answer, and keep it, when it is the first.
+ */
+export async function refetchChanged(client: QueryClient, queryKey: QueryKey) {
+  await client.cancelQueries({ queryKey })
+  await client.invalidateQueries({ queryKey })
+}
 
 const accountKey = ['account']
 

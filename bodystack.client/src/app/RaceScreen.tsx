@@ -8,11 +8,13 @@ import {
   deleteRace,
   getRacePlan,
   getRaces,
+  isSamePlan,
   maxGpxBytes,
   readGpx,
   saveRacePlan,
   type Race,
   type RacePlan,
+  type RacePlanView,
 } from '../api/races'
 import { NewRacePage } from '../ui/race/NewRacePage'
 import { NoRace, RacePage, type Sending } from '../ui/race/RacePage'
@@ -20,7 +22,7 @@ import { ProblemMessage } from '../ui/shared/ProblemMessage'
 import { useTexts } from '../ui/texts'
 import { NotFound } from './NotFound'
 import { paths } from './paths'
-import { planKey, toLoadable, watchCheckKey, weightsKey } from './queries'
+import { planKey, refetchChanged, toLoadable, watchCheckKey, weightsKey } from './queries'
 import { usePageTitle } from './usePageTitle'
 import { useSignedInAccount } from './useSignedInAccount'
 
@@ -67,14 +69,26 @@ function PlannedRace({ race, races }: { race: Race; races: Race[] }) {
 
   const saving = useMutation({
     mutationFn: (plan: RacePlan) => saveRacePlan(race.id, plan),
-    onSuccess: () => client.invalidateQueries({ queryKey: planKey }),
+    // One after another, because the last save has to be the one that stays.
+    scope: { id: `plan of ${race.id}` },
+    onSuccess: async (_, saved) => {
+      // Answers from before the save would show an earlier plan as the saved one, also those still on their way.
+      await client.cancelQueries({ queryKey: planKey })
+      client.removeQueries({ queryKey: planKey, type: 'inactive' })
+      // The save is certain now, even if asking again fails.
+      client.setQueriesData<RacePlanView>(
+        { queryKey: [...planKey, race.id] },
+        view => view && { ...view, isSaved: isSamePlan(view.plan, saved) },
+      )
+      await client.invalidateQueries({ queryKey: planKey })
+    },
   })
   const weighing = useMutation({
     mutationFn: (kilograms: number) => saveWeight({ date: today, kg: kilograms }),
     onSuccess: async () => {
-      await client.invalidateQueries({ queryKey: planKey })
-      void client.invalidateQueries({ queryKey: weightsKey })
-      void client.invalidateQueries({ queryKey: watchCheckKey })
+      await refetchChanged(client, planKey)
+      void refetchChanged(client, weightsKey)
+      void refetchChanged(client, watchCheckKey)
     },
   })
   const deleting = useMutation({
