@@ -49,3 +49,14 @@ public sealed class AnswerLimits() : RunningLimits(ErrorCode, MaxWaiting, MaxWai
     public const int MaxWaiting = 100;
     public const int MaxWaitingPerAccount = 2000;
 }
+
+/// <summary>
+/// For pages of months. Each is ready within milliseconds, so many may wait. They have places of their own, so a slow
+/// check never holds up a month.
+/// </summary>
+public sealed class MonthLimits() : RunningLimits(ErrorCode, MaxWaiting, MaxWaitingPerAccount)
+{
+    public const string ErrorCode = "too_many_requests";
+    public const int MaxWaiting = 100;
+    public const int MaxWaitingPerAccount = 2000;
+}

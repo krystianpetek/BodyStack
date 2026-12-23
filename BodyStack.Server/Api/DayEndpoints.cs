@@ -35,7 +35,7 @@ public static class DayEndpoints
             var account = await current.GetAsync();
             var (range, _) = await days.ReadRangeAsync(account, month.Value.FirstDay, month.Value.LastDay, cancellationToken);
             return MonthView.From(month.Value, range);
-        });
+        }).LimitMonths();
 
         api.MapPost("/months/{month}/recalculate", async (
             RouteMonth month,

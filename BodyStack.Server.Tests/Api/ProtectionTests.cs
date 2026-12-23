@@ -183,6 +183,53 @@ public sealed class ProtectionTests(ApiFixture fixture) : IDisposable
     }
 
     [Fact]
+    public async Task Months_wait_while_too_many_are_read_but_not_for_checks()
+    {
+        await using var api = new BodyStackApi(fixture.NewDatabase(), _keys.FullName);
+        var account = await api.SignInConnectedAccountAsync();
+        var checks = await TakeAllPlacesAsync(api.Services.GetRequiredService<AnswerLimits>());
+        Assert.Equal(HttpStatusCode.OK, (await account.Http.GetAsync("/api/months/2025-05")).StatusCode);
+
+        var months = await TakeAllPlacesAsync(api.Services.GetRequiredService<MonthLimits>());
+        var answer = account.Http.GetAsync("/api/months/2025-05");
+        await Assert.ThrowsAsync<TimeoutException>(() => answer.WaitAsync(TimeSpan.FromMilliseconds(700)));
+
+        months.ForEach(place => place.Dispose());
+        Assert.Equal(HttpStatusCode.OK, (await answer.WaitAsync(TimeSpan.FromSeconds(10))).StatusCode);
+        checks.ForEach(place => place.Dispose());
+
+        async Task<List<IDisposable>> TakeAllPlacesAsync(RunningLimits limits)
+        {
+            var places = new List<IDisposable>();
+            for (var i = 0; i < RunningLimits.MaxRunningPerAccount; i++)
+            {
+                places.Add(await limits.WaitAsync(account.AccountId.ToString(), $"address {i}", default));
+            }
+
+            return places;
+        }
+    }
+
+    /// <summary>Ten people behind one address, each with ten months on the way at once.</summary>
+    [Fact]
+    public async Task An_office_can_switch_months_quickly()
+    {
+        await using var api = new BodyStackApi(fixture.NewDatabase(), _keys.FullName);
+        var people = await Task.WhenAll(Enumerable.Range(0, 10).Select(async _ =>
+        {
+            var person = api.CreateTestClient("198.51.100.78");
+            await person.Http.GetAsync("/api/account");
+            await person.SendAsync(HttpMethod.Post, "/api/demo");
+            return person;
+        }));
+
+        var answers = await Task.WhenAll(people.SelectMany(person => Enumerable.Range(0, 10)
+            .Select(i => person.Http.GetAsync($"/api/months/{DateTime.UtcNow.AddMonths(-i):yyyy-MM}"))));
+
+        Assert.All(answers, answer => Assert.Equal(HttpStatusCode.OK, answer.StatusCode));
+    }
+
+    [Fact]
     public async Task A_real_account_can_export_a_year()
     {
         var account = await _api.SignInConnectedAccountAsync();
