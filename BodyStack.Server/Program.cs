@@ -7,7 +7,9 @@ using BodyStack.Server.Application.Accounts;
 using BodyStack.Server.Application.Connections;
 using BodyStack.Server.Application.Days;
 using BodyStack.Server.Application.Demo;
+using BodyStack.Server.Application.Imports;
 using BodyStack.Server.Application.Tracking;
+using BodyStack.Server.Application.Weights;
 using BodyStack.Server.Domain.Accounts;
 using BodyStack.Server.Infrastructure.Background;
 using BodyStack.Server.Infrastructure.Persistence;
@@ -37,6 +39,7 @@ AddDatabase(builder);
 AddAccounts(builder);
 AddConnections(builder);
 AddDays(builder);
+AddHistory(builder);
 AddDemo(builder);
 AddApi(builder);
 
@@ -59,7 +62,7 @@ switch (args)
 using (var scope = app.Services.CreateScope())
 {
     await scope.ServiceProvider.GetRequiredService<DemoAccount>().EnsureCreatedAsync(CancellationToken.None);
-    await app.Services.GetRequiredService<DemoMeals>().BringUpToDateAsync(CancellationToken.None);
+    await app.Services.GetRequiredService<DemoData>().BringUpToDateAsync(CancellationToken.None);
 }
 
 app.UseForwardedHeaders();
@@ -92,6 +95,8 @@ api.MapDemoEndpoints();
 api.MapConnectionEndpoints();
 api.MapDayEndpoints();
 api.MapTrackingEndpoints();
+api.MapWeightEndpoints();
+api.MapHistoryImportEndpoints();
 api.MapFallback(() => Results.NotFound());
 
 await app.RunAsync();
@@ -99,7 +104,7 @@ return 0;
 
 static void AddServerLimits(WebApplicationBuilder builder)
 {
-    // The largest thing anyone sends is a Suunto token. The server reads a request before it knows who sent it.
+    // The largest thing anyone sends is a Suunto token. A file with weights has its own, larger limit. The server reads a request before it knows who sent it.
     builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 64 * 1024);
     builder.Services.AddRequestLimits();
 
@@ -248,10 +253,21 @@ static void AddDays(WebApplicationBuilder builder)
     builder.Services.AddHostedService<MonthRecalculationWorker>();
 }
 
+static void AddHistory(WebApplicationBuilder builder)
+{
+    builder.Services.AddScoped<WatchHistory>();
+    builder.Services.AddScoped<WeightStore>();
+
+    builder.Services.AddOptions<HistoryImportOptions>().BindConfiguration("HistoryImport");
+    builder.Services.AddSingleton<HistoryImportSignal>();
+    builder.Services.AddScoped<HistoryImports>();
+    builder.Services.AddHostedService<HistoryImportWorker>();
+}
+
 static void AddDemo(WebApplicationBuilder builder)
 {
     builder.Services.AddScoped<DemoAccount>();
-    builder.Services.AddSingleton<DemoMeals>();
+    builder.Services.AddSingleton<DemoData>();
     builder.Services.AddSingleton<DemoRecalculationQueue>();
     builder.Services.AddHostedService<DemoRecalculationWorker>();
     builder.Services.Configure<SecurityStampValidatorOptions>(options =>

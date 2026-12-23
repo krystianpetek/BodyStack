@@ -4,8 +4,24 @@ namespace BodyStack.Server.Integrations.Demo;
 
 internal sealed record DemoSleep(DateTimeOffset Start, DateTimeOffset End, bool IsNap = false)
 {
+    /// <summary>What the watch measured. It measures only the length of a nap.</summary>
+    public DemoNight? Night { get; init; }
+
     public bool Covers(DateTimeOffset moment) => moment >= Start && moment < End;
 }
+
+/// <param name="HeartRateVariability">In milliseconds.</param>
+/// <param name="LowestHeartRate">In beats per minute.</param>
+/// <param name="FallingAsleep">Before the night, and not a part of it. The other times add up to the whole night.</param>
+internal sealed record DemoNight(
+    double HeartRateVariability,
+    double LowestHeartRate,
+    double AverageHeartRate,
+    TimeSpan Deep,
+    TimeSpan Light,
+    TimeSpan Rem,
+    TimeSpan Awake,
+    TimeSpan FallingAsleep);
 
 internal sealed record DemoSample(DateTimeOffset Start, double Kilocalories, int Steps, double HeartRate, double? HeartRateVariability);
 
@@ -32,6 +48,8 @@ internal sealed class DemoDay(DateOnly date, TimeZoneInfo timeZone)
 
     public DemoWorkout? Workout { get; } = DemoWorkout.On(date);
 
+    private bool IsWorkoutLate => Workout?.Start.Hour >= 17 && Workout.Start.Add(Workout.Duration) > new TimeOnly(19, 0);
+
     public DateTimeOffset At(TimeOnly time)
     {
         var local = date.ToDateTime(time);
@@ -48,26 +66,50 @@ internal sealed class DemoDay(DateOnly date, TimeZoneInfo timeZone)
         var end = At(wakeUp.AddMinutes(Math.Round(dice.Between(0, 25))));
 
         var yesterday = date.AddDays(-1);
-        var hours = dice.Between(6.6, 7.5);
-        hours += _isWeekend ? 0.3 : 0;
-        hours += DemoWorkout.On(yesterday) is { Kind: DemoWorkoutKind.LongRun } ? dice.Between(0.8, 1.2) : 0;
+        var isAfterLongRun = DemoWorkout.On(yesterday) is { Kind: DemoWorkoutKind.LongRun };
+        var hours = 7.1 + (0.7 * DemoRhythm.SleepLength(date));
+        hours += _isWeekend ? 0.2 : 0;
+        hours += isAfterLongRun ? dice.Between(0.8, 1.2) : 0;
         var start = end.AddMinutes(-Math.Round(hours * 60));
 
         // The watch comes back on the wrist only after a day without it, so that night starts past midnight.
         var midnight = At(TimeOnly.MinValue);
-        return DemoGaps.WithoutWatch(yesterday) && start < midnight
-            ? new DemoSleep(midnight.AddMinutes(12), end)
-            : new DemoSleep(start, end);
+        if (DemoGaps.WithoutWatch(yesterday) && start < midnight)
+        {
+            start = midnight.AddMinutes(12);
+        }
+
+        return new DemoSleep(start, end) { Night = MeasureNight(end - start, isAfterLongRun, dice) };
+    }
+
+    private DemoNight MeasureNight(TimeSpan length, bool isAfterLongRun, DemoDice dice)
+    {
+        // Eating far too little costs a few milliseconds of HRV the next night. How late the training was does not matter.
+        var deficit = new DemoDay(date.AddDays(-1), timeZone).GetDeficit();
+        var strain = Math.Clamp((deficit - 350) / 300, 0, 1);
+        var variability = 63 + (3 * DemoRhythm.Season(date, topDay: 180)) + (13 * DemoRhythm.HeartRateVariability(date)) - (8 * strain);
+
+        var lowest = 47 + (5 * DemoRhythm.LowestHeartRate(date)) + (isAfterLongRun ? 1.5 : 0);
+
+        var deep = Part(0.2 + (0.09 * DemoRhythm.DeepSleep(date)));
+        var rem = Part(dice.Between(0.19, 0.25));
+        var awake = Part(dice.Between(0.03, 0.07));
+        return new DemoNight(
+            Math.Round(variability), Math.Round(lowest), Math.Round(lowest + dice.Between(4, 7), 1),
+            deep, length - deep - rem - awake, rem, awake, TimeSpan.FromMinutes(Math.Round(dice.Between(4, 18))));
+
+        TimeSpan Part(double share) => TimeSpan.FromSeconds(Math.Round(length.TotalMinutes * share * 2) * 30);
     }
 
     /// <returns>A short nap after some of the long runs, otherwise null.</returns>
     public DemoSleep? GetNap()
     {
-        var dice = new DemoDice(date, DemoPurpose.Nap);
-        if (Workout?.Kind != DemoWorkoutKind.LongRun || !dice.Chance(0.4))
+        if (Workout?.Kind != DemoWorkoutKind.LongRun || IsWorkoutLate || !DemoRhythm.HasNap(date))
         {
             return null;
         }
+
+        var dice = new DemoDice(date, DemoPurpose.Nap);
 
         var start = At(new TimeOnly(15, 30).AddMinutes(Math.Round(dice.Between(0, 20))));
         return new DemoSleep(start, start.AddMinutes(Math.Round(dice.Between(20, 35))), IsNap: true);
@@ -104,20 +146,21 @@ internal sealed class DemoDay(DateOnly date, TimeZoneInfo timeZone)
                     + (steps * KilocaloriesPerStep) + slot.Workout.Kilocalories,
                 (int)Math.Round(steps + slot.Workout.Steps),
                 (atEase * (1 - slot.Workout.Share)) + (slot.Workout.HeartRate * slot.Workout.Share),
-                slot.IsAsleep ? Math.Round(62 + (9 * noise)) : null);
+                sleeps.FirstOrDefault(sleep => sleep.Covers(slot.Start))?.Night is { } night
+                    ? Math.Round(night.HeartRateVariability + (9 * noise))
+                    : null);
         }).ToList();
     }
 
     /// <summary>
-    /// Meals follow both this day and the two weeks around it, so hard days end in a deficit and easy ones in a surplus,
-    /// while the balance of a whole month stays small.
+    /// Meals follow both this day and the two weeks around it, so hard days end in a deficit and easy ones in a surplus.
+    /// Over a longer time they follow the energy that was really used, which is less than the watch says, and the weight.
     /// </summary>
     public IReadOnlyList<DemoMeal> GetMeals()
     {
         var dice = new DemoDice(date, DemoPurpose.Appetite);
-        var usual = Enumerable.Range(-7, 15).Average(days => new DemoDay(date.AddDays(days), timeZone).EstimateBurned());
-        var appetite = (0.5 * EstimateBurned()) + (0.5 * usual) + dice.Between(-220, 180);
-        var isLongRun = Workout?.Kind == DemoWorkoutKind.LongRun;
+        var appetite = GetAppetite();
+        var isLongRun = Workout?.Kind == DemoWorkoutKind.LongRun && !IsWorkoutLate;
 
         (string Key, DemoName Name, TimeOnly Time, double Share, DemoPortion[] Dish)[] plan =
         [
@@ -126,7 +169,7 @@ internal sealed class DemoDay(DateOnly date, TimeZoneInfo timeZone)
                 isLongRun ? DemoMenu.LongRunFuel : DemoMenu.On(date, DemoMenu.SecondBreakfasts)),
             ("dinner", Dinner, _isWeekend ? new(14, 30) : new(13, 15), 0.30, DemoMenu.On(date, DemoMenu.Dinners)),
             ("snack", Snack, new(16, 20), 0.10, DemoMenu.On(date, DemoMenu.Snacks)),
-            ("supper", Supper, new(19, 40), 0.25, DemoMenu.On(date, DemoMenu.Suppers)),
+            ("supper", Supper, IsWorkoutLate ? new(20, 40) : new(19, 40), 0.25, DemoMenu.On(date, DemoMenu.Suppers)),
         ];
 
         // Whatever one meal is short of, the next ones make up for.
@@ -158,9 +201,27 @@ internal sealed class DemoDay(DateOnly date, TimeZoneInfo timeZone)
             .ToList();
     }
 
+    private double GetAppetite()
+    {
+        var dice = new DemoDice(date, DemoPurpose.Hunger);
+        var usual = Enumerable.Range(-7, 15).Average(days => new DemoDay(date.AddDays(days), timeZone).EstimateBurned());
+
+        // Light days take away about as much as a proper meal after a long run adds.
+        var habit = Workout?.Kind == DemoWorkoutKind.LongRun && DemoRhythm.IsRefuelled(date) ? 450
+            : DemoRhythm.IsLightEatingDay(date) ? -430
+            : 0;
+
+        return (((0.5 * EstimateBurned()) + (0.5 * usual)) / DemoPerson.WatchOverstatement)
+            + DemoPerson.SurplusOn(date) + habit + dice.Between(-180, 180);
+    }
+
+    /// <summary>How much less is eaten than the watch says was burned.</summary>
+    private double GetDeficit() => EstimateBurned() - GetAppetite();
+
     private double EstimateBurned()
     {
-        const double awakeSamples = 100;
+        // Found by comparing the estimate with whole days as the app works them out.
+        const double awakeSamples = 107;
         var resting = DemoPerson.RestingPerDay(date);
         var movement = (GetWalkingSteps() * KilocaloriesPerStep) + (awakeSamples * AwakeKilocaloriesPerSample);
         var workout = Workout is null ? 0 : Workout.Kilocalories - (resting * Workout.Duration.TotalDays);

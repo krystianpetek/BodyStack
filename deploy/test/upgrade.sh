@@ -12,6 +12,14 @@ own_data() {
   database "SELECT e::text FROM \"EatenDays\" e WHERE \"AccountId\" = '$id' ORDER BY 1"
 }
 
+demo_days() {
+  database "SELECT count(DISTINCT \"Date\") FROM \"EatenDays\" e JOIN \"Accounts\" a ON a.\"Id\" = e.\"AccountId\" WHERE a.\"IsDemo\""
+}
+change() { site -o /dev/null -w '%{http_code}' -X "$1" -H "X-XSRF-TOKEN: $(csrf)" "${@:3}" "https://$HOST/api/$2"; }
+
+# The changes in the database that only the new version knows. Going back restores the backup when there are any.
+new_migrations=$(comm -13 <(LC_ALL=C sort ~/test/earlier/migrations) <(LC_ALL=C sort ~/test/package/migrations))
+
 headline "The earlier release, with an account, a connection and meals"
 make_release ~/test/earlier earlier ''
 make_release ~/test/package new ''
@@ -26,6 +34,7 @@ expect_connection
 expect_connection
 before=$(own_data)
 expect "there are meals to lose" "$before" Porridge
+before_update=$before password_before_update=$password
 
 headline "Update"
 deploy new < /dev/null
@@ -40,18 +49,41 @@ password='changed after update'
 expect "signing in with it" "$(sign_in)" "204 after 0 redirects"
 before=$(own_data)
 
+headline "What is new works on the old data"
+expect "a day" "$(site "https://$HOST/api/days/2025-05-10")" '"eaten":{"kcal":500'
+expect "the demo covers a year" "$([[ $(demo_days) -gt 365 ]] && echo yes)" yes
+expect "saving a weight" "$(change PUT weights/2025-05-10 --json '{"kg":71.4}')" 204
+expect "reading it" "$(site "https://$HOST/api/weights?from=2025-05-01&to=2025-05-31")" '"kg":71.4'
+expect "fetching the whole history" "$(change POST history-import)" 202
+expect "it runs" "$(site "https://$HOST/api/history-import")" '"status":"running"'
+expect "stopping it" "$(change POST history-import/stop)" 204
+expect "it stopped" "$(site "https://$HOST/api/history-import")" '"status":"stopped"'
+before=$(own_data)
+
 headline "Going back"
-deploy new rollback < /dev/null
+if [[ -n $new_migrations ]]; then
+  echo "The new version changed the database: $new_migrations"
+  deploy new rollback <<< "nie"
+  expect "without TAK nothing changes" "$(running_version)" "bodystack-app:new healthy"
+  deploy new rollback <<< "TAK"
+  before=$before_update
+  password=$password_before_update
+else
+  deploy new rollback < /dev/null
+fi
 expect "exit code" "$status" 0
 expect "running" "$(running_version)" "bodystack-app:earlier healthy"
-expect "the data is the same, with what the update added" "$(own_data)" "$before"
-expect "still signed in" "$(account)" "$email"
+expect "the data is as it should be" "$(own_data)" "$before"
+expect "signing in" "$(sign_in)" "204 after 0 redirects"
+expect "the account" "$(account)" "$email"
 expect_connection
+before=$(own_data)
 
 headline "And forward again"
 deploy new < /dev/null
 expect "exit code" "$status" 0
 expect "running" "$(running_version)" "bodystack-app:new healthy"
+expect "the data is the same" "$(own_data)" "$before"
 expect "still signed in" "$(account)" "$email"
 expect_connection
 

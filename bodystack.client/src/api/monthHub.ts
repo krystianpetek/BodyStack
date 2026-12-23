@@ -1,28 +1,31 @@
 import { HubConnectionBuilder, HubConnectionState, LogLevel } from '@microsoft/signalr'
 import { ApiError } from './client'
-import type { RecalculationProgress } from './contract'
+import type { HistoryImport, RecalculationProgress } from './contract'
 
 interface Listeners {
-  onProgress: (progress: RecalculationProgress) => void
-  onDayReady: (date: string) => void
+  onProgress?: (progress: RecalculationProgress) => void
+  onDayReady?: (date: string) => void
+  onHistoryProgress?: (progress: HistoryImport) => void
   /** The connection came back, but messages sent in between are lost. */
   onReconnected: () => void
-  onLost: () => void
+  onLost?: () => void
 }
 
-/** Live messages about recalculating a month. The server decides whose messages arrive here. */
-export function createMonthHub({ onProgress, onDayReady, onReconnected, onLost }: Listeners) {
+/** Live messages about recalculating a month and fetching the history. The server decides whose messages arrive here. */
+export function createMonthHub({ onProgress, onDayReady, onHistoryProgress, onReconnected, onLost }: Listeners) {
   const connection = new HubConnectionBuilder()
     .withUrl('/hubs/months')
     .withAutomaticReconnect()
     .configureLogging(LogLevel.None)
     .build()
 
-  connection.on('Progress', onProgress)
-  connection.on('DayReady', (message: { date: string }) => onDayReady(message.date))
+  // SignalR complains about messages that nobody listens to, so every one has a listener.
+  connection.on('Progress', (progress: RecalculationProgress) => onProgress?.(progress))
+  connection.on('DayReady', (message: { date: string }) => onDayReady?.(message.date))
+  connection.on('HistoryProgress', (progress: HistoryImport) => onHistoryProgress?.(progress))
   connection.onreconnected(onReconnected)
   connection.onclose(error => {
-    if (error) onLost()
+    if (error) onLost?.()
   })
 
   let starting: Promise<void> | null = null

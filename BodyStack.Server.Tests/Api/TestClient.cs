@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Net.WebSockets;
 using System.Text.Json;
 using BodyStack.Server.Api;
+using BodyStack.Server.Application.Imports;
 using BodyStack.Server.Realtime;
 using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.Mvc.Testing.Handlers;
@@ -50,7 +51,7 @@ public sealed class TestClient
 
     public Task<HttpResponseMessage> SendAsync(HttpMethod method, string url, object? body = null)
     {
-        var request = new HttpRequestMessage(method, url) { Content = body is null ? null : JsonContent.Create(body) };
+        var request = new HttpRequestMessage(method, url) { Content = body as HttpContent ?? (body is null ? null : JsonContent.Create(body)) };
         if (_cookies.GetCookies(BaseAddress)[Csrf.CookieName] is { } token)
         {
             request.Headers.Add(Csrf.HeaderName, token.Value);
@@ -129,6 +130,7 @@ public sealed class TestClient
 public sealed class LiveUpdates : IAsyncDisposable
 {
     private readonly List<MonthProgress> _progress = [];
+    private readonly List<HistoryImportView> _history = [];
     private TaskCompletionSource _changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public LiveUpdates(HubConnection connection)
@@ -141,6 +143,13 @@ public sealed class LiveUpdates : IAsyncDisposable
                 _progress.Add(progress);
                 _changed.TrySetResult();
                 _changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            }
+        });
+        connection.On<HistoryImportView>(nameof(IMonthClient.HistoryProgress), progress =>
+        {
+            lock (_progress)
+            {
+                _history.Add(progress);
             }
         });
         connection.On<DayReady>(nameof(IMonthClient.DayReady), day =>
@@ -163,6 +172,17 @@ public sealed class LiveUpdates : IAsyncDisposable
             lock (_progress)
             {
                 return _progress.ToList();
+            }
+        }
+    }
+
+    public IReadOnlyList<HistoryImportView> History
+    {
+        get
+        {
+            lock (_progress)
+            {
+                return _history.ToList();
             }
         }
     }

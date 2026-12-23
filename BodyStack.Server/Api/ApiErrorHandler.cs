@@ -18,6 +18,7 @@ public sealed class ApiErrorHandler(IProblemDetailsService problemDetails, ILogg
             ConnectionUnavailableException ex => (StatusCodes.Status409Conflict, ex.ErrorCode),
             MonthExportIncompleteException ex => (StatusCodes.Status409Conflict, ex.ErrorCode),
             ConnectionRejectedException ex => (StatusCodes.Status400BadRequest, ex.ErrorCode),
+            WeightsUnreadableException ex => (StatusCodes.Status400BadRequest, ex.ErrorCode),
             DemoReadOnlyException ex => (StatusCodes.Status403Forbidden, ex.ErrorCode),
             LimitReachedException ex => (StatusCodes.Status429TooManyRequests, ex.ErrorCode),
             DomainException ex => (StatusCodes.Status502BadGateway, ex.ErrorCode),

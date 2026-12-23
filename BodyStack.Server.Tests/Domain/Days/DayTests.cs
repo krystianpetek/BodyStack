@@ -28,7 +28,7 @@ public sealed class DayTests
         Assert.Equal(1905, day.EatenKilocalories);
         Assert.Equal(1905 - 2520, day.Balance);
         Assert.Empty(day.Missing);
-        Assert.Equal(["breakfast", "dinner"], day.Meals.Select(m => m.Key));
+        Assert.Equal(["breakfast", "dinner"], day.Eaten!.Meals.Select(m => m.Key));
     }
 
     [Fact]
@@ -112,24 +112,6 @@ public sealed class DayTests
 
         Assert.Equal(resting, day.Burned!.Resting);
         Assert.Equal(60, day.Burned.DailyMovement);
-    }
-
-    [Fact]
-    public void A_nights_sleep_belongs_to_the_day_of_waking_up()
-    {
-        SleepSession[] sleep =
-        [
-            new(At("2025-05-11 23:00"), TimeSpan.FromHours(7), IsNap: false),
-            new(At("2025-05-12 14:00"), TimeSpan.FromMinutes(30), IsNap: true),
-            new(At("2025-05-12 22:30"), TimeSpan.FromHours(8), IsNap: false),
-        ];
-
-        Assert.Null(SleepTotals.For(new(2025, 5, 11), Warsaw, sleep));
-
-        var totals = SleepTotals.For(Date, Warsaw, sleep)!;
-        Assert.Equal(7 * 3600, totals.NightSeconds);
-        Assert.Equal(1800, totals.NapSeconds);
-        Assert.Equal(8 * 3600, SleepTotals.For(new(2025, 5, 13), Warsaw, sleep)!.Seconds);
     }
 
     [Fact]

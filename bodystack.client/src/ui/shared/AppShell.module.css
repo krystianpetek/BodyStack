@@ -40,8 +40,11 @@
   font-weight: 700;
 }
 
-.header nav {
-  display: contents;
+.header nav,
+.account {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
 }
 
 .header a:hover,
@@ -50,14 +53,14 @@
   text-underline-offset: 6px;
 }
 
-.header nav a[aria-current='page'] {
+.header a[aria-current='page'] {
   font-weight: 700;
   text-decoration: underline;
   text-decoration-thickness: 3px;
   text-underline-offset: 6px;
 }
 
-.right {
+.account {
   margin-left: auto;
   font-weight: 600;
 }
@@ -121,12 +124,26 @@
   background: var(--panel);
 }
 
+/* The main navigation gets a row of its own, where all five entries fit next to each other. */
+@media (max-width: 720px) {
+  .header nav {
+    order: 1;
+    width: 100%;
+  }
+
+  .demo {
+    order: 2;
+  }
+}
+
 @media (max-width: 480px) {
   .page {
     padding: 14px 16px 22px;
   }
 
-  .header {
+  .header,
+  .header nav,
+  .account {
     column-gap: 14px;
   }
 }

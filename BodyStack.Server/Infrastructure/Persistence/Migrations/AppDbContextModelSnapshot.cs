@@ -125,6 +125,49 @@ namespace BodyStack.Server.Infrastructure.Persistence.Migrations
                     b.ToTable("Connections");
                 });
 
+            modelBuilder.Entity("BodyStack.Server.Domain.Imports.HistoryImport", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("EmptyDays")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateOnly?>("FirstMealDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("FirstWatchDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("NewestDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("NextDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("WatchDone")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("AccountId");
+
+                    b.ToTable("HistoryImports");
+                });
+
             modelBuilder.Entity("BodyStack.Server.Domain.Meals.EatenDay", b =>
                 {
                     b.Property<Guid>("AccountId")
@@ -147,6 +190,130 @@ namespace BodyStack.Server.Infrastructure.Persistence.Migrations
                     b.HasKey("AccountId", "Date");
 
                     b.ToTable("EatenDays");
+                });
+
+            modelBuilder.Entity("BodyStack.Server.Domain.Watch.SleepRecord", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsNap")
+                        .HasColumnType("boolean");
+
+                    b.Property<double?>("AverageHeartRate")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("AverageHrv")
+                        .HasColumnType("double precision");
+
+                    b.Property<int?>("AwakeSeconds")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<int?>("DeepSeconds")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("DurationSeconds")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("FallingAsleepSeconds")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("LightSeconds")
+                        .HasColumnType("integer");
+
+                    b.Property<double?>("LowestHeartRate")
+                        .HasColumnType("double precision");
+
+                    b.Property<int?>("RemSeconds")
+                        .HasColumnType("integer");
+
+                    b.HasKey("AccountId", "StartedAt", "IsNap");
+
+                    b.HasIndex("AccountId", "Date");
+
+                    b.ToTable("Sleep");
+                });
+
+            modelBuilder.Entity("BodyStack.Server.Domain.Watch.WorkoutRecord", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Id")
+                        .HasColumnType("text");
+
+                    b.Property<double?>("AscentMeters")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("AverageHeartRate")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("AverageTemperature")
+                        .HasColumnType("double precision");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<double?>("DescentMeters")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("DistanceMeters")
+                        .HasColumnType("double precision");
+
+                    b.Property<int>("DurationSeconds")
+                        .HasColumnType("integer");
+
+                    b.Property<double?>("Kilocalories")
+                        .HasColumnType("double precision");
+
+                    b.Property<DateTime>("LocalEnd")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<DateTime>("LocalStart")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<double?>("MaxHeartRate")
+                        .HasColumnType("double precision");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<double?>("TrainingStressScore")
+                        .HasColumnType("double precision");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.HasKey("AccountId", "Id");
+
+                    b.HasIndex("AccountId", "Date");
+
+                    b.ToTable("Workouts");
+                });
+
+            modelBuilder.Entity("BodyStack.Server.Domain.Weights.WeightRecord", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("Kilograms")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)");
+
+                    b.HasKey("AccountId", "Date");
+
+                    b.ToTable("Weights");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
@@ -222,7 +389,43 @@ namespace BodyStack.Server.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("BodyStack.Server.Domain.Imports.HistoryImport", b =>
+                {
+                    b.HasOne("BodyStack.Server.Domain.Accounts.Account", null)
+                        .WithOne()
+                        .HasForeignKey("BodyStack.Server.Domain.Imports.HistoryImport", "AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("BodyStack.Server.Domain.Meals.EatenDay", b =>
+                {
+                    b.HasOne("BodyStack.Server.Domain.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("BodyStack.Server.Domain.Watch.SleepRecord", b =>
+                {
+                    b.HasOne("BodyStack.Server.Domain.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("BodyStack.Server.Domain.Watch.WorkoutRecord", b =>
+                {
+                    b.HasOne("BodyStack.Server.Domain.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("BodyStack.Server.Domain.Weights.WeightRecord", b =>
                 {
                     b.HasOne("BodyStack.Server.Domain.Accounts.Account", null)
                         .WithMany()

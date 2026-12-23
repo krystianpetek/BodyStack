@@ -1,4 +1,5 @@
 using BodyStack.Server.Application.Connections;
+using BodyStack.Server.Application.Weights;
 using BodyStack.Server.Domain.Days;
 using BodyStack.Server.Infrastructure.Persistence;
 using BodyStack.Server.Integrations.Demo;
@@ -7,10 +8,10 @@ using Microsoft.EntityFrameworkCore;
 namespace BodyStack.Server.Application.Demo;
 
 /// <summary>
-/// Keeps every month of the demo calculated, so visitors never have to. Runs before the server starts to answer, and
-/// again on the first request after a meal or midnight has changed the story.
+/// Keeps the meals and weights of the whole demo stored, so visitors never have to wait for them. Runs before the server
+/// starts to answer, and again on the first request after a meal, a weighing or midnight has changed the story.
 /// </summary>
-public sealed class DemoMeals(IServiceScopeFactory scopes, TimeProvider clock) : IDisposable
+public sealed class DemoData(IServiceScopeFactory scopes, TimeProvider clock) : IDisposable
 {
     private readonly SemaphoreSlim _lock = new(1, 1);
 
@@ -48,6 +49,7 @@ public sealed class DemoMeals(IServiceScopeFactory scopes, TimeProvider clock) :
         using var scope = scopes.CreateScope();
         var account = await scope.ServiceProvider.GetRequiredService<DemoAccount>().GetAsync(cancellationToken);
         var fitatu = scope.ServiceProvider.GetRequiredService<FitatuMeals>();
+        var weights = scope.ServiceProvider.GetRequiredService<WeightStore>();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
         var story = new DemoStory(account.GetTimeZone(), clock);
@@ -56,15 +58,19 @@ public sealed class DemoMeals(IServiceScopeFactory scopes, TimeProvider clock) :
         await db.EatenDays
             .Where(day => day.AccountId == account.Id && day.Date < story.FirstDay)
             .ExecuteDeleteAsync(cancellationToken);
+        await db.Weights
+            .Where(weight => weight.AccountId == account.Id && weight.Date < story.FirstDay)
+            .ExecuteDeleteAsync(cancellationToken);
 
         // Older days no longer change. The rest of the month is stored as empty, so that it can be exported.
         var from = last?.Date.AddDays(-DemoGaps.ShownAfterDays) ?? story.FirstDay;
         var to = new YearMonth(story.Today.Year, story.Today.Month).LastDay;
-        for (var date = from; date <= to; date = date.AddDays(1))
-        {
-            await fitatu.FetchDayAsync(account, date, cancellationToken);
-        }
+        await fitatu.FetchDaysAsync(account, from, to, cancellationToken);
+        await weights.SetAsync(
+            account.Id,
+            story.GetWeights().Where(weight => weight.Key >= from).ToDictionary(),
+            cancellationToken);
 
-        return new Update(story.Today, story.GetNextMealChange());
+        return new Update(story.Today, story.GetNextChange());
     }
 }

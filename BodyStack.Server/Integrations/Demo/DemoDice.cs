@@ -35,4 +35,6 @@ internal enum DemoPurpose : byte
     Samples,
     Appetite,
     Gaps,
+    Weight,
+    Hunger,
 }

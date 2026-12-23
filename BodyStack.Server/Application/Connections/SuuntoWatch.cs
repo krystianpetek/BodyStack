@@ -1,16 +1,20 @@
 using BodyStack.Server.Domain.Accounts;
 using BodyStack.Server.Domain.Exceptions;
 using BodyStack.Server.Domain.Watch;
+using BodyStack.Server.Infrastructure.Persistence;
 using BodyStack.Server.Integrations.Demo;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 
 namespace BodyStack.Server.Application.Connections;
 
 /// <summary>An account's Suunto connection and the watch data drawn from it.</summary>
 /// <remarks>
-/// Suunto can only export the whole history at once, so it is kept in memory for a while. Nothing is written to disk.
+/// Suunto can only export the whole history at once, so it is kept in memory for a while. Nights and workouts are also
+/// stored each time, see <see cref="WatchHistory"/>. Positions and routes are never read.
 /// </remarks>
 public sealed class SuuntoWatch(
+    AppDbContext db,
     ConnectionStore connections,
     IServiceClientFactory clients,
     AccountLocks locks,
@@ -38,10 +42,14 @@ public sealed class SuuntoWatch(
         await connections.SaveAsync(account.Id, Service, externalUserId: null, token, refreshToken: null, cancellationToken);
     }
 
+    /// <summary>Removes the connection, and the nights and workouts drawn from it. Reconnecting brings them back.</summary>
     public async Task DisconnectAsync(Guid accountId, CancellationToken cancellationToken)
     {
+        using var _ = await LockStoredAsync(accountId, cancellationToken);
         await connections.RemoveAsync(accountId, Service, cancellationToken);
         Forget(accountId);
+        await db.Sleep.Where(s => s.AccountId == accountId).ExecuteDeleteAsync(cancellationToken);
+        await db.Workouts.Where(w => w.AccountId == accountId).ExecuteDeleteAsync(cancellationToken);
     }
 
     /// <summary>Makes the next read fetch fresh data.</summary>
@@ -74,6 +82,7 @@ public sealed class SuuntoWatch(
             await Task.WhenAll(activity, workouts, sleep, profile);
 
             var data = new WatchData(await activity, await workouts, await sleep, await profile);
+            await StoreAsync(account, credentials, data, cancellationToken);
 
             // The demo costs nothing to ask again, so its current day always reaches up to now.
             var freshUntil = account.IsDemo ? DemoStory.NextSampleAfter(now) : now + CacheTime;
@@ -99,4 +108,23 @@ public sealed class SuuntoWatch(
             return null;
         }
     }
+
+    private async Task StoreAsync(
+        Account account, ConnectionCredentials source, WatchData data, CancellationToken cancellationToken)
+    {
+        using var _ = await LockStoredAsync(account.Id, cancellationToken);
+
+        // The person may have disconnected, or used another token, while the data was being fetched.
+        var current = await connections.GetCredentialsAsync(account.Id, Service, cancellationToken);
+        if (current.ConnectedAt != source.ConnectedAt)
+        {
+            throw new ConnectionUnavailableException(Service, ConnectionStatus.Disconnected);
+        }
+
+        await WatchHistory.StoreAsync(db, account, data, cancellationToken);
+    }
+
+    /// <summary>Not the lock for fetching, so that disconnecting never waits for Suunto.</summary>
+    private Task<IDisposable> LockStoredAsync(Guid accountId, CancellationToken cancellationToken)
+        => locks.AcquireAsync(accountId, "suunto-stored", cancellationToken);
 }

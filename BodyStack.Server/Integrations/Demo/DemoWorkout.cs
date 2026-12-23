@@ -15,6 +15,7 @@ internal enum DemoWorkoutKind
 /// A week has two or three weekday sessions, a long run and sometimes a hike. The long run grows for three weeks and
 /// is short in the fourth. Energy follows from weight, distance and ascent, and heart rate follows from energy per
 /// hour, so the numbers of one workout always fit together.
+/// Some weekday sessions, and some long runs on hot days, start later than the others. Nothing else depends on that.
 /// </remarks>
 internal sealed record DemoWorkout(
     DemoWorkoutKind Kind,
@@ -28,9 +29,27 @@ internal sealed record DemoWorkout(
     double StepsPerMinute,
     IReadOnlyList<double> HeartRateByMinute)
 {
+    /// <summary>Best effort for an hour, in beats per minute. The training stress score compares with it.</summary>
+    private const double ThresholdHeartRate = 170;
+
     private static readonly double[] LongRunKilometers = [14, 17, 20, 12];
 
     public double AverageHeartRate => HeartRateByMinute.Average();
+
+    /// <summary>An hour at the threshold counts as 100.</summary>
+    public double TrainingStressScore
+    {
+        get
+        {
+            var intensity = (AverageHeartRate - DemoPerson.RestingHeartRate) / (ThresholdHeartRate - DemoPerson.RestingHeartRate);
+            return Math.Round(100 * Duration.TotalHours * intensity * intensity, 1);
+        }
+    }
+
+    /// <summary>In degrees Celsius, measured on the wrist. The gym is always equally warm.</summary>
+    public double AverageTemperature => Kind == DemoWorkoutKind.Strength
+        ? 22
+        : Math.Round(12.5 + (10 * DemoRhythm.Season(Date, topDay: 200)) + (3 * DemoRhythm.LowestHeartRate(Date)), 1);
 
     /// <summary>The number Suunto uses for this kind of sport.</summary>
     public int SuuntoActivityId => Kind switch
@@ -114,7 +133,9 @@ internal sealed record DemoWorkout(
     {
         var isWeekend = date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday;
         var earliest = kind == DemoWorkoutKind.Hike ? new TimeOnly(9, 50)
+            : kind == DemoWorkoutKind.LongRun && DemoRhythm.IsLateLongRun(date) ? new TimeOnly(17, 45)
             : isWeekend ? new TimeOnly(8, 50)
+            : DemoRhythm.IsLateSession(date) ? new TimeOnly(18, 40)
             : new TimeOnly(17, 20);
         return earliest.AddMinutes(Math.Round(dice.Between(0, 30)));
     }

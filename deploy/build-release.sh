@@ -22,8 +22,9 @@ if [[ -e $package ]]; then
 fi
 
 # BuildKit adds a second, "unknown" platform with provenance, which older versions of Docker cannot load.
-docker build --platform linux/amd64 --provenance=false --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" \
-  -t "bodystack-app:$version" .
+commit=$(git rev-parse HEAD)
+docker build --platform linux/amd64 --provenance=false --build-arg "COMMIT=$commit" \
+  --label "org.opencontainers.image.revision=$commit" -t "bodystack-app:$version" .
 
 mkdir -p "$package"
 docker save "bodystack-app:$version" | gzip > "$package/image.tar.gz"

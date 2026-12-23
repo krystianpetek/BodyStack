@@ -23,5 +23,5 @@ export function useDayNames() {
     }
   }
 
-  return { mealName, blockName }
+  return { mealName, workoutName, blockName }
 }

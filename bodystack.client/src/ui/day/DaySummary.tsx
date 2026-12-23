@@ -1,4 +1,5 @@
 import type { Connection, DayView } from '../../api/contract'
+import { NumberLink } from '../explain/NumberLink'
 import { clockTime } from '../shared/dates'
 import { Facts, type Fact } from '../shared/Facts'
 import { useTexts } from '../texts'
@@ -27,8 +28,9 @@ export function DaySummary({ day, connections, selected, detailsId }: Props) {
       [t('details.fat'), format.grams(eaten.fat)],
     )
   }
-  if (sleep) facts.push([t('details.sleep'), format.duration(sleep.seconds)])
-  else if (day.burned) facts.push([t('details.sleep'), t('details.noData')])
+  if (sleep) {
+    facts.push([t('details.sleep'), <NumberLink name="sleep">{format.duration(sleep.seconds)}</NumberLink>])
+  } else if (day.burned) facts.push([t('details.sleep'), t('details.noData')])
 
   return (
     <div>
@@ -53,7 +55,11 @@ function DayResult({ day }: { day: DayView }) {
     const balance = day.balance ?? 0
     const amount = format.kcal(Math.abs(balance))
     const result = balance < 0 ? 'deficit' : balance > 0 ? 'surplus' : 'even'
-    return <p className={styles.result}>{t(`day.${result}`, { amount })}</p>
+    return (
+      <p className={styles.result}>
+        <NumberLink name="balance">{t(`day.${result}`, { amount })}</NumberLink>
+      </p>
+    )
   }
 
   const asOf = day.asOf && t('day.asOf', { time: clockTime(day.asOf) })

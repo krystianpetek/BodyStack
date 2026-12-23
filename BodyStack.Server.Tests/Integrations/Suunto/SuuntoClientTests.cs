@@ -58,6 +58,48 @@ public sealed class SuuntoClientTests
     }
 
     [Fact]
+    public async Task What_a_night_was_like_is_read_and_whatever_is_missing_stays_missing()
+    {
+        const string lines = """
+            {"timestamp":"2025-05-10T23:00:00.000+02:00","entryData":{"sleepId":1,"duration":25200.0,"isNap":false,"avgHrv":58.4,"hrMin":0.75,"hrAvg":0.9,"deepSleepDuration":5400.0,"lightSleepDuration":12600.0,"remSleepDuration":5400.0,"wakeAfterSleepOnsetDuration":1800.0,"sleepOnsetLatencyDuration":600.0}}
+            {"timestamp":"2025-05-11T23:00:00.000+02:00","entryData":{"sleepId":2,"duration":25200.0,"isNap":false}}
+            """;
+
+        var sleep = await CreateClient(StubHttpHandler.Json(lines)).GetSleepAsync("token", default);
+
+        Assert.Equal(58.4, sleep[0].AverageHrv);
+        Assert.Equal(45, sleep[0].LowestHeartRate!.Value, 6); // 0.75 beats a second
+        Assert.Equal(54, sleep[0].AverageHeartRate!.Value, 6);
+        Assert.Equal(TimeSpan.FromMinutes(90), sleep[0].Deep);
+        Assert.Equal(TimeSpan.FromMinutes(210), sleep[0].Light);
+        Assert.Equal(TimeSpan.FromMinutes(90), sleep[0].Rem);
+        Assert.Equal(TimeSpan.FromMinutes(30), sleep[0].Awake);
+        Assert.Equal(TimeSpan.FromMinutes(10), sleep[0].FallingAsleep);
+        Assert.Equal(new SleepSession(sleep[1].Start, TimeSpan.FromHours(7), IsNap: false), sleep[1]);
+    }
+
+    [Fact]
+    public async Task Stress_score_temperature_and_time_offset_of_a_workout_are_read_when_they_are_there()
+    {
+        const string json = """
+            {"payload":[
+              {"workoutKey":"a","activityId":1,"startTime":1747029600000,"totalTime":1800.0,"timeOffsetInMinutes":120,
+               "tss":{"trainingStressScore":48.2},"extensions":[{"type":"FitnessExtension"},{"type":"SummaryExtension","avgTemperature":291.15}]},
+              {"workoutKey":"b","activityId":1,"startTime":1747040400000,"totalTime":60.0,"tss":null,"extensions":[]}
+            ]}
+            """;
+
+        var workouts = await CreateClient(StubHttpHandler.Json(json)).GetWorkoutsAsync("token", default);
+
+        Assert.Equal(48.2, workouts[0].TrainingStressScore);
+        Assert.Equal(18, workouts[0].AverageTemperature!.Value, 6); // from kelvins
+        Assert.Equal(TimeSpan.FromHours(2), workouts[0].UtcOffset);
+        Assert.Null(workouts[1].TrainingStressScore);
+        Assert.Null(workouts[1].AverageTemperature);
+        Assert.Null(workouts[1].UtcOffset);
+    }
+
+    [Fact]
     public async Task Workouts_are_read_and_unreadable_ones_skipped()
     {
         const string json = """
