@@ -43,9 +43,12 @@ export async function openDemo() {
   await request('/api/demo', { method: 'POST' })
 }
 
-/** The demo names its meals and food in the given language. */
-export function getDay(date: string, language: string, signal?: AbortSignal) {
-  return getJson<DayView>(`/api/days/${date}`, { signal, headers: { 'Accept-Language': language } })
+/**
+ * The demo names its meals and food in the given language.
+ * @param isFollowing Asks only what has come since, without making the server look for newer data once more.
+ */
+export function getDay(date: string, language: string, isFollowing = false, signal?: AbortSignal) {
+  return getJson<DayView>(`/api/days/${date}${isFollowing ? '?following=true' : ''}`, { signal, headers: { 'Accept-Language': language } })
 }
 
 export function getMonth(month: string, signal?: AbortSignal) {
@@ -60,6 +63,11 @@ export async function recalculateMonth(month: string) {
 export async function getMonthCsv(month: string): Promise<Blob> {
   const response = await request(`/api/months/${month}/export.csv`)
   return response.blob()
+}
+
+/** Lets services that did not answer be asked again right away. */
+export async function allowRetry() {
+  await request('/api/connections/retry', { method: 'POST' })
 }
 
 export function getConnections(signal?: AbortSignal) {

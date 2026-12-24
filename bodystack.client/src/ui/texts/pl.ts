@@ -57,6 +57,7 @@ export const pl = {
     less: '{{amount}} mniej',
     resting: 'Spoczynek',
     dailyMovement: 'Codzienny ruch',
+    wholeDay: 'Cały dzień',
     noKcal: 'brak kcal',
     smallBlocks: 'Zbyt małe, by podpisać je w stosie',
     shrunk: 'Ten dzień nie mieści się w zwykłej skali. Oba stosy są niższe o {{percent}}.',
@@ -68,10 +69,50 @@ export const pl = {
     restingSoFar: 'Spoczynek liczymy tylko do tej godziny.',
     future: 'Ten dzień dopiero nadejdzie',
     futureHelp: 'Bilans pojawi się, gdy dzień się skończy.',
+    waiting: { meals: 'posiłki', watch: 'zegarek' },
+    fetching: { fitatu: 'Pobieramy posiłki…', suunto: 'Pobieramy dane z zegarka…', intervals: 'Pobieramy dane z intervals.icu…' },
+    slow: {
+      fitatu: 'Fitatu odpowiada powoli. Posiłki pojawią się tu same.',
+      suunto: 'Suunto odpowiada powoli. Dane pojawią się tu same.',
+      intervals: 'intervals.icu odpowiada powoli. Dane pojawią się tu same.',
+    },
+    noBalanceYet: 'Jeszcze bez bilansu',
+    open: {
+      waiting: 'Bilans pojawi się, gdy będą wszystkie dane.',
+      failed: 'Nie udało się pobrać wszystkich danych z tego dnia.',
+      expired: 'Danych może brakować, bo połączenie wygasło, zanim ten dzień się skończył.',
+      early: 'Zjedzone kalorie pobrano z intervals.icu, zanim ten dzień się skończył, więc mogą być niepełne.',
+    },
     noBalance: 'Bez bilansu',
     missingMeals: 'Brakuje posiłków, więc ten dzień nie wchodzi do średnich.',
     missingWatch: 'Brakuje danych z zegarka, więc ten dzień nie wchodzi do średnich.',
     missingBoth: 'Brakuje posiłków i danych z zegarka, więc ten dzień nie wchodzi do średnich.',
+  },
+  updates: {
+    checking: 'Sprawdzamy, czy są nowe dane',
+    failed: {
+      meals: 'Nie udało się pobrać posiłków.',
+      watch: 'Nie udało się pobrać danych z zegarka.',
+      intervals: 'Nie udało się pobrać danych z intervals.icu.',
+      several: 'Nie udało się pobrać nowych danych.',
+    },
+    intervalsExpired: 'Połączenie z intervals.icu wygasło.',
+    reconnect: 'Połącz ponownie',
+  },
+  standIn: {
+    eaten:
+      'Zjedzone kalorie są z intervals.icu, bo z Fitatu nie ma posiłków z tego dnia. Mogą być nieaktualne, jeśli w Fitatu coś się od tamtej pory zmieniło.',
+    noMeals: 'intervals.icu podaje jedną sumę na cały dzień, bez podziału na posiłki.',
+    title: 'Z intervals.icu',
+    fromWatch: 'Treningi z zegarka',
+    restingHeartRate: 'Tętno spoczynkowe',
+    sleep: 'Długość snu jest z intervals.icu. Sen przesłany tam z zegarka bywa krótszy niż w rzeczywistości.',
+    night: '{{length}}, z intervals.icu',
+    workoutEnergy: 'Kalorie treningu',
+    workouts:
+      'Kalorie treningu pokazujemy tak, jak podaje je intervals.icu, i do niczego ich nie dodajemy. Nie ma tam energii z codziennego ruchu, więc ten dzień nie ma bilansu.',
+    noBalance: 'Brakuje energii z codziennego ruchu, więc ten dzień nie ma bilansu.',
+    days: 'Dni, w których zjedzone kalorie są z intervals.icu, bo z Fitatu nie ma posiłków: {{days}}.',
   },
   missing: {
     meals: {
@@ -131,6 +172,12 @@ export const pl = {
       sleep: 'Skąd ta liczba?',
       balance: 'Skąd ten bilans?',
     },
+    unknown: {
+      waiting: 'Dane do tej liczby są jeszcze w drodze.',
+      failed: 'Danych do tej liczby nie udało się pobrać.',
+      expired: 'Danych do tej liczby może brakować, bo połączenie wygasło.',
+      early: 'Dane do tej liczby pobrano, zanim dzień się skończył.',
+    },
     missing: {
       eaten: 'Tego dnia nie ma posiłków, więc nie ma czego dodać.',
       burned: 'Tego dnia nie ma danych z zegarka, więc nie wiadomo, ile energii wyszło.',
@@ -145,6 +192,7 @@ export const pl = {
       mealsTitle: 'Produkty składają się na posiłki.',
       mealsHelp: 'Fitatu podaje energię z ułamkami. Zaokrąglamy sumę dnia, więc produkt może różnić się o 1 kcal.',
       resultTitle: 'Posiłki dają razem <eaten>{{amount}}</eaten>.',
+      totalTitle: 'intervals.icu podaje na ten dzień <eaten>{{amount}}</eaten>.',
       nutrients: 'Składniki całego dnia',
     },
     burned: {
@@ -481,7 +529,7 @@ export const pl = {
   },
   connections: {
     title: 'Połączenia',
-    help: 'BodyStack potrzebuje posiłków z Fitatu i danych z zegarka z Suunto. Waga z intervals.icu jest dodatkiem.',
+    help: 'BodyStack potrzebuje posiłków z Fitatu i danych z zegarka z Suunto. intervals.icu jest dodatkiem: daje wagę i planowane biegi, a gdy z Fitatu lub Suunto nie ma danych, pokazuje to, co ma.',
     loading: 'Wczytywanie połączeń…',
     status: { connected: 'Połączone', expired: 'Połączenie wygasło', disconnected: 'Niepołączone' },
     connect: 'Połącz {{service}}',
@@ -500,12 +548,24 @@ export const pl = {
       disconnected: 'Wklej klucz do swojego konta Suunto.',
     },
     intervals: {
-      connected: 'Waga trafia do BodyStack. Po rozłączeniu pobrana waga zostanie usunięta, a wpisana ręcznie i z pliku zostanie.',
-      expired: 'Nowa waga nie trafia do BodyStack. Wklej nowy klucz. Waga pobrana wcześniej została.',
-      disconnected: 'Potrzebne tylko do ekranu „Zegarek pod lupą”.',
+      connected: 'Dane trafiają do BodyStack. Po rozłączeniu wszystko, co stamtąd pobrano, zostanie usunięte. Twoje biegi z planami oraz waga wpisana ręcznie i z pliku zostaną.',
+      expired: 'Nowe dane nie trafiają do BodyStack. Wklej nowy klucz. Dane pobrane wcześniej zostały.',
+      disconnected: 'Niepotrzebne, jeśli Fitatu i Suunto działają. Przydaje się do wagi, planowanych biegów i dni, z których brakuje danych.',
     },
     intervalsReads:
-      'Klucz daje dostęp do całego konta intervals.icu, ale BodyStack odczytuje i zapisuje u siebie tylko datę i wagę. Niczego tam nie zmienia. Klucz jest przechowywany w postaci zaszyfrowanej i znika razem z połączeniem.',
+      'Klucz daje dostęp do całego konta intervals.icu, ale BodyStack odczytuje i zapisuje u siebie tylko wagę, zjedzone kalorie i składniki, sen, HRV, tętno spoczynkowe, treningi bez trasy i planowane biegi. Niczego tam nie zmienia. Klucz jest przechowywany w postaci zaszyfrowanej i znika razem z połączeniem.',
+    arrived: {
+      some: 'Dotarło stąd: {{what}}.',
+      waiting: 'Sprawdzamy, co tam jest…',
+      nothing: 'Nic stąd jeszcze nie dotarło.',
+      weight: 'waga',
+      eaten: 'zjedzone kalorie',
+      sleep: 'sen',
+      hrv: 'HRV',
+      restingHeartRate: 'tętno spoczynkowe',
+      workouts: 'treningi',
+      races: 'planowane biegi',
+    },
     apiKey: 'Klucz intervals.icu',
     apiKeyHint: 'Znajdziesz go w ustawieniach intervals.icu, w części Developer Settings, pod nazwą „API Key”.',
     apiKeyRequired: 'Wklej klucz.',
@@ -622,7 +682,7 @@ export const pl = {
     },
     service_busy: {
       title: 'intervals.icu prosi o przerwę',
-      help: 'BodyStack pytał o wagę zbyt często. Waga pobrana wcześniej jest na miejscu.',
+      help: 'BodyStack pytał o dane zbyt często. To, co pobrano wcześniej, jest na miejscu.',
     },
     weights_unreadable: {
       title: 'W tym pliku nie ma wagi',

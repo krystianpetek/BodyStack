@@ -1,3 +1,4 @@
+using BodyStack.Server.Application.Connections;
 using BodyStack.Server.Domain.Races;
 
 namespace BodyStack.Server.Application.Races;
@@ -23,7 +24,7 @@ public sealed record PlanLimits(int MinSeconds, int MaxSeconds, int MaxCarbohydr
 /// <summary>Where the numbers about the runner come from.</summary>
 /// <param name="KilogramsOn">The day of the weight. Null when it comes from the watch's profile.</param>
 /// <param name="KcalPerKilometer">Null unless both this and the next come from the person's own runs.</param>
-/// <param name="EnergyRuns">Runs behind the energy. Zero or few when published values are used.</param>
+/// <param name="EnergyRuns">Runs behind the energy, without those with impossible numbers. Zero or few when published values are used.</param>
 /// <param name="FitnessRuns">Runs behind the aerobic capacity. Zero when a typical value for age and sex is used.</param>
 /// <param name="UsualCarbohydrate">Average eaten in a day in the last four weeks. Null with too few days.</param>
 public sealed record RunnerView(
@@ -93,5 +94,7 @@ public sealed record EstimateView(
 /// <param name="IsSaved">Whether the plan is the one saved for the race.</param>
 /// <param name="Suggested">A realistic time from the person's own runs. Null with too few of them.</param>
 /// <param name="Runner">Null when nobody knows the body mass, and then there is no estimate either.</param>
+/// <param name="TargetSeconds">The time to finish in from the calendar of intervals.icu, if the race is there and has one.</param>
 public sealed record RacePlanView(
-    Guid RaceId, RacePlan Plan, bool IsSaved, PlanLimits Limits, FinishTime? Suggested, RunnerView? Runner, EstimateView? Estimate);
+    Guid RaceId, RacePlan Plan, bool IsSaved, PlanLimits Limits, FinishTime? Suggested, RunnerView? Runner, EstimateView? Estimate,
+    UpdatesView Updates, int? TargetSeconds);

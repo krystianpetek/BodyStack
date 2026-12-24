@@ -15,6 +15,7 @@ import { useTexts } from '../texts'
 import { BalanceChart } from './BalanceChart'
 import { MonthActions, type MonthActionsProps } from './MonthActions'
 import styles from './MonthPage.module.css'
+import { EatenElsewhere } from '../shared/EatenElsewhere'
 import { hasNoData, isMonthFinished, monthBalance } from './monthSummary'
 
 interface Props extends MonthActionsProps {
@@ -64,6 +65,7 @@ export function MonthPage({
           {hasNoData(loadable.data) ? <EmptyMonth isDemo={isDemo} /> : null}
           {!hasNoData(loadable.data) && view === 'picture' ? <MonthPicture view={loadable.data} /> : null}
           {!hasNoData(loadable.data) && view === 'sentence' ? <MonthSentence view={loadable.data} /> : null}
+          <EatenElsewhere days={loadable.data.days.filter(day => day.eatenSource === 'intervals').length} />
           <MonthActions {...actions} />
         </>
       ) : null}

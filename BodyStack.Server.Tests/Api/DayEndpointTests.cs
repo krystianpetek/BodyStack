@@ -15,17 +15,17 @@ public sealed class DayEndpointTests(ApiFixture fixture)
         var client = await _api.SignInConnectedAccountAsync();
         var energy = FakeServices.EnergyOf(client.Name);
 
-        var day = await client.GetJsonAsync("/api/days/2025-05-12");
+        var day = await client.GetUpToDateAsync("/api/days/2025-05-12");
 
         Assert.Equal(
-            ["date", "state", "missing", "asOf", "eaten", "burned", "sleep", "recentNights", "balance"],
+            ["date", "state", "missing", "asOf", "eaten", "burned", "sleep", "recentNights", "balance", "updates", "standIn"],
             Names(day));
         Assert.Equal("2025-05-12", day.GetProperty("date").GetString());
         Assert.Equal("complete", day.GetProperty("state").GetString());
         Assert.Equal(JsonValueKind.Null, day.GetProperty("asOf").ValueKind);
 
         var eaten = day.GetProperty("eaten");
-        Assert.Equal(["kcal", "protein", "fat", "carbohydrate", "fiber", "sugars", "salt", "meals"], Names(eaten));
+        Assert.Equal(["kcal", "protein", "fat", "carbohydrate", "fiber", "sugars", "salt", "meals", "source"], Names(eaten));
         Assert.Equal(["key", "name", "kcal", "items"], Names(eaten.GetProperty("meals")[0]));
         Assert.Equal(["name", "kcal"], Names(eaten.GetProperty("meals")[0].GetProperty("items")[0]));
 
@@ -54,7 +54,8 @@ public sealed class DayEndpointTests(ApiFixture fixture)
         Assert.Equal(["kind", "minutes"], Names(sleep.GetProperty("parts")[0]));
         Assert.Equal(["start", "end", "isNap"], Names(sleep.GetProperty("sessions")[0]));
         Assert.Equal(7, day.GetProperty("recentNights").GetArrayLength());
-        Assert.Equal(["date", "seconds"], Names(day.GetProperty("recentNights")[0]));
+        Assert.Equal(["date", "seconds", "isFromIntervals"], Names(day.GetProperty("recentNights")[0]));
+        Assert.Equal(["checking", "failed", "expired"], Names(day.GetProperty("updates")));
     }
 
     [Fact]
@@ -67,12 +68,12 @@ public sealed class DayEndpointTests(ApiFixture fixture)
 
         await client.RecalculateAsync("2025-05");
         var month = await client.GetJsonAsync("/api/months/2025-05");
-        var day = await client.GetJsonAsync("/api/days/2025-05-12");
+        var day = await client.GetUpToDateAsync("/api/days/2025-05-12");
 
-        Assert.Equal(["month", "days", "averages"], Names(month));
+        Assert.Equal(["month", "days", "averages", "updates"], Names(month));
         Assert.Equal(31, month.GetProperty("days").GetArrayLength());
         var inMonth = month.GetProperty("days")[11];
-        Assert.Equal(["date", "state", "missing", "pending", "eaten", "burned", "balance", "runningBalance"], Names(inMonth));
+        Assert.Equal(["date", "state", "missing", "pending", "eaten", "eatenSource", "burned", "balance", "runningBalance"], Names(inMonth));
         Assert.Equal("complete", inMonth.GetProperty("state").GetString());
         Assert.False(inMonth.GetProperty("pending").GetBoolean());
 
@@ -93,7 +94,7 @@ public sealed class DayEndpointTests(ApiFixture fixture)
         var client = await _api.SignInConnectedAccountAsync();
         var today = TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTimeOffset.UtcNow, "Europe/Warsaw");
 
-        var day = await client.GetJsonAsync($"/api/days/{today:yyyy-MM-dd}");
+        var day = await client.GetUpToDateAsync($"/api/days/{today:yyyy-MM-dd}");
 
         Assert.Equal("current", day.GetProperty("state").GetString());
         Assert.InRange(day.GetProperty("asOf").GetDateTimeOffset(), today.AddMinutes(-1), today.AddMinutes(1));
@@ -104,7 +105,7 @@ public sealed class DayEndpointTests(ApiFixture fixture)
     public async Task A_month_is_exported_once_all_its_days_were_fetched()
     {
         var client = await _api.SignInConnectedAccountAsync();
-        await client.GetJsonAsync("/api/days/2025-06-01");
+        await client.GetUpToDateAsync("/api/days/2025-06-01");
 
         var early = await client.Http.GetAsync("/api/months/2025-06/export.csv");
         Assert.Equal(HttpStatusCode.Conflict, early.StatusCode);
@@ -129,7 +130,7 @@ public sealed class DayEndpointTests(ApiFixture fixture)
             var client = await api.SignInConnectedAccountAsync();
             foreach (var date in new[] { "2027-01-01", "2027-01-02", "2027-01-03" })
             {
-                await client.GetJsonAsync($"/api/days/{date}");
+                await client.GetUpToDateAsync($"/api/days/{date}");
             }
 
             // Still 2 January in UTC, but the account's own day counts. The days to come need no meals first.

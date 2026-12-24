@@ -5,12 +5,22 @@ import {
   queryOptions,
   useQuery,
   useQueryClient,
+  type Query,
   type QueryKey,
   type UseQueryResult,
 } from '@tanstack/react-query'
-import { getAccount, getConnections, getDay, getMonth, getNightCheck, getWatchCheck, getWeights } from '../api/bodyStackApi'
+import {
+  allowRetry,
+  getAccount,
+  getConnections,
+  getDay,
+  getMonth,
+  getNightCheck,
+  getWatchCheck,
+  getWeights,
+} from '../api/bodyStackApi'
 import { ApiError, problemOf } from '../api/client'
-import type { Account, NightQuestion } from '../api/contract'
+import type { Account, DataSource, NightQuestion, Updates } from '../api/contract'
 import type { Loadable } from '../ui/shared/loadable'
 import { useTexts } from '../ui/texts'
 
@@ -21,6 +31,32 @@ import { useTexts } from '../ui/texts'
 export async function refetchChanged(client: QueryClient, queryKey: QueryKey) {
   await client.cancelQueries({ queryKey })
   await client.invalidateQueries({ queryKey })
+}
+
+/** Null for data that says nothing about it, and before the first answer. */
+export function updatesOf(data: unknown): Updates | null {
+  return (data as { updates?: Updates } | undefined)?.updates ?? null
+}
+
+export function isChecking(data: unknown, source?: DataSource): boolean {
+  const checking = updatesOf(data)?.checking ?? []
+  return source ? checking.includes(source) : checking.length > 0
+}
+
+/**
+ * For pages that show what is stored while newer data is on its way. A live message says when it has come, see
+ * `useLiveData`. Messages can get lost, so the page also asks now and then.
+ */
+export const followUpdates = {
+  refetchInterval: ({ state }: { state: { data: unknown } }) => (isChecking(state.data) ? 5_000 : false),
+  staleTime: ({ state }: Pick<Query, 'state'>) => (isChecking(state.data) ? 0 : 30_000),
+} as const
+
+/** A service that did not answer is left alone for a while, unless the person asks for it. */
+async function retry(refetch: () => Promise<unknown>) {
+  // Without the permission, asking again still does no harm.
+  await allowRetry().catch(() => {})
+  await refetch()
 }
 
 const accountKey = ['account']
@@ -72,7 +108,8 @@ export function useDay(date: string) {
   const { language } = useTexts()
   return useQuery({
     queryKey: ['day', date, language],
-    queryFn: ({ signal }) => getDay(date, language, signal),
+    queryFn: ({ client, queryKey, signal }) => getDay(date, language, isChecking(client.getQueryData(queryKey)), signal),
+    ...followUpdates,
     // Keeps the day on screen while its food names arrive in another language.
     placeholderData: previous => (previous?.date === date ? previous : undefined),
   })
@@ -81,13 +118,14 @@ export function useDay(date: string) {
 export const monthKey = (month: string) => ['month', month]
 
 export function useMonth(month: string) {
-  return useQuery({ queryKey: monthKey(month), queryFn: ({ signal }) => getMonth(month, signal) })
+  return useQuery({ queryKey: monthKey(month), queryFn: ({ signal }) => getMonth(month, signal), ...followUpdates })
 }
 
 export function useNightCheck({ cause, effect }: NightQuestion) {
   return useQuery({
     queryKey: ['nightCheck', cause, effect],
     queryFn: ({ signal }) => getNightCheck({ cause, effect }, signal),
+    ...followUpdates,
     // The last answer stays, greyed out, so the page does not jump while the next one is on its way.
     placeholderData: previous => previous,
   })
@@ -99,6 +137,7 @@ export function useWatchCheck(weeks: number) {
   return useQuery({
     queryKey: [...watchCheckKey, weeks],
     queryFn: ({ signal }) => getWatchCheck(weeks, signal),
+    ...followUpdates,
     placeholderData: previous => previous,
   })
 }
@@ -118,11 +157,17 @@ export function useConnections(enabled = true) {
     queryKey: connectionsKey,
     queryFn: ({ signal }) => getConnections(signal),
     enabled,
+    // A live message says when something has come, but messages can get lost.
+    refetchInterval: ({ state }) => (state.data?.some(connection => connection.isChecking) ? 5_000 : false),
   })
 }
 
 export function toLoadable<T>({ data, error, refetch }: UseQueryResult<T>): Loadable<T> {
   if (data !== undefined) return { status: 'ready', data }
-  if (error) return { status: 'failed', problem: problemOf(error), onRetry: () => void refetch() }
+  if (error) {
+    const problem = problemOf(error)
+    const onRetry = () => void (problem.code === 'service_unavailable' ? retry(refetch) : refetch())
+    return { status: 'failed', problem, onRetry }
+  }
   return { status: 'loading' }
 }

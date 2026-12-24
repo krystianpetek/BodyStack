@@ -65,6 +65,7 @@ export function ConnectionsPage({
             {...serviceProps('intervals', connections.data)}
             name="intervals.icu"
             note={t('connections.intervalsReads')}
+            arrived={<ArrivedLine connection={connections.data.find(({ service }) => service === 'intervals')} />}
           >
             {submitButton => <IntervalsForm onConnect={onConnectIntervals}>{submitButton}</IntervalsForm>}
           </ServiceSection>
@@ -82,6 +83,8 @@ interface ServiceSectionProps {
   name: string
   /** What the app reads there, and what it does with it. */
   note?: string
+  /** What has come from there. */
+  arrived?: ReactNode
   status: ConnectionStatus
   request: ConnectionRequest | null
   onDisconnect: () => void
@@ -89,7 +92,7 @@ interface ServiceSectionProps {
   children: (submitButton: ReactNode) => ReactNode
 }
 
-function ServiceSection({ service, name, note, status, request, onDisconnect, children }: ServiceSectionProps) {
+function ServiceSection({ service, name, note, arrived, status, request, onDisconnect, children }: ServiceSectionProps) {
   const { t } = useTexts()
   const isSending = request?.isSending ?? false
   const headingId = `connection-${service}`
@@ -104,6 +107,7 @@ function ServiceSection({ service, name, note, status, request, onDisconnect, ch
         </p>
       </div>
       <p>{t(`connections.${service}.${status}`)}</p>
+      {arrived}
       {note ? <p>{note}</p> : null}
       {request?.problem ? <ProblemMessage problem={request.problem} /> : null}
       {status === 'connected' ? (
@@ -123,6 +127,25 @@ function ServiceSection({ service, name, note, status, request, onDisconnect, ch
         )
       )}
     </section>
+  )
+}
+
+/** Tells at a glance what the account really gives. */
+function ArrivedLine({ connection }: { connection: Connection | undefined }) {
+  const { t, format } = useTexts()
+  const { arrived, isChecking } = connection ?? {}
+  if (!arrived) return null
+  if (arrived.length > 0) {
+    return (
+      <p>
+        <strong>{t('connections.arrived.some', { what: format.list(arrived.map(what => t(`connections.arrived.${what}`))) })}</strong>
+      </p>
+    )
+  }
+  return (
+    <p>
+      <strong>{t(isChecking ? 'connections.arrived.waiting' : 'connections.arrived.nothing')}</strong>
+    </p>
   )
 }
 

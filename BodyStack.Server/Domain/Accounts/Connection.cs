@@ -5,7 +5,7 @@ public enum ConnectionService
     Fitatu,
     Suunto,
 
-    /// <summary>intervals.icu, which only the weight is read from.</summary>
+    /// <summary>intervals.icu, where the weight comes from, and what stands in for the other two.</summary>
     Intervals,
 }
 

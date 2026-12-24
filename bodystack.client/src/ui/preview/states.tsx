@@ -4,6 +4,7 @@ import { ConnectionsPage, type ConnectionRequest } from '../account/ConnectionsP
 import { SignInPage } from '../account/SignInPage'
 import type {
   Account,
+  Arrived,
   Connection,
   ConnectionStatus,
   DayView,
@@ -20,8 +21,9 @@ import type { MonthActionsProps } from '../month/MonthActions'
 import { MonthPage } from '../month/MonthPage'
 import { AppShell } from '../shared/AppShell'
 import type { Loadable } from '../shared/loadable'
+import { UpdateLine } from '../shared/UpdateLine'
 import { checkStates } from './checkStates'
-import { days, historyImports, months } from './fixtures'
+import { days, historyImports, months, updates } from './fixtures'
 import { demo, failed, ignore, inApp, person, ready } from './inApp'
 
 /** What the navigation will look like with every screen that is planned. */
@@ -45,11 +47,13 @@ function connections(
   fitatu: ConnectionStatus,
   suunto: ConnectionStatus,
   intervals: ConnectionStatus = 'disconnected',
+  arrived: Arrived[] = [],
+  isChecking = false,
 ): Connection[] {
   return [
     { service: 'fitatu', status: fitatu },
     { service: 'suunto', status: suunto },
-    { service: 'intervals', status: intervals },
+    { service: 'intervals', status: intervals, arrived: intervals === 'disconnected' ? null : arrived, isChecking },
   ]
 }
 
@@ -57,6 +61,17 @@ function dayState(day: DayView, statuses?: Connection[]) {
   return inApp(
     <DayPage date={day.date} day={ready(day)} connections={statuses} lastDate="2026-12-31" />,
     statuses ? person : demo,
+  )
+}
+
+/** With the line about newer data, as ordinary accounts have it. */
+function withLine(day: DayView) {
+  return inApp(
+    <>
+      <UpdateLine updates={day.updates} onRetry={ignore} />
+      <DayPage date={day.date} day={ready(day)} lastDate="2026-12-31" />
+    </>,
+    person,
   )
 }
 
@@ -133,6 +148,11 @@ export const states: Record<string, ReactElement> = {
   'day-current-no-meals': dayState(days.currentWithoutMeals),
   'day-current-no-watch': dayState(days.currentWithoutWatch),
   'day-current-nothing': dayState(days.currentWithNothing),
+  'day-eaten-elsewhere': dayState(days.eatenElsewhere, connections('expired', 'connected', 'connected')),
+  'day-waiting-for-intervals': withLine(days.waitingForIntervals),
+  'day-eaten-early': withLine(days.eatenEarly),
+  'day-watch-elsewhere': dayState(days.watchElsewhere, connections('connected', 'disconnected', 'connected')),
+  'day-explain-eaten-elsewhere': explanation(days.eatenElsewhere, 'eaten'),
   'day-no-meals': dayState(days.withoutMeals),
   'day-no-watch': dayState(days.withoutWatch),
   'day-nothing': dayState(days.withNothing),
@@ -151,6 +171,15 @@ export const states: Record<string, ReactElement> = {
   'day-extreme': dayState(days.extreme),
   'day-big-surplus': dayState(days.bigSurplus),
   'day-tiny-meals': dayState(days.tinyMeals),
+  'day-waiting': withLine(days.waiting),
+  'day-waiting-for-meals': withLine(days.waitingForMeals),
+  'day-waiting-for-watch': withLine(days.waitingForWatch),
+  'day-meals-failed': withLine(days.mealsFailed),
+  'day-watch-failed': withLine(days.watchFailed),
+  'day-both-failed': withLine(days.bothFailed),
+  'day-meals-up-to-expiry': withLine(days.mealsUpToExpiry),
+  'day-checking-again': withLine({ ...days.deficit, updates: updates({ checking: ['meals'] }) }),
+  'day-kept-after-expiry': withLine({ ...days.deficit, updates: updates({ expired: ['meals'] }) }),
   'day-loading': inApp(<DayPage date="2026-12-21" day={{ status: 'loading' }} />),
   'day-network-error': inApp(<DayPage date="2026-12-21" day={failed('network_error')} />),
   'day-signed-out': inApp(<DayPage date="2026-12-21" day={failed('not_signed_in')} />, null),
@@ -172,6 +201,7 @@ export const states: Record<string, ReactElement> = {
 
   month: monthState(months.usual),
   'month-finished': monthState(months.finished),
+  'month-eaten-elsewhere': monthState(months.eatenElsewhere),
   'month-pending': monthState(months.pending),
   'month-first-day': monthState(months.firstDay),
   'month-extreme': monthState(months.extreme),
@@ -204,7 +234,9 @@ export const states: Record<string, ReactElement> = {
   ...raceStates,
   ...yearStates,
 
-  'connections-connected': connectionsState(ready(connections('connected', 'connected', 'connected'))),
+  'connections-connected': connectionsState(ready(connections('connected', 'connected', 'connected', ['weight', 'eaten', 'sleep', 'workouts', 'races']))),
+  'connections-intervals-nothing': connectionsState(ready(connections('connected', 'connected', 'connected'))),
+  'connections-intervals-checking': connectionsState(ready(connections('connected', 'connected', 'connected', [], true))),
   'connections-disconnected': connectionsState(ready(connections('disconnected', 'disconnected'))),
   'connections-expired': connectionsState(ready(connections('connected', 'expired'))),
   'connections-connecting': connectionsState(ready(connections('disconnected', 'connected')), {

@@ -6,6 +6,11 @@
   letter-spacing: -0.02em;
 }
 
+.source {
+  max-width: 46em;
+  margin-top: 8px;
+}
+
 .section {
   margin-top: 14px;
   padding-top: 12px;

@@ -85,6 +85,17 @@ public sealed class BodyStackApi(string connectionString, string keysPath, TimeP
         return client;
     }
 
+    /// <summary>Waits until nothing is being fetched in the background.</summary>
+    public async Task WaitForFetchesAsync()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var fetches = Services.GetRequiredService<BackgroundFetches>();
+        while (Enum.GetValues<DataSource>().Any(source => fetches.GetAccountsFetching(source).Count > 0))
+        {
+            await Task.Delay(20, timeout.Token);
+        }
+    }
+
     /// <summary>A visitor who has just opened the demo.</summary>
     public async Task<TestClient> OpenDemoAsync()
     {

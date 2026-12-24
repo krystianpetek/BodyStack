@@ -21,12 +21,16 @@ The link between an **Account** and one outside service it draws data from, such
 _Avoid_: Integration login, integration session
 
 **Eaten**:
-The calories and nutrients of everything entered in Fitatu for a **Day**. An entry counts as eaten as soon as it exists; there is no separate confirmation.
+The calories and nutrients of everything entered in Fitatu for a **Day**. An entry counts as eaten as soon as it exists; there is no separate confirmation. When Fitatu cannot answer, the total from intervals.icu is its **Stand-in**.
 _Avoid_: Planned, consumed, intake
 
 **Burned**:
 The energy used during a **Day**: **Resting energy**, **Daily movement** and every **Workout** added together, with no calorie counted twice.
 _Avoid_: Activity calories, total energy consumption
+
+**Stand-in**:
+Data from intervals.icu, shown where Fitatu or Suunto has nothing and cannot answer. It is never added to theirs, and gives way as soon as they have something.
+_Avoid_: Backup, fallback, second source
 
 **Resting energy**:
 What the body would use with no movement at all, counted for the time outside any **Workout**. The calories Suunto reports
@@ -38,7 +42,7 @@ Energy used by moving outside any **Workout**.
 _Avoid_: Activity, NEAT
 
 **Workout**:
-A training session recorded in Suunto. Energy used while it lasts belongs to the workout, not to **Daily movement**.
+A training session recorded in Suunto, or in intervals.icu as a **Stand-in**. Energy used while it lasts belongs to the workout, not to **Daily movement**.
 _Avoid_: Activity, exercise, training
 
 **Overlap**:
@@ -92,6 +96,10 @@ _Avoid_: Live day
 **Race**:
 A run somebody plans, with a name, a date and a **Route**. It is not a **Workout**, which has already happened.
 _Avoid_: Event, competition
+
+**Planned race**:
+A race in the calendar of intervals.icu. It is only offered: it becomes a **Race** when the person starts a plan from it, or says that it is one of theirs.
+_Avoid_: Synced race, calendar event
 
 **Route**:
 The distance of a **Race** and, when a GPX file was given, its heights at even distances. It never has positions.

@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as api from '../api/bodyStackApi'
 import { ApiError } from '../api/client'
+import { createMonthHub } from '../api/monthHub'
 import { getRacePlan, getRaces, saveRacePlan, type RacePlan } from '../api/races'
 import { days } from '../ui/preview/fixtures'
 import { racePlan, races } from '../ui/preview/raceAndYearFixtures'
@@ -14,6 +15,7 @@ import { App } from './App'
 import { createQueryClient } from './queries'
 
 vi.mock('../api/bodyStackApi')
+vi.mock('../api/monthHub')
 vi.mock(import('../api/races'), { spy: true })
 
 const suggested: RacePlan = { seconds: 10_500, carbohydrateDayBefore: 325, gels: 0, gelGrams: 25 }
@@ -68,6 +70,7 @@ const answerAskedFor = (tried: Partial<RacePlan>) =>
 describe('saving a race plan', () => {
   beforeEach(() => {
     vi.resetAllMocks()
+    vi.mocked(createMonthHub).mockReturnValue({ start: async () => {}, stop: async () => {} })
     localStorage.clear()
     stubSystemTheme(false)
     vi.mocked(api.getAccount).mockResolvedValue({ email: 'ola@example.com', isDemo: false, today: '2026-12-22' })

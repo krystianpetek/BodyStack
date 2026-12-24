@@ -1,9 +1,15 @@
+using BodyStack.Server.Application.Connections;
 using BodyStack.Server.Domain.Days;
-using BodyStack.Server.Domain.Watch;
 
 namespace BodyStack.Server.Application.Days;
 
 /// <summary>One day as the client sees it. All energy is in whole kcal, nutrients are in grams.</summary>
+/// <remarks>
+/// A past day whose meals or watch data are not known yet is incomplete, has no balance, and names nothing as missing.
+/// <see cref="Updates"/> tells whether they are on their way.
+/// </remarks>
+/// <param name="AsOf">For the current day, the time until which it counts.</param>
+/// <param name="StandIn">What intervals.icu knows about a day without watch data. It counts towards nothing.</param>
 public sealed record DayView(
     DateOnly Date,
     DayState State,
@@ -13,62 +19,73 @@ public sealed record DayView(
     BurnedView? Burned,
     SleepView? Sleep,
     IReadOnlyList<NightView> RecentNights,
-    int? Balance)
+    int? Balance,
+    UpdatesView Updates,
+    StandInView? StandIn)
 {
-    private const int RecentNightCount = 7;
+    public const int RecentNightCount = 7;
 
-    public static DayView From(Day day, WatchData? watch, DateTimeOffset now, TimeZoneInfo timeZone)
+    public static DayView From(DayReading reading, DateTimeOffset now, TimeZoneInfo timeZone)
     {
-        var sleepSessions = watch?.Sleep ?? [];
+        var (day, watch, sleepSessions, updates, standIn, otherNights) = reading;
         var sleep = SleepTotals.For(day.Date, timeZone, sleepSessions);
 
         var recentNights = Enumerable.Range(0, RecentNightCount)
             .Select(i => day.Date.AddDays(i - RecentNightCount + 1))
-            .Select(date => new NightView(date, SleepTotals.For(date, timeZone, sleepSessions) is { NightCount: > 0 } night
-                ? night.NightSeconds
-                : null))
+            .Select(date => SleepTotals.For(date, timeZone, sleepSessions) is { } own
+                ? new NightView(date, own.NightCount > 0 ? own.NightSeconds : null)
+                : otherNights?.GetValueOrDefault(date)?.SleepSeconds is { } seconds
+                    ? new NightView(date, seconds, IsFromIntervals: true)
+                    : new NightView(date, null))
             .ToList();
 
         return new DayView(
             day.Date,
             day.State,
             day.Missing,
-            day.State == DayState.Current ? TimeZoneInfo.ConvertTime(now, timeZone) : null,
+            day.State == DayState.Current
+                ? TimeZoneInfo.ConvertTime(watch?.KnownUntil is null ? now : day.Burned?.Period.End ?? now, timeZone)
+                : null,
             day.Eaten is null ? null : EatenView.From(day.Eaten),
             day.Burned is null ? null : BurnedView.Create(day.Burned, timeZone),
             sleep is null ? null : SleepView.From(sleep, timeZone),
             recentNights,
-            day.Balance);
+            day.Balance,
+            updates,
+            standIn is null ? null : StandInView.From(standIn, timeZone));
     }
 }
 
+/// <remarks>A day from intervals.icu has no meals, and no more nutrients than intervals.icu says.</remarks>
 public sealed record EatenView(
     int Kcal,
-    decimal Protein,
-    decimal Fat,
-    decimal Carbohydrate,
-    decimal Fiber,
-    decimal Sugars,
-    decimal Salt,
-    IReadOnlyList<MealView> Meals)
+    decimal? Protein,
+    decimal? Fat,
+    decimal? Carbohydrate,
+    decimal? Fiber,
+    decimal? Sugars,
+    decimal? Salt,
+    IReadOnlyList<MealView> Meals,
+    EatenSource Source)
 {
     public static EatenView From(Eaten eaten)
         => new(
             eaten.Kilocalories,
-            Grams(eaten.Nutrients.Protein),
-            Grams(eaten.Nutrients.Fat),
-            Grams(eaten.Nutrients.Carbohydrate),
-            Grams(eaten.Nutrients.Fiber),
-            Grams(eaten.Nutrients.Sugars),
-            Grams(eaten.Nutrients.Salt),
+            Grams(eaten.Protein),
+            Grams(eaten.Fat),
+            Grams(eaten.Carbohydrate),
+            Grams(eaten.Total is null ? eaten.Nutrients.Fiber : null),
+            Grams(eaten.Total is null ? eaten.Nutrients.Sugars : null),
+            Grams(eaten.Total is null ? eaten.Nutrients.Salt : null),
             eaten.Meals.Select(meal => new MealView(
                 meal.Key,
                 meal.Name,
                 meal.Kilocalories,
                 meal.Items.Select(item => new MealItemView(item.Name, item.Kilocalories)).ToList()))
-                .ToList());
+                .ToList(),
+            eaten.Source);
 
-    private static decimal Grams(decimal value) => Math.Round(value, 1, MidpointRounding.AwayFromZero);
+    private static decimal? Grams(decimal? value) => value is { } grams ? Math.Round(grams, 1, MidpointRounding.AwayFromZero) : null;
 }
 
 /// <param name="Kcal">The sum of the products, which are shared out in whole kcal so that everything adds up.</param>
@@ -189,4 +206,51 @@ public sealed record SleepView(
 
 public sealed record SleepSessionView(DateTimeOffset Start, DateTimeOffset End, bool IsNap);
 
-public sealed record NightView(DateOnly Date, int? Seconds);
+public sealed record NightView(DateOnly Date, int? Seconds, bool IsFromIntervals = false);
+
+/// <param name="Night">Null when Suunto has the night, or intervals.icu does not.</param>
+public sealed record StandInView(IReadOnlyList<StandInWorkoutView> Workouts, StandInNightView? Night)
+{
+    public static StandInView From(WatchStandIn standIn, TimeZoneInfo timeZone)
+        => new(
+            standIn.FromSuunto.Select(w => new StandInWorkoutView(
+                w.Id,
+                w.Type,
+                TimeZoneInfo.ConvertTime(w.StartedAt, timeZone),
+                w.DurationSeconds,
+                w.Kilocalories is { } energy ? (int)Math.Round(energy, MidpointRounding.AwayFromZero) : null,
+                w.DistanceMeters,
+                w.AscentMeters,
+                w.AverageHeartRate,
+                IsFromIntervals: false))
+            .Concat(standIn.FromIntervals.Select(w => new StandInWorkoutView(
+                w.Id,
+                w.Type,
+                TimeZoneInfo.ConvertTime(w.StartedAt, timeZone),
+                w.DurationSeconds,
+                w.Kilocalories,
+                w.DistanceMeters,
+                w.AscentMeters,
+                w.AverageHeartRate,
+                IsFromIntervals: true)))
+            .OrderBy(w => w.StartTime)
+            .ToList(),
+            standIn.Night is { } night
+                ? new StandInNightView(night.SleepSeconds, night.Hrv is { } hrv ? Math.Round(hrv) : null, night.RestingHeartRate)
+                : null);
+}
+
+/// <param name="Kcal">As the service shows it. It is part of no sum.</param>
+public sealed record StandInWorkoutView(
+    string Id,
+    string Type,
+    DateTimeOffset StartTime,
+    int DurationSeconds,
+    int? Kcal,
+    double? DistanceMeters,
+    double? AscentMeters,
+    double? AvgHeartRate,
+    bool IsFromIntervals);
+
+/// <summary>A night without a beginning and an end, because intervals.icu does not say them.</summary>
+public sealed record StandInNightView(int? Seconds, double? Hrv, int? RestingHeartRate);

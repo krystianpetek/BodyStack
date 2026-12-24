@@ -91,7 +91,7 @@ if (app.Environment.IsDevelopment())
 app.MapHub<MonthHub>(MonthHub.Path, hub => hub.CloseOnAuthenticationExpiration = true)
     .RequireRateLimiting(RequestLimits.LiveUpdates);
 
-var api = app.MapGroup("/api").RequireCsrfToken().ProtectDemo();
+var api = app.MapGroup("/api").RequireCsrfToken().ProtectDemo().StartWatchOnFirstVisit();
 api.MapGet("/health", () => new { status = "ok" }).AllowAnonymous();
 api.MapAccountEndpoints();
 api.MapDemoEndpoints();
@@ -244,13 +244,18 @@ static void AddConnections(WebApplicationBuilder builder)
 
     builder.Services.AddMemoryCache();
     builder.Services.AddSingleton<AccountLocks>();
+    builder.Services.AddOptions<FetchOptions>().BindConfiguration("Fetch");
+    builder.Services.AddSingleton<BackgroundFetches>();
+    builder.Services.AddSingleton<WatchMemory>();
+    builder.Services.AddSingleton<FitatuRenewals>();
     builder.Services.AddSingleton<ConnectionTokenProtector>();
     builder.Services.AddScoped<IServiceClientFactory, ServiceClientFactory>();
     builder.Services.AddScoped<ConnectionStore>();
     builder.Services.AddScoped<FitatuMeals>();
     builder.Services.AddScoped<SuuntoWatch>();
     builder.Services.AddSingleton<IntervalsPauses>();
-    builder.Services.AddScoped<IntervalsWeights>();
+    builder.Services.AddScoped<IntervalsData>();
+    builder.Services.AddScoped<IntervalsHistory>();
 }
 
 static void AddDays(WebApplicationBuilder builder)
@@ -270,6 +275,7 @@ static void AddHistory(WebApplicationBuilder builder)
     builder.Services.AddScoped<WatchHistory>();
     builder.Services.AddScoped<WeightStore>();
     builder.Services.AddScoped<RaceStore>();
+    builder.Services.AddScoped<PlannedRaces>();
     builder.Services.AddScoped<RacePlanner>();
     builder.Services.AddScoped<CheckReader>();
 

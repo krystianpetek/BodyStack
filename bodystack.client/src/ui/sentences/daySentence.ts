@@ -1,5 +1,6 @@
-import type { Connection, DayView, Workout } from '../../api/contract'
+import type { Connection, DayView, MissingSide, Workout } from '../../api/contract'
 import { missingReason } from '../day/missingReason'
+import { mayGetSleep, openSides, waitsForIntervals, type OpenReason } from '../day/openSides'
 import { clockTime, parseDate } from '../shared/dates'
 import { createFormat, type Format, type Language } from '../texts/format'
 import { placeholder, wordings, type PhraseKey, type Sentence } from './sentence'
@@ -64,6 +65,17 @@ function workoutsClause(workouts: Workout[], wording: Wording, format: Format): 
 
 function incompleteDay({ day, connections, wording, phrases }: Context): Clauses {
   const known = placeholders(phrases, ['eaten', 'burned', 'sleep'])
+  const open = openSides(day)
+  if (open.length > 0) {
+    const isWaiting = open.some(({ reason }) => reason === 'waiting')
+    return [
+      known.length > 0 && wording.pastDay(weekday(day), known, firstCount(day)),
+      ...day.missing.map(side => wording.cause(side, missingReason(side, connections))),
+      ...open.map(openClause(day, wording)),
+      isWaiting && day.missing.length === 0 ? wording.balanceLater : wording.noBalance,
+    ]
+  }
+
   const reasons = day.missing.map(side => missingReason(side, connections))
   const isBrokenConnection = reasons.some(reason => reason !== 'connected')
   const watchIsThere = !day.missing.includes('watch')
@@ -91,6 +103,11 @@ function incompleteDay({ day, connections, wording, phrases }: Context): Clauses
   ]
 }
 
+function openClause(day: DayView, wording: Wording) {
+  return ({ side, reason }: { side: MissingSide; reason: OpenReason }) =>
+    side === 'meals' && waitsForIntervals(day) ? wording.waitingForIntervals : wording.open(side, reason)
+}
+
 function currentDay({ day, connections, wording, phrases }: Context): Clauses {
   const time = day.asOf && clockTime(day.asOf)
   const energy = placeholders(phrases, ['eaten', 'burned'])
@@ -100,14 +117,18 @@ function currentDay({ day, connections, wording, phrases }: Context): Clauses {
     return reason === 'connected' ? wording.notYet(side) : wording.cause(side, reason)
   })
 
+  const open = openSides(day).map(openClause(day, wording))
+
+  if (energy.length === 0 && open.length > 0) return [...notYet, ...open, wording.stillGoing]
   if (energy.length === 0) {
     const isBrokenConnection = day.missing.some(side => missingReason(side, connections) !== 'connected')
     return [wording.nothingYet(time), ...(isBrokenConnection ? notYet : []), wording.stillGoing]
   }
   return [
     wording.currentDay(time, energy, sleep, firstCount(day)),
-    !day.sleep && !day.missing.includes('watch') && wording.noSleep,
+    !day.sleep && !day.missing.includes('watch') && !mayGetSleep(day) && wording.noSleep,
     ...notYet,
+    ...open,
     wording.stillGoing,
   ]
 }

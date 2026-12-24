@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react'
+import { act, fireEvent, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DayView } from '../../api/contract'
 import { days } from '../preview/fixtures'
@@ -66,6 +66,57 @@ describe('DayPage', () => {
     expect(screen.queryByText(/mniej/)).not.toBeInTheDocument()
   })
 
+  it.each(['Stosy', 'Zdanie'])('says that eaten calories are from intervals.icu, in the view "%s"', view => {
+    renderDay(days.eatenElsewhere)
+    fireEvent.click(screen.getByRole('button', { name: view }))
+
+    expect(screen.getByText(/Zjedzone kalorie są z intervals\.icu.*Mogą być nieaktualne/)).toBeInTheDocument()
+    expect(screen.queryByText(/NaN/)).not.toBeInTheDocument()
+  })
+
+  it('shows eaten calories from intervals.icu as one whole, with a balance', () => {
+    renderDay(days.eatenElsewhere)
+
+    expect(screen.getByText('Deficyt 830 kcal')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Cały dzień\s2480 kcal/ }))
+    expect(screen.getByText(/jedną sumę na cały dzień, bez podziału na posiłki/)).toBeInTheDocument()
+  })
+
+  it.each([
+    ['Stosy', 'Pobieramy dane z intervals.icu…'],
+    ['Zdanie', /Na dane z intervals\.icu jeszcze czekamy\. Bilans pojawi się potem/],
+  ])('waits for intervals.icu instead of calling the meals missing, in the view "%s"', (view, text) => {
+    renderDay(days.waitingForIntervals)
+    fireEvent.click(screen.getByRole('button', { name: view }))
+
+    expect(screen.getByText(text)).toBeInTheDocument()
+    expect(screen.queryByText(/Brakuje posiłków|nic nie zapisano/)).not.toBeInTheDocument()
+  })
+
+  it('says why a total from before the day ended gives no balance', () => {
+    renderDay(days.eatenEarly)
+
+    expect(screen.getByText('Bez bilansu')).toBeInTheDocument()
+    expect(screen.getByText(/pobrano z intervals\.icu, zanim ten dzień się skończył/)).toBeInTheDocument()
+  })
+
+  it('says nothing about intervals.icu on a day with meals from Fitatu', () => {
+    renderDay(days.deficit)
+    expect(screen.queryByText(/intervals\.icu/)).not.toBeInTheDocument()
+  })
+
+  it('shows sleep and workouts from intervals.icu without a balance, and says why', () => {
+    renderDay(days.watchElsewhere)
+
+    const section = screen.getByRole('heading', { name: 'Z intervals.icu' }).closest('section')!
+    expect(within(section).getByText('7 h 12 min')).toBeInTheDocument()
+    expect(within(section).getByText('Bieg, 17:10')).toBeInTheDocument()
+    expect(within(section).getByText(/bywa krótszy/)).toBeInTheDocument()
+    expect(within(section).getByText(/do niczego ich nie dodajemy.*nie ma bilansu/)).toBeInTheDocument()
+    expect(screen.getByText('Bez bilansu')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /spalon/ })).not.toBeInTheDocument()
+  })
+
   it('offers to reconnect when an expired connection is the reason for missing data', () => {
     renderUi(
       <DayPage
@@ -77,6 +128,50 @@ describe('DayPage', () => {
 
     expect(screen.getByText('Połączenie z Suunto wygasło')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Połącz Suunto ponownie' })).toHaveAttribute('href', '/connections')
+  })
+
+  it.each([
+    ['meals', days.waitingForMeals, 'Pobieramy posiłki…', /spalonych/],
+    ['watch data', days.waitingForWatch, 'Pobieramy dane z zegarka…', /zjedzonych/],
+  ])('shows one half while the %s are on their way, without calling them missing', (_, view, waiting, there) => {
+    renderDay(view)
+
+    expect(screen.getByText(waiting)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: there })).toBeInTheDocument()
+    expect(screen.getByText('Jeszcze bez bilansu')).toBeInTheDocument()
+    expect(screen.queryByText(/Brak|Bez bilansu|nic nie zapisano|nic nie przysłał|brak danych/)).not.toBeInTheDocument()
+  })
+
+  it('says after a while that a service is slow', () => {
+    vi.useFakeTimers()
+    try {
+      renderDay(days.waiting, 'en')
+      act(() => void vi.advanceTimersByTime(20_000))
+
+      expect(screen.getByText(/^Fitatu is slow to answer/)).toBeInTheDocument()
+      expect(screen.getByText(/^Suunto is slow to answer/)).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('tells a half that could not be fetched from a missing one', () => {
+    renderDay(days.watchFailed)
+
+    expect(screen.getByText('Nie udało się pobrać danych z zegarka.')).toBeInTheDocument()
+    expect(screen.getByText('Bez bilansu')).toBeInTheDocument()
+    expect(screen.queryByText('Zegarek nic nie przysłał')).not.toBeInTheDocument()
+  })
+
+  it('keeps the details of a meal open when newer data comes', () => {
+    const page = (view: DayView) => <DayPage date={view.date} day={{ status: 'ready', data: view }} />
+    const { rerender } = renderUi(page(days.waitingForWatch))
+    fireEvent.click(screen.getByRole('button', { name: /Obiad\s780 kcal/ }))
+
+    rerender(page(days.deficit))
+
+    expect(screen.getByText('Makaron pełnoziarnisty')).toBeInTheDocument()
+    expect(screen.getByText('Deficyt 670 kcal')).toBeInTheDocument()
   })
 
   it('switches to a sentence, opens a phrase and remembers the choice', () => {

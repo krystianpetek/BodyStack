@@ -1,5 +1,5 @@
-import { useId, type CSSProperties, type ReactNode } from 'react'
-import type { Connection, DayView, MissingSide } from '../../api/contract'
+import { useEffect, useId, useState, type CSSProperties, type ReactNode } from 'react'
+import type { Connection, DayView, MissingSide, Service } from '../../api/contract'
 import { NumberLink } from '../explain/NumberLink'
 import type { NumberName } from '../explain/numbers'
 import { wordings } from '../sentences/sentence'
@@ -7,7 +7,8 @@ import shared from '../shared/shared.module.css'
 import { useTexts } from '../texts'
 import { burnedBlocks, eatenBlocks, type Block } from './dayBlocks'
 import styles from './DayStacks.module.css'
-import { missingReason } from './missingReason'
+import { missingReason, serviceOf } from './missingReason'
+import { openReason, waitsForIntervals } from './openSides'
 import { blockHeight, fitsLabel, labelLines, stackScale, type StackScale } from './stackScale'
 import { useDayNames } from './useDayNames'
 
@@ -32,6 +33,18 @@ export function DayStacks({ day, connections, selectedId, onSelect, detailsId }:
     return t(`missing.${side}.${reason === 'connected' && day.state === 'future' ? 'future' : reason}`)
   }
 
+  const absent = (side: MissingSide, unit: string) => {
+    const reason = openReason(day, side)
+    if (reason === 'waiting') return <WaitingStack side={side} service={side === 'meals' && waitsForIntervals(day) ? 'intervals' : serviceOf[side]} />
+    return reason === 'failed' ? (
+      <MissingStack value="?" unit={t(`day.waiting.${side}`)}>
+        {t(`updates.failed.${side}`)}
+      </MissingStack>
+    ) : (
+      <MissingStack unit={unit}>{missingText(side)}</MissingStack>
+    )
+  }
+
   return (
     <div>
       <div className={styles.stacks}>
@@ -46,7 +59,7 @@ export function DayStacks({ day, connections, selectedId, onSelect, detailsId }:
             {...selection}
           />
         ) : (
-          <MissingStack unit={t('day.noMeals')}>{missingText('meals')}</MissingStack>
+          absent('meals', t('day.noMeals'))
         )}
         {burned ? (
           <Stack
@@ -59,7 +72,7 @@ export function DayStacks({ day, connections, selectedId, onSelect, detailsId }:
             {...selection}
           />
         ) : (
-          <MissingStack unit={t('day.noWatch')}>{missingText('watch')}</MissingStack>
+          absent('watch', t('day.noWatch'))
         )}
       </div>
       {scale.shrunkBy > 0 ? (
@@ -162,14 +175,38 @@ function Stack({ name, total, unit, blocks, shortBy, scale, selectedId, onSelect
   )
 }
 
-function MissingStack({ unit, children }: { unit: string; children: ReactNode }) {
+/** Say so when a service takes longer than people expect. */
+const slowAfterMilliseconds = 20_000
+
+/** Looks like loading. The stack takes this place as soon as it comes, whatever the other one does. */
+function WaitingStack({ side, service }: { side: MissingSide; service: Service }) {
+  const { t } = useTexts()
+  const [isSlow, setIsSlow] = useState(false)
+  const headingId = useId()
+
+  useEffect(() => {
+    const timer = setTimeout(() => setIsSlow(true), slowAfterMilliseconds)
+    return () => clearTimeout(timer)
+  }, [])
+
+  return (
+    <section className={styles.stack} aria-labelledby={headingId} aria-busy="true">
+      <div className={styles.column}>
+        <Total id={headingId} value="…" unit={t(`day.waiting.${side}`)} />
+        <p className={`${styles.waiting} ${styles[side]}`}>{t(`day.${isSlow ? 'slow' : 'fetching'}.${service}`)}</p>
+      </div>
+    </section>
+  )
+}
+
+function MissingStack({ value, unit, children }: { value?: string; unit: string; children: ReactNode }) {
   const { t } = useTexts()
   const headingId = useId()
 
   return (
     <section className={styles.stack} aria-labelledby={headingId}>
       <div className={styles.column}>
-        <Total id={headingId} value={t('day.none')} unit={unit} />
+        <Total id={headingId} value={value ?? t('day.none')} unit={unit} />
         <p className={styles.missing}>{children}</p>
       </div>
     </section>

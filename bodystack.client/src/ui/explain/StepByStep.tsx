@@ -39,13 +39,15 @@ export function StepByStep({ steps, picture }: Props) {
         ))}
       </div>
       {picture(index)}
-      <div className={styles.steps} role="group" aria-label={t('explain.steps')}>
-        {steps.map(({ name }, position) => (
-          <button key={name} type="button" aria-pressed={position === index} onClick={() => setChosen(position)}>
-            {position + 1}. {name}
-          </button>
-        ))}
-      </div>
+      {steps.length > 1 ? (
+        <div className={styles.steps} role="group" aria-label={t('explain.steps')}>
+          {steps.map(({ name }, position) => (
+            <button key={name} type="button" aria-pressed={position === index} onClick={() => setChosen(position)}>
+              {position + 1}. {name}
+            </button>
+          ))}
+        </div>
+      ) : null}
       {list ? <div className={styles.list}>{list}</div> : null}
     </>
   )

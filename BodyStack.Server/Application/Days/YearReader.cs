@@ -1,3 +1,4 @@
+using BodyStack.Server.Application.Connections;
 using BodyStack.Server.Application.Demo;
 using BodyStack.Server.Domain.Accounts;
 using BodyStack.Server.Domain.Days;
@@ -8,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 namespace BodyStack.Server.Application.Days;
 
 /// <summary>Reads a whole year of days for one picture.</summary>
-public sealed class YearReader(DayReader days, AppDbContext db, DemoAnswers demo, TimeProvider clock)
+public sealed class YearReader(DayReader days, AppDbContext db, IntervalsHistory intervals, ConnectionStore connections, DemoAnswers demo, TimeProvider clock)
 {
     private const int Months = 12;
 
@@ -23,8 +24,8 @@ public sealed class YearReader(DayReader days, AppDbContext db, DemoAnswers demo
         var to = year is null ? new YearMonth(today.Year, today.Month).LastDay : new DateOnly(year.Value, 12, 31);
 
         // Nothing has happened after today, so those days are not worth reading.
-        var (range, watch) = await days.ReadRangeAsync(account, from, to < today ? to : today, cancellationToken);
-        return YearView.Create(year, await FindYearsAsync(account, watch, cancellationToken), from, to, range);
+        var (range, watch, updates) = await days.ReadRangeAsync(account, from, to < today ? to : today, cancellationToken);
+        return YearView.Create(year, await FindYearsAsync(account, watch, cancellationToken), from, to, range, updates);
     }
 
     private async Task<IReadOnlyList<int>> FindYearsAsync(Account account, WatchData? watch, CancellationToken cancellationToken)
@@ -34,7 +35,12 @@ public sealed class YearReader(DayReader days, AppDbContext db, DemoAnswers demo
             SELECT DISTINCT extract(year FROM "Date")::int AS "Value" FROM "EatenDays"
             WHERE "AccountId" = {account.Id} AND jsonb_path_exists("Meals", '$[*].Items[*]')
             """).ToListAsync(cancellationToken);
-        return withMeals.Union(FindWatchYears(account, watch)).Order().ToList();
+
+        // With Fitatu working, the numbers from intervals.icu are not used, so they do not make a year either.
+        var withTotals = await connections.GetStatusAsync(account.Id, ConnectionService.Fitatu, cancellationToken) == ConnectionStatus.Connected
+            ? []
+            : await intervals.GetYearsWithFoodAsync(account.Id, cancellationToken);
+        return withMeals.Union(withTotals).Union(FindWatchYears(account, watch)).Order().ToList();
     }
 
     private IEnumerable<int> FindWatchYears(Account account, WatchData? watch)

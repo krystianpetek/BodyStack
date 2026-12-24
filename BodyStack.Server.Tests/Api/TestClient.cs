@@ -68,6 +68,24 @@ public sealed class TestClient
         return JsonDocument.Parse(body).RootElement;
     }
 
+    /// <summary>Opens a page and follows it, as the browser does, until nothing newer is on its way.</summary>
+    public async Task<JsonElement> GetUpToDateAsync(string url)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        while (true)
+        {
+            var page = await GetJsonAsync(url);
+            if (page.ValueKind != JsonValueKind.Object
+                || !page.TryGetProperty("updates", out var updates)
+                || updates.GetProperty("checking").GetArrayLength() == 0)
+            {
+                return page;
+            }
+
+            await Task.Delay(20, timeout.Token);
+        }
+    }
+
     public async Task ConnectBothAsync()
     {
         await ConnectFitatuAsync();
@@ -81,8 +99,12 @@ public sealed class TestClient
     public async Task ConnectSuuntoAsync()
         => (await SendAsync(HttpMethod.Put, "/api/connections/suunto", new { token = Name })).EnsureSuccessStatusCode();
 
+    /// <summary>Also waits for the part that comes in the background.</summary>
     public async Task ConnectIntervalsAsync()
-        => (await SendAsync(HttpMethod.Put, "/api/connections/intervals", new { apiKey = Name })).EnsureSuccessStatusCode();
+    {
+        (await SendAsync(HttpMethod.Put, "/api/connections/intervals", new { apiKey = Name })).EnsureSuccessStatusCode();
+        await _api.WaitForFetchesAsync();
+    }
 
     /// <returns>The status per service, such as "connected".</returns>
     public async Task<(string? Fitatu, string? Suunto)> GetConnectionsAsync()
@@ -134,6 +156,7 @@ public sealed class LiveUpdates : IAsyncDisposable
 {
     private readonly List<MonthProgress> _progress = [];
     private readonly List<HistoryImportView> _history = [];
+    private readonly List<FetchEnded> _fetched = [];
     private TaskCompletionSource _changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public LiveUpdates(HubConnection connection)
@@ -153,6 +176,13 @@ public sealed class LiveUpdates : IAsyncDisposable
             lock (_progress)
             {
                 _history.Add(progress);
+            }
+        });
+        connection.On<FetchEnded>(nameof(IMonthClient.Fetched), fetch =>
+        {
+            lock (_progress)
+            {
+                _fetched.Add(fetch);
             }
         });
         connection.On<DayReady>(nameof(IMonthClient.DayReady), day =>
@@ -186,6 +216,17 @@ public sealed class LiveUpdates : IAsyncDisposable
             lock (_progress)
             {
                 return _history.ToList();
+            }
+        }
+    }
+
+    public IReadOnlyList<FetchEnded> Fetched
+    {
+        get
+        {
+            lock (_progress)
+            {
+                return _fetched.ToList();
             }
         }
     }

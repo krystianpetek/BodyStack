@@ -14,7 +14,8 @@ export const racePl = {
   gelGramsWrong: 'Wpisz liczbę od 5 do 100.',
   suggested: 'Z Twoich biegów wynika czas od {{fast}} do {{slow}}.',
   suggestedUse: 'Ustaw {{time}}',
-  notSuggested: 'Masz za mało biegów z ostatniego roku, żeby podpowiedzieć czas. Potrzeba pięciu, każdy na co najmniej 5 km.',
+  target: 'Cel zapisany w intervals.icu to {{time}}.',
+  notSuggested: 'Masz za mało biegów z ostatniego roku, żeby podpowiedzieć czas. Potrzeba pięciu, każdy na co najmniej 5 km oraz z możliwym dystansem i czasem.',
   save: 'Zapisz plan',
   saving: 'Zapisywanie…',
   saved: 'Plan jest zapisany.',
@@ -23,6 +24,20 @@ export const racePl = {
   deleteSure: 'Usunąć „{{name}}” razem z planem?',
   deleteYes: 'Tak, usuń',
   deleteNo: 'Zostaw',
+  planned: {
+    title: 'Biegi z kalendarza intervals.icu',
+    help: 'BodyStack niczego tam nie zmienia, a Twoich biegów i planów nie zmienia bez pytania.',
+    loading: 'Wczytywanie biegu z intervals.icu…',
+    noName: 'Bieg bez nazwy',
+    target: 'cel {{time}}',
+    start: 'Zacznij plan',
+    maybe: 'Wygląda na Twój bieg „{{name}}”, {{date}}. Czy to ten sam?',
+    same: 'Tak, to ten sam',
+    other: 'To inny bieg',
+    moved: 'To Twój bieg „{{name}}”, ale w BodyStack ma datę {{date}}.',
+    useDate: 'Zmień datę na {{date}}',
+    form: 'Nazwa, data i dystans są z intervals.icu, jeśli tam były. Możesz je zmienić. Sumę podejść trzeba wpisać albo wczytać plik GPX.',
+  },
   chart: {
     label:
       'Zapas węglowodanów na trasie: {{start}} na starcie, {{half}} w połowie, {{finish}} na mecie.',
@@ -45,9 +60,11 @@ export const racePl = {
     title: 'Skąd te liczby',
     fitted: 'Energia jest dopasowana do Twoich biegów z ostatniego roku. Ich liczba: {{runs}}.',
     scaled:
-      'Energia to wartości z badań, przesunięte tak, by pasowały do Twoich biegów z ostatniego roku. Ich liczba: {{runs}}. Trasy są zbyt podobne, żeby osobno policzyć podejścia.',
+      'Energia to wartości z badań, przesunięte tak, by pasowały do Twoich biegów z ostatniego roku. Ich liczba: {{runs}}. Z tych biegów nie da się wiarygodnie policzyć, ile kosztuje podejście, więc to też jest z badań.',
+    paceScaled:
+      'Czas na podejściach jest policzony według badań. Z Twoich biegów jest tylko tempo po płaskim.',
     published:
-      'Energia to wartości z badań, a nie Twoje. Do dopasowania potrzeba pięciu biegów z zapisanymi kaloriami z ostatniego roku. Na razie jest ich: {{runs}}.',
+      'Energia to wartości z badań, a nie Twoje. Do dopasowania potrzeba pięciu biegów z ostatniego roku, z możliwym dystansem, czasem i kaloriami. Na razie jest ich: {{runs}}.',
     perKilometer: 'Energia na kilometr',
     perAscent: 'Energia na 100 m podejścia',
     pace: 'Zwykłe tempo po płaskim',

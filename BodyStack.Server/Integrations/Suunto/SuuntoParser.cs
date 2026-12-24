@@ -24,9 +24,7 @@ public sealed class SuuntoParser(ILogger<SuuntoParser> logger)
             samples.TryAdd(timestamp, new ActivitySample(
                 timestamp,
                 (GetNumber(data, "energyConsumption") ?? 0) / JoulesPerKilocalorie,
-                (int)(GetNumber(data, "stepCount") ?? 0),
-                GetNumber(data, "hr"),
-                GetNumber(data, "hrv")));
+                (int)(GetNumber(data, "stepCount") ?? 0)));
         }
 
         return samples.Values.OrderBy(s => s.Start).ToList();

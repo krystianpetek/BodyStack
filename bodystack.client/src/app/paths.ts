@@ -15,6 +15,7 @@ export const paths = {
   /** The next race. */
   races: '/races',
   newRace: '/races/new',
+  newRaceFrom: (plannedId: string) => `/races/new?planned=${encodeURIComponent(plannedId)}`,
   race: (id: string) => `/races/${id}`,
   check: '/check',
   question: ({ cause, effect }: NightQuestion) => `/check/${slugOf(cause)}/${slugOf(effect)}`,

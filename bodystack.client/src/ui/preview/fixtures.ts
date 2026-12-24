@@ -1,4 +1,4 @@
-import type { Burned, DayView, Eaten, HistoryImport, Meal, MonthDay, MonthView, Sleep, Workout } from '../../api/contract'
+import type { Burned, DataSource, DayView, Eaten, HistoryImport, Meal, MonthDay, MonthView, Sleep, Updates, Workout } from '../../api/contract'
 import { addDays } from '../shared/dates'
 
 /** Made-up data for the preview page and the tests. None of it comes from a real person. */
@@ -10,6 +10,11 @@ const mealNames: Record<string, string> = {
   dinner: 'Obiad',
   snack: 'Przekąska',
   supper: 'Kolacja',
+}
+
+/** Nothing newer is on its way unless the changes say so. */
+export function updates(changes: Partial<Updates> = {}): Updates {
+  return { checking: [], failed: [], expired: [], ...changes }
 }
 
 export function meal(key: string, kcal: number, items: Meal['items'] = [], name = mealNames[key] ?? key): Meal {
@@ -42,7 +47,13 @@ export function eaten(meals: Meal[]): Eaten {
     sugars: 71,
     salt: 5.2,
     meals,
+    source: 'fitatu',
   }
+}
+
+/** One total for the day, without most of the nutrients. */
+export function eatenElsewhere(kcal: number): Eaten {
+  return { kcal, protein: 131.4, fat: 80, carbohydrate: 290.5, fiber: null, sugars: null, salt: null, meals: [], source: 'intervals' }
 }
 
 export function burned(resting: number, dailyMovement: number, workouts: Workout[] = []): Burned {
@@ -169,8 +180,11 @@ export function day(changes: Partial<DayView> = {}): DayView {
     recentNights: [26100, 25440, null, 24900, 26760, 29700, 27600].map((seconds, index) => ({
       date: addDays(date, index - 6),
       seconds,
+      isFromIntervals: false,
     })),
     balance: null,
+    updates: updates(),
+    standIn: null,
     ...changes,
   }
   if (result.burned) result.burned = inTime(result.burned, date, result.asOf)
@@ -199,9 +213,54 @@ const gym = workout({
 })
 const noNight = { sleep: null, recentNights: day().recentNights.map(night => ({ ...night, seconds: null })) }
 
+/** A past day of which not everything has come yet. */
+function open(absent: DataSource[], news: Partial<Updates>): DayView {
+  return day({
+    state: 'incomplete',
+    updates: updates(news),
+    ...(absent.includes('meals') ? { eaten: null } : {}),
+    ...(absent.includes('watch') ? { burned: null, ...noNight } : {}),
+  })
+}
+
 export const days = {
+  waiting: open(['meals', 'watch'], { checking: ['meals', 'watch'] }),
+  waitingForMeals: open(['meals'], { checking: ['meals'] }),
+  waitingForWatch: open(['watch'], { checking: ['watch'] }),
+  mealsFailed: open(['meals'], { failed: ['meals'] }),
+  watchFailed: open(['watch'], { failed: ['watch'] }),
+  bothFailed: open(['meals', 'watch'], { failed: ['meals', 'watch'] }),
+  mealsUpToExpiry: open([], { expired: ['meals'] }),
   deficit: day(),
   surplus: day({ date: '2026-12-20', burned: burned(1720, 590) }),
+  eatenElsewhere: day({ eaten: eatenElsewhere(2480) }),
+  waitingForIntervals: open(['meals'], { checking: ['intervals'] }),
+  eatenEarly: { ...day({ eaten: eatenElsewhere(1240) }), state: 'incomplete', balance: null } satisfies DayView,
+  watchElsewhere: day({
+    state: 'incomplete',
+    missing: ['watch'],
+    burned: null,
+    sleep: null,
+    recentNights: noNight.recentNights.map((night, index) =>
+      index > 2 ? { ...night, seconds: 23400 + index * 420, isFromIntervals: true } : night,
+    ),
+    standIn: {
+      workouts: [
+        {
+          id: 'i1',
+          type: 'running',
+          startTime: '2026-12-21T17:10:00+01:00',
+          durationSeconds: 4500,
+          kcal: 980,
+          distanceMeters: 14200,
+          ascentMeters: 96,
+          avgHeartRate: 151,
+          isFromIntervals: true,
+        },
+      ],
+      night: { seconds: 25920, hrv: 58, restingHeartRate: 47 },
+    },
+  }),
   balanced: day({ date: '2026-12-18', burned: burned(1720, 510, [workout({ kcal: 410, distanceMeters: 6000 })]) }),
   current: day({
     date: '2026-12-22',
@@ -354,6 +413,7 @@ export function month(id: string, { balances, pending = [], currentDay, isEmpty 
       burned: state === 'current' ? 857 : hasWatch ? 2600 : null,
       balance,
       runningBalance,
+      eatenSource: state === 'current' || hasMeals ? 'fitatu' : null,
     }
   })
 
@@ -371,6 +431,7 @@ export function month(id: string, { balances, pending = [], currentDay, isEmpty 
             burned: 2600,
             balance: average(runningBalance),
           },
+    updates: updates(),
   }
 }
 
@@ -390,6 +451,7 @@ export const months = {
     balances: Array.from({ length: 31 }, (_, index) => [-220, 160, -90, 310][index % 4]),
     pending: [8, 9, 10, 24, 25],
   }),
+  eatenElsewhere: withEatenElsewhere(month('2026-11', { balances: Array.from({ length: 30 }, (_, index) => [-420, 180, -90][index % 3]) })),
   firstDay: month('2026-12', { balances: december, currentDay: 1 }),
   extreme: month('2026-08', {
     balances: Array.from({ length: 31 }, (_, index) => (index === 14 ? -4100 : index % 9 === 0 ? 1500 : -780)),
@@ -400,6 +462,10 @@ export const months = {
     balances: Array<null>(31).fill(null),
     pending: Array.from({ length: 31 }, (_, index) => index + 1),
   }),
+}
+
+function withEatenElsewhere(view: MonthView): MonthView {
+  return { ...view, days: view.days.map((day, index) => (index > 24 ? { ...day, eatenSource: 'intervals' } : day)) }
 }
 
 export const historyImports = {

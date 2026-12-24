@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import type { Problem } from '../../api/contract'
 import { isSamePlan, type Race, type RacePlan, type RacePlanView } from '../../api/races'
@@ -39,6 +40,8 @@ interface Props {
   onDelete: () => void
   weighing: Sending
   onWeigh: (kilograms: number) => void
+  /** Races from intervals.icu, if there are any to decide about. */
+  children?: ReactNode
 }
 
 export function RacePage({
@@ -56,6 +59,7 @@ export function RacePage({
   onDelete,
   weighing,
   onWeigh,
+  children,
 }: Props) {
   const { t, format } = useTexts()
   const daysAway = Math.round((parseDate(race.date).getTime() - parseDate(today).getTime()) / 86_400_000)
@@ -117,6 +121,7 @@ export function RacePage({
           <RaceBasis view={view.data} />
         </>
       ) : null}
+      {children}
       {isDemo ? null : <DeleteRace name={race.name} {...deleting} onDelete={onDelete} />}
     </>
   )
@@ -164,7 +169,7 @@ function SavePlan({ view, tried, saving, onSave }: SavePlanProps) {
 }
 
 /** Before the first race is added. */
-export function NoRace() {
+export function NoRace({ children }: { children?: ReactNode }) {
   const { t } = useTexts()
 
   return (
@@ -179,6 +184,7 @@ export function NoRace() {
           {t('race.add')}
         </Link>
       </div>
+      {children}
     </>
   )
 }

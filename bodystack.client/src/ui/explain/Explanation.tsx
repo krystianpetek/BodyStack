@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import type { DayView } from '../../api/contract'
+import { knownNights, mayGetSleep, openReason, openSides, type OpenReason } from '../day/openSides'
 import { useTexts } from '../texts'
 import { BalanceExplanation } from './BalanceExplanation'
 import { BurnedExplanation } from './BurnedExplanation'
@@ -54,13 +55,27 @@ function Steps({ day, number }: { day: DayView; number: NumberName }) {
 
   if (number === 'eaten' && day.eaten) return <EatenExplanation eaten={day.eaten} />
   if (number === 'burned' && day.burned) return <BurnedExplanation burned={day.burned} date={day.date} />
-  if (number === 'sleep' && day.sleep) return <SleepExplanation sleep={day.sleep} recentNights={day.recentNights} />
+  if (number === 'sleep' && day.sleep) return <SleepExplanation sleep={day.sleep} recentNights={knownNights(day)} />
   if (number === 'balance' && day.eaten && day.burned && day.balance !== null) {
-    return <BalanceExplanation eaten={day.eaten.kcal} burned={day.burned.kcal} balance={day.balance} />
+    return <BalanceExplanation eaten={day.eaten} burned={day.burned.kcal} balance={day.balance} />
   }
+  const reason = openReasonOf(day, number)
   return (
     <div className={styles.words}>
-      <h2 tabIndex={-1}>{t(`explain.missing.${number}`)}</h2>
+      <h2 tabIndex={-1}>{t(reason ? `explain.unknown.${reason}` : `explain.missing.${number}`)}</h2>
     </div>
   )
+}
+
+function openReasonOf(day: DayView, number: NumberName): OpenReason | null {
+  switch (number) {
+    case 'eaten':
+      return openReason(day, 'meals')
+    case 'burned':
+      return openReason(day, 'watch')
+    case 'sleep':
+      return mayGetSleep(day) ? (day.updates.checking.includes('watch') ? 'waiting' : 'failed') : null
+    case 'balance':
+      return day.state === 'incomplete' && day.missing.length === 0 ? (openSides(day)[0]?.reason ?? null) : null
+  }
 }

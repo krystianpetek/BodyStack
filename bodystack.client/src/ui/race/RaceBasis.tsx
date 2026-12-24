@@ -13,6 +13,7 @@ export function RaceBasis({ view: { runner, estimate } }: { view: RacePlanView }
       {runner ? (
         <p>{t(`race.basis.${runner.energyFit}`, { runs: format.number(runner.energyRuns) })}</p>
       ) : null}
+      {runner?.paceFit === 'scaled' ? <p>{t('race.basis.paceScaled')}</p> : null}
       {runner ? <RunnerFacts runner={runner} intensity={estimate?.intensity ?? null} /> : null}
       <p>{t('race.basis.disclaimer')}</p>
     </section>

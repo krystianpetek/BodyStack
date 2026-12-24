@@ -1,4 +1,5 @@
 import { getJson, request } from './client'
+import type { Updates } from './contract'
 
 export interface Race {
   id: string
@@ -18,7 +19,26 @@ export interface Route {
   heights: number[]
 }
 
-export type NewRace = { name: string; date: string; distanceMeters: number } & (
+/** A race in the calendar of intervals.icu. It is only offered, and never changes a race of the person's own. */
+export interface PlannedRace {
+  id: string
+  /** Empty when it has none there. */
+  name: string
+  date: string
+  distanceMeters: number | null
+  targetSeconds: number | null
+  /** The person's own race that is this one. */
+  raceId: string | null
+  /** The person's own race that may be this one. Only the person can say. */
+  suggestedRaceId: string | null
+}
+
+export interface PlannedRacesView {
+  races: PlannedRace[]
+  updates: Updates
+}
+
+export type NewRace = { name: string; date: string; distanceMeters: number; plannedId?: string } & (
   | { heights: number[] }
   | { ascentMeters: number }
 )
@@ -86,12 +106,15 @@ export interface RacePlanView {
   raceId: string
   plan: RacePlan
   isSaved: boolean
+  /** The time to finish in that intervals.icu says for this race. */
+  targetSeconds: number | null
   limits: { minSeconds: number; maxSeconds: number; maxCarbohydrate: number; maxGels: number }
   /** Null with too few runs. */
   suggested: { fast: number; likely: number; slow: number } | null
   /** Null when the body mass is not known, and then there is no estimate either. */
   runner: Runner | null
   estimate: Estimate | null
+  updates: Updates
 }
 
 export const maxGpxBytes = 10 * 1024 * 1024
@@ -99,6 +122,20 @@ export const maxGpxBytes = 10 * 1024 * 1024
 /** The demo names its race in the given language. */
 export function getRaces(language: string, signal?: AbortSignal) {
   return getJson<Race[]>('/api/races', { signal, headers: { 'Accept-Language': language } })
+}
+
+export function getPlannedRaces(signal?: AbortSignal) {
+  return getJson<PlannedRacesView>('/api/races/planned', { signal })
+}
+
+/** Leave the race out to say that it is another one. */
+export async function setPlannedRace(id: string, raceId: string | null) {
+  await request(`/api/races/planned/${encodeURIComponent(id)}/race`, { method: 'PUT', body: { raceId } })
+}
+
+/** Moves the person's own race to the day it has in intervals.icu. */
+export async function movePlannedDate(id: string) {
+  await request(`/api/races/planned/${encodeURIComponent(id)}/use-date`, { method: 'POST' })
 }
 
 /** Works out a plan and saves nothing. Whatever is left out comes from the saved plan or is suggested. */

@@ -82,7 +82,8 @@
   background: var(--ink);
 }
 
-.meal {
+.meal,
+.eatenTotal {
   background-color: var(--eaten);
   color: var(--on-eaten);
 }
@@ -117,6 +118,25 @@
 
 .missing {
   height: 230px;
+}
+
+.waiting {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 8px;
+  background: var(--line);
+  font-size: 0.9375rem;
+  text-align: center;
+}
+
+/* About as tall as the stacks of a usual day. */
+.waiting.meals {
+  height: 330px;
+}
+
+.waiting.watch {
+  height: 380px;
 }
 
 .small {

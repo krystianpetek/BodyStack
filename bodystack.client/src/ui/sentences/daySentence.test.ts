@@ -11,6 +11,36 @@ function read(view: DayView, language: Language, connections?: Connection[]) {
 
 const cases: [name: string, view: DayView, pl: string, en: string][] = [
   [
+    'nothing has come yet',
+    days.waiting,
+    'Na posiłki z Fitatu jeszcze czekamy. Na dane z zegarka jeszcze czekamy. Bilans pojawi się potem.',
+    'The meals from Fitatu are still on their way. The data from the watch is still on its way. The balance will follow.',
+  ],
+  [
+    'waiting for the watch',
+    days.waitingForWatch,
+    'W poniedziałek było 2640 kcal zjedzonych. Na dane z zegarka jeszcze czekamy. Bilans pojawi się potem.',
+    'Monday came to 2,640 kcal eaten. The data from the watch is still on its way. The balance will follow.',
+  ],
+  [
+    'meals could not be fetched',
+    days.mealsFailed,
+    'W poniedziałek było 3310 kcal spalonych i 7 h 40 min snu. Posiłków z Fitatu nie udało się pobrać. Dlatego bilansu nie ma.',
+    'Monday came to 3,310 kcal burned and 7 h 40 min of sleep. The meals from Fitatu could not be fetched. That is why there is no balance.',
+  ],
+  [
+    'meals known only until the connection expired',
+    days.mealsUpToExpiry,
+    'W poniedziałek było 2640 kcal zjedzonych, 3310 kcal spalonych i 7 h 40 min snu. Posiłki mogą być niepełne, bo połączenie z Fitatu wygasło. Dlatego bilansu nie ma.',
+    'Monday came to 2,640 kcal eaten, 3,310 kcal burned and 7 h 40 min of sleep. Some meals may be missing, because the Fitatu connection has expired. That is why there is no balance.',
+  ],
+  [
+    'today, waiting for the watch',
+    { ...days.currentWithoutWatch, missing: [], updates: days.waitingForWatch.updates },
+    'Dziś do 10:00 jest 520 kcal zjedzonych. Na dane z zegarka jeszcze czekamy. Dzień jeszcze trwa.',
+    'At 10:00, today stands at 520 kcal eaten. The data from the watch is still on its way. The day is not over yet.',
+  ],
+  [
     'deficit with one workout',
     days.deficit,
     'W poniedziałek było 2640 kcal zjedzonych, 3310 kcal spalonych i 7 h 40 min snu. Zabrakło 670 kcal, a sam bieg na 14,2 km zużył 980 kcal.',

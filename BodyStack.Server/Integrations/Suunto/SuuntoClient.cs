@@ -10,6 +10,12 @@ public sealed class SuuntoClient(HttpClient http, SuuntoParser parser) : ISuunto
     private const string ExportUrl = "https://247.sports-tracker.com/v1";
     private const string ApiUrl = "https://api.sports-tracker.com/apiserver/v1";
 
+    /// <summary>
+    /// Reading years of samples takes a lot of memory for a moment, so one export is read after another. All of it has
+    /// arrived by then, so a slow answer keeps nobody else waiting.
+    /// </summary>
+    private static readonly SemaphoreSlim Reading = new(1);
+
     public Task<IReadOnlyList<ActivitySample>> GetActivityAsync(string token, CancellationToken cancellationToken)
         => GetAsync($"{ExportUrl}/activity/export", token, parser.ParseActivityAsync, cancellationToken);
 
@@ -36,7 +42,15 @@ public sealed class SuuntoClient(HttpClient http, SuuntoParser parser) : ISuunto
                     response.EnsureSuccessStatusCode();
 
                     await using var stream = await OpenAsync(response, ct);
-                    return await parse(stream, ct);
+                    await Reading.WaitAsync(ct);
+                    try
+                    {
+                        return await parse(stream, ct);
+                    }
+                    finally
+                    {
+                        Reading.Release();
+                    }
                 },
                 cancellationToken),
             cancellationToken);

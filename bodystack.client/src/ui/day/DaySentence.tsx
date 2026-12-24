@@ -9,7 +9,11 @@ import { SentenceView } from '../shared/SentenceView'
 import { useTexts } from '../texts'
 import { burnedBlocks } from './dayBlocks'
 import styles from './DaySentence.module.css'
+import { EatenSourceNote, WatchStandIn } from './FromIntervals'
 import { MissingLinks } from './MissingLinks'
+import { knownNights } from './openSides'
+import { nightText } from './nightText'
+import { nutrientFacts, nutrients } from './nutrientFacts'
 import { useDayNames } from './useDayNames'
 
 export function DaySentence({ day, connections }: { day: DayView; connections?: Connection[] }) {
@@ -44,7 +48,9 @@ export function DaySentence({ day, connections }: { day: DayView; connections?: 
           <NumberLink name="balance" isAmount={false}>{t('explain.whereFrom.balance')}</NumberLink>
         </p>
       ) : null}
+      <EatenSourceNote eaten={day.eaten} />
       <MissingLinks day={day} connections={connections} />
+      <WatchStandIn day={day} />
     </>
   )
 }
@@ -67,13 +73,12 @@ function Explained({ name, children }: { name: NumberName; children: ReactNode }
 function EatenDetails({ eaten }: { eaten: Eaten }) {
   const { t, format } = useTexts()
   const { mealName } = useDayNames()
-  const nutrients = ['protein', 'carbohydrate', 'fat', 'fiber', 'sugars', 'salt'] as const
 
   return (
     <Facts
       facts={[
         ...eaten.meals.map((meal): Fact => [mealName(meal), format.kcal(meal.kcal)]),
-        ...nutrients.map((name): Fact => [t(`details.${name}`), format.grams(eaten[name])]),
+        ...nutrientFacts(eaten, nutrients, t, format),
       ]}
     />
   )
@@ -97,7 +102,7 @@ function BurnedDetails({ burned }: { burned: Burned }) {
 
 function SleepDetails({ day }: { day: DayView }) {
   const { t, format } = useTexts()
-  const { sleep, recentNights } = day
+  const { sleep } = day
 
   return (
     <Facts
@@ -108,9 +113,9 @@ function SleepDetails({ day }: { day: DayView }) {
               [t('details.naps'), format.duration(sleep.napSeconds)],
             ] satisfies Fact[])
           : []),
-        ...recentNights.map((night): Fact => [
+        ...knownNights(day).map((night): Fact => [
           t('details.nightBefore', { date: format.dayAndMonth(night.date) }),
-          night.seconds === null ? t('details.noData') : format.duration(night.seconds),
+          nightText(night, t, format),
         ]),
       ]}
     />

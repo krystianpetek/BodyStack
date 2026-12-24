@@ -1,6 +1,6 @@
 import { fireEvent, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import type { ConnectionStatus, HistoryImport } from '../../api/contract'
+import type { Connection, ConnectionStatus, HistoryImport } from '../../api/contract'
 import { historyImports } from '../preview/fixtures'
 import { renderUi } from '../test/renderUi'
 import { ConnectionsPage, type ConnectionRequest } from './ConnectionsPage'
@@ -61,6 +61,7 @@ describe('ConnectionsPage', () => {
     suunto: ConnectionStatus,
     request: ConnectionRequest | null = null,
     history: HistoryImport = historyImports.none,
+    intervals: Partial<Connection> = {},
   ) {
     const historyHandlers = { onStart: vi.fn(), onStop: vi.fn() }
     const handlers = {
@@ -76,6 +77,7 @@ describe('ConnectionsPage', () => {
           data: [
             { service: 'fitatu', status: fitatu },
             { service: 'suunto', status: suunto },
+            { service: 'intervals', status: 'disconnected', ...intervals },
           ],
         }}
         request={request}
@@ -109,11 +111,20 @@ describe('ConnectionsPage', () => {
   it('says what it reads from intervals.icu before asking for the key', () => {
     const { onConnectIntervals } = renderConnections('connected', 'connected')
 
-    expect(screen.getByText(/odczytuje i zapisuje u siebie tylko datę i wagę/)).toBeInTheDocument()
+    expect(screen.getByText(/zapisuje u siebie tylko wagę, zjedzone kalorie i składniki, sen,/)).toBeInTheDocument()
     type('Klucz intervals.icu', 'made-up-key')
     fireEvent.click(screen.getByRole('button', { name: 'Połącz intervals.icu' }))
 
     expect(onConnectIntervals).toHaveBeenCalledWith({ apiKey: 'made-up-key' })
+  })
+
+  it.each([
+    ['what has arrived', { arrived: ['weight', 'eaten', 'races'], isChecking: false }, 'Dotarło stąd: waga, zjedzone kalorie i planowane biegi.'],
+    ['that it is looking', { arrived: [], isChecking: true }, 'Sprawdzamy, co tam jest…'],
+    ['that nothing has arrived', { arrived: [], isChecking: false }, 'Nic stąd jeszcze nie dotarło.'],
+  ] satisfies [string, Partial<Connection>, string][])('says %s from intervals.icu', (_, intervals, text) => {
+    renderConnections('connected', 'connected', null, historyImports.none, { status: 'connected', ...intervals })
+    expect(screen.getByText(text)).toBeInTheDocument()
   })
 
   it('disconnects a connected service and hides its form', () => {

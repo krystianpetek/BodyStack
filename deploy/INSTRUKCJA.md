@@ -176,6 +176,8 @@ Skopiuj nową paczkę jak w kroku 1, do katalogu z jej numerem wersji, i uruchom
 3. uruchamia nową wersję i sprawdza, czy działa,
 4. jeśli coś się nie uda, sam wraca do poprzedniej wersji i danych sprzed zmiany.
 
+Po pierwszej aktualizacji do wersji 1.2.0 lub nowszej dane z zegarka muszą się raz pobrać od nowa, więc przez chwilę mogą się jeszcze wczytywać. Potem są zapisane w bazie i widać je od razu, także po kolejnych aktualizacjach.
+
 Jeśli przerwiesz skrypt albo serwer się wyłączy, uruchom `./deploy.sh` jeszcze raz. Najpierw przywróci działającą wersję.
 
 ## Powrót do poprzedniej wersji

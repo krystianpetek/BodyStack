@@ -5,7 +5,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as api from '../api/bodyStackApi'
 import { ApiError } from '../api/client'
-import type { Account } from '../api/contract'
+import type { Account, DayView } from '../api/contract'
 import { createMonthHub } from '../api/monthHub'
 import { getRacePlan, getRaces } from '../api/races'
 import { getYear } from '../api/year'
@@ -251,6 +251,85 @@ describe('App', () => {
 
       expect(await screen.findByText('A connection is missing')).toBeInTheDocument()
       expect(await screen.findByLabelText('Weight in kg')).toBeInTheDocument()
+    })
+  })
+
+  describe('newer data', () => {
+    const hub = () => vi.mocked(createMonthHub).mock.lastCall![0] as Required<Parameters<typeof createMonthHub>[0]>
+    const date = '2026-12-21'
+
+    it('replaces what was stored as soon as it comes, and the line goes away', async () => {
+      vi.mocked(api.getDay).mockResolvedValue(days.waitingForWatch)
+      openApp(`/days/${date}`)
+      expect(await screen.findByText('Checking for new data')).toBeInTheDocument()
+      expect(await screen.findByText('Getting the watch data…')).toBeInTheDocument()
+
+      vi.mocked(api.getDay).mockResolvedValue(days.deficit)
+      act(() => hub().onFetched({ source: 'watch', date: null }))
+
+      expect(await screen.findByText('670 kcal deficit')).toBeInTheDocument()
+      expect(screen.queryByText('Checking for new data')).not.toBeInTheDocument()
+      expect(vi.mocked(api.getDay).mock.lastCall!.slice(0, 3)).toEqual([date, 'en', true])
+    })
+
+    it('from intervals.icu shows up on the open page', async () => {
+      vi.mocked(api.getDay).mockResolvedValue({ ...days.withoutMeals, updates: { checking: ['intervals'], failed: [], expired: [] } })
+      openApp(`/days/${date}`)
+      await screen.findByText('Checking for new data')
+
+      vi.mocked(api.getDay).mockResolvedValue(days.eatenElsewhere)
+      act(() => hub().onFetched({ source: 'intervals', date: null }))
+
+      expect(await screen.findByText(/The eaten calories come from intervals\.icu/)).toBeInTheDocument()
+    })
+
+    it('of another day does not touch the open one', async () => {
+      vi.mocked(api.getDay).mockResolvedValue(days.waitingForMeals)
+      openApp(`/days/${date}`)
+      await screen.findByText('Getting the meals…')
+      // The connection has just been made, and asks once for what it may have missed.
+      await act(() => new Promise(resolve => setTimeout(resolve, 20)))
+      const before = vi.mocked(api.getDay).mock.calls.length
+
+      act(() => hub().onFetched({ source: 'meals', date: '2026-12-20' }))
+      await act(() => new Promise(resolve => setTimeout(resolve, 20)))
+
+      expect(vi.mocked(api.getDay).mock.calls.length).toBe(before)
+    })
+
+    it('that comes after moving on does not land on the next day', async () => {
+      let answerLate: (day: DayView) => void = () => {}
+      vi.mocked(api.getDay).mockImplementation(asked =>
+        asked === date ? new Promise(resolve => (answerLate = resolve)) : Promise.resolve({ ...days.surplus, date: asked }),
+      )
+      openApp(`/days/${date}`)
+      fireEvent.click(await screen.findByRole('link', { name: 'Previous day' }))
+      expect(await screen.findByText('330 kcal surplus')).toBeInTheDocument()
+
+      await act(async () => answerLate(days.deficit))
+
+      expect(screen.getByRole('heading', { name: 'Sunday 20 December' })).toBeInTheDocument()
+      expect(screen.getByText('330 kcal surplus')).toBeInTheDocument()
+    })
+
+    it('can be asked for again after a failure', async () => {
+      vi.mocked(api.getDay).mockResolvedValue(days.watchFailed)
+      openApp(`/days/${date}`)
+      const again = await screen.findByRole('button', { name: 'Try again' })
+
+      vi.mocked(api.getDay).mockResolvedValue(days.deficit)
+      fireEvent.click(again)
+
+      expect(await screen.findByText('670 kcal deficit')).toBeInTheDocument()
+      expect(api.allowRetry).toHaveBeenCalledOnce()
+    })
+
+    it('is not promised in the demo', async () => {
+      vi.mocked(api.getAccount).mockResolvedValue(demo)
+      openApp(`/days/${date}`)
+
+      expect(await screen.findByText('670 kcal deficit')).toBeInTheDocument()
+      expect(createMonthHub).not.toHaveBeenCalled()
     })
   })
 

@@ -58,6 +58,7 @@ export const en: Texts = {
     less: '{{amount}} less',
     resting: 'Resting',
     dailyMovement: 'Daily movement',
+    wholeDay: 'Whole day',
     noKcal: 'no kcal',
     smallBlocks: 'Too small to label in the stack',
     shrunk: 'This day does not fit the usual scale. Both stacks are drawn {{percent}} shorter.',
@@ -69,10 +70,50 @@ export const en: Texts = {
     restingSoFar: 'Resting energy is counted only up to then.',
     future: 'This day is still to come',
     futureHelp: 'The balance will appear once the day is over.',
+    waiting: { meals: 'meals', watch: 'watch' },
+    fetching: { fitatu: 'Getting the meals…', suunto: 'Getting the watch data…', intervals: 'Getting the data from intervals.icu…' },
+    slow: {
+      fitatu: 'Fitatu is slow to answer. The meals will appear here by themselves.',
+      suunto: 'Suunto is slow to answer. The data will appear here by itself.',
+      intervals: 'intervals.icu is slow to answer. The data will appear here by itself.',
+    },
+    noBalanceYet: 'No balance yet',
+    open: {
+      waiting: 'The balance will appear once all the data is here.',
+      failed: 'Not all data of this day could be fetched.',
+      expired: 'Some data may be missing, because the connection expired before this day was over.',
+      early: 'The eaten calories were fetched from intervals.icu before this day was over, so some may be missing.',
+    },
     noBalance: 'No balance',
     missingMeals: 'There are no meals, so this day is left out of the averages.',
     missingWatch: 'There is no watch data, so this day is left out of the averages.',
     missingBoth: 'There are no meals and no watch data, so this day is left out of the averages.',
+  },
+  updates: {
+    checking: 'Checking for new data',
+    failed: {
+      meals: 'The meals could not be fetched.',
+      watch: 'The watch data could not be fetched.',
+      intervals: 'The data from intervals.icu could not be fetched.',
+      several: 'New data could not be fetched.',
+    },
+    intervalsExpired: 'The intervals.icu connection has expired.',
+    reconnect: 'Connect again',
+  },
+  standIn: {
+    eaten:
+      'The eaten calories come from intervals.icu, because there are no meals from Fitatu for this day. They may be out of date if something has changed in Fitatu since.',
+    noMeals: 'intervals.icu gives one total for the whole day, not split into meals.',
+    title: 'From intervals.icu',
+    fromWatch: 'Workouts from the watch',
+    restingHeartRate: 'Resting heart rate',
+    sleep: 'The length of sleep comes from intervals.icu. Sleep sent there from the watch is sometimes shorter than it really was.',
+    night: '{{length}}, from intervals.icu',
+    workoutEnergy: 'Workout calories',
+    workouts:
+      'Workout calories are shown as intervals.icu gives them and are not added to anything. It has no energy from daily movement, so this day has no balance.',
+    noBalance: 'Energy from daily movement is missing, so this day has no balance.',
+    days: 'Days whose eaten calories come from intervals.icu, because there are no meals from Fitatu: {{days}}.',
   },
   missing: {
     meals: {
@@ -132,6 +173,12 @@ export const en: Texts = {
       sleep: 'Where does this number come from?',
       balance: 'Where does this balance come from?',
     },
+    unknown: {
+      waiting: 'The data for this number is still on its way.',
+      failed: 'The data for this number could not be fetched.',
+      expired: 'Some data for this number may be missing, because the connection has expired.',
+      early: 'The data for this number was fetched before the day was over.',
+    },
     missing: {
       eaten: 'There are no meals on this day, so there is nothing to add up.',
       burned: 'There is no watch data on this day, so nobody knows how much energy went out.',
@@ -146,6 +193,7 @@ export const en: Texts = {
       mealsTitle: 'Products make up meals.',
       mealsHelp: 'Fitatu gives energy with decimals. The day’s total is what gets rounded, so a product can be 1 kcal off.',
       resultTitle: 'The meals add up to <eaten>{{amount}}</eaten>.',
+      totalTitle: 'intervals.icu gives <eaten>{{amount}}</eaten> for this day.',
       nutrients: 'Nutrients for the whole day',
     },
     burned: {
@@ -482,7 +530,7 @@ export const en: Texts = {
   },
   connections: {
     title: 'Connections',
-    help: 'BodyStack needs meals from Fitatu and watch data from Suunto. Weight from intervals.icu is an extra.',
+    help: 'BodyStack needs meals from Fitatu and watch data from Suunto. intervals.icu is an extra: it gives weight and planned races, and shows what it has when there is no data from Fitatu or Suunto.',
     loading: 'Loading connections…',
     status: { connected: 'Connected', expired: 'Connection expired', disconnected: 'Not connected' },
     connect: 'Connect {{service}}',
@@ -501,12 +549,24 @@ export const en: Texts = {
       disconnected: 'Paste the key to your Suunto account.',
     },
     intervals: {
-      connected: 'Your weight is coming through to BodyStack. Disconnecting deletes the fetched weights. Those entered by hand or read from a file stay.',
-      expired: 'New weights are not coming through. Paste a new key. Weights fetched earlier are still here.',
-      disconnected: 'Only needed for “A closer look at the watch”.',
+      connected: 'Your data is coming through to BodyStack. Disconnecting deletes everything fetched from there. Your own races and plans stay, and so do weights entered by hand or read from a file.',
+      expired: 'New data is not coming through. Paste a new key. Data fetched earlier is still here.',
+      disconnected: 'Not needed while Fitatu and Suunto work. It helps with weight, planned races and days with missing data.',
     },
     intervalsReads:
-      'The key gives access to your whole intervals.icu account, but BodyStack reads and stores only the date and the weight. It never changes anything there. The key is stored encrypted and is removed together with the connection.',
+      'The key gives access to your whole intervals.icu account, but BodyStack reads and stores only weight, eaten calories and nutrients, sleep, HRV, resting heart rate, workouts without routes, and planned races. It never changes anything there. The key is stored encrypted and is removed together with the connection.',
+    arrived: {
+      some: 'Arrived from here: {{what}}.',
+      waiting: 'Checking what is there…',
+      nothing: 'Nothing has arrived from here yet.',
+      weight: 'weight',
+      eaten: 'eaten calories',
+      sleep: 'sleep',
+      hrv: 'HRV',
+      restingHeartRate: 'resting heart rate',
+      workouts: 'workouts',
+      races: 'planned races',
+    },
     apiKey: 'intervals.icu key',
     apiKeyHint: 'You will find it in the intervals.icu settings, under Developer Settings, as “API Key”.',
     apiKeyRequired: 'Paste the key.',
@@ -623,7 +683,7 @@ export const en: Texts = {
     },
     service_busy: {
       title: 'intervals.icu is asking for a break',
-      help: 'BodyStack asked it for weights too often. Weights fetched earlier are still here.',
+      help: 'BodyStack asked it for data too often. What was fetched earlier is still here.',
     },
     weights_unreadable: {
       title: 'There are no weights in this file',

@@ -1,5 +1,6 @@
 import type { MissingSide, Workout } from '../../api/contract'
 import type { MissingReason } from '../day/missingReason'
+import type { OpenReason } from '../day/openSides'
 
 /**
  * Everything one language needs to talk about a day or a month.
@@ -25,6 +26,11 @@ export interface Wording {
   missingBoth: string
   /** Used when a connection is the reason, or when both sides are missing for different reasons. */
   cause(side: MissingSide, reason: MissingReason): string
+  /** For a side that is on its way or could not be fetched, which is something else than missing. */
+  open(side: MissingSide, reason: OpenReason): string
+  /** Fitatu cannot answer, and intervals.icu is being asked. */
+  waitingForIntervals: string
+  balanceLater: string
   noBalance: string
   noSleep: string
 

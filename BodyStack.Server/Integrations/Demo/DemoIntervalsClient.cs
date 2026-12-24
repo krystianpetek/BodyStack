@@ -1,15 +1,17 @@
 using System.Text.Json;
+using BodyStack.Server.Domain.Intervals;
 using BodyStack.Server.Integrations.Intervals;
 
 namespace BodyStack.Server.Integrations.Demo;
 
 /// <summary>
 /// Answers with the demo's weights in the format of intervals.icu, so they go through the real parser. Never uses the
-/// network. Days without a weighing repeat the last weight, marked as in the real service.
+/// network. Days without a weighing repeat the last weight, marked as in the real service. Food, nights and workouts
+/// come from the demo's Fitatu and Suunto, so there is nothing else here.
 /// </summary>
 internal sealed class DemoIntervalsClient(DemoStory story) : IIntervalsClient
 {
-    public Task<IReadOnlyDictionary<DateOnly, decimal>> GetWeightsAsync(
+    public Task<IReadOnlyList<IntervalsWellness>> GetWellnessAsync(
         string apiKey, DateOnly from, DateOnly to, CancellationToken cancellationToken)
     {
         var weights = story.GetWeights();
@@ -25,6 +27,14 @@ internal sealed class DemoIntervalsClient(DemoStory story) : IIntervalsClient
             }
         }
 
-        return Task.FromResult(IntervalsWeightParser.Parse(JsonSerializer.SerializeToElement(records)));
+        return Task.FromResult(IntervalsParser.ParseWellness(JsonSerializer.SerializeToElement(records)));
     }
+
+    public Task<IReadOnlyList<IntervalsWorkout>> GetWorkoutsAsync(
+        string apiKey, DateOnly from, DateOnly to, CancellationToken cancellationToken)
+        => Task.FromResult<IReadOnlyList<IntervalsWorkout>>([]);
+
+    public Task<IReadOnlyList<PlannedRace>> GetRacesAsync(
+        string apiKey, DateOnly from, DateOnly to, CancellationToken cancellationToken)
+        => Task.FromResult<IReadOnlyList<PlannedRace>>([]);
 }

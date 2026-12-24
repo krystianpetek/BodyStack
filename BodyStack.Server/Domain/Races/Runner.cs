@@ -8,7 +8,7 @@ public enum FitKind
     /// <summary>Too few runs, so only published values are used.</summary>
     Published,
 
-    /// <summary>The runs are too alike to tell ascent and distance apart, so they only move the published values up or down.</summary>
+    /// <summary>The runs do not tell ascent and distance apart in a believable way, so they only move the published values up or down.</summary>
     Scaled,
 
     /// <summary>Both the cost of a kilometre and of a metre of ascent come from the runs.</summary>
@@ -95,7 +95,7 @@ public sealed record Runner(
 
     private static readonly string[] RunningTypes = ["running", "trail_running"];
 
-    /// <param name="workouts">Any kind, from about the last year. Only the runs are used.</param>
+    /// <param name="workouts">Any kind, from about the last year. Only the runs are used, and only with possible numbers.</param>
     /// <param name="restingHeartRate">Null when the watch did not measure any night.</param>
     /// <param name="age">Null when it is not known.</param>
     /// <param name="isMale">Null when it is not known.</param>
@@ -105,10 +105,11 @@ public sealed record Runner(
         var runs = workouts.Where(IsUsableRun).ToList();
         var years = age ?? 40;
         var maleShare = isMale switch { true => 1, false => 0, null => 0.5 };
-        var measured = MeasureMaxOxygen(runs, kilograms, restingHeartRate, MaxHeartRate(workouts, years));
+        var withEnergy = runs.Where(run => HasPossibleEnergy(run, kilograms)).ToList();
+        var measured = MeasureMaxOxygen(withEnergy, restingHeartRate, MaxHeartRate(workouts, years), kilograms);
 
         return new Runner(
-            kilograms, years, maleShare, FitEnergy(runs, kilograms), FitPace(runs, maleShare),
+            kilograms, years, maleShare, FitEnergy(withEnergy, kilograms), FitPace(runs, maleShare),
             measured.Count >= FewestRuns ? measured.Quantile(0.5) : TypicalMaxOxygen(years, maleShare),
             measured.Count >= FewestRuns ? measured.Count : 0);
     }
@@ -118,20 +119,24 @@ public sealed record Runner(
     private static bool IsUsableRun(WorkoutRecord workout)
         => IsRun(workout.Type)
             && workout.DistanceMeters >= ShortestKilometers * 1000
-            && workout.AscentMeters is >= 0
-            && workout.DurationSeconds / (workout.DistanceMeters / 1000) is >= 150 and <= 1200;
+            && workout.AscentMeters is { } ascent
+            && RunningLimits.IsPossibleAscent(workout.DistanceMeters.Value, ascent)
+            && RunningLimits.IsPossiblePace(workout.DurationSeconds / (workout.DistanceMeters.Value / 1000));
 
-    private static EnergyFit FitEnergy(IEnumerable<WorkoutRecord> allRuns, double kilograms)
+    private static bool HasPossibleEnergy(WorkoutRecord run, double kilograms)
+        => run.Kilocalories is { } energy
+            && RunningLimits.IsPossibleRunEnergy(run.DistanceMeters!.Value / 1000, run.AscentMeters!.Value, energy / kilograms);
+
+    private static EnergyFit FitEnergy(List<WorkoutRecord> runs, double kilograms)
     {
-        var runs = allRuns.Where(run => run.Kilocalories > 0).ToList();
         if (runs.Count < FewestRuns)
         {
             return new EnergyFit(FitKind.Published, runs.Count, 1, 0, 0, PublishedDeviation);
         }
 
-        if (runs.Count >= FewestRunsForAscent
-            && Regression.Fit(runs.Select(run => (run.DistanceMeters!.Value / 1000, run.AscentMeters!.Value, run.Kilocalories!.Value / kilograms)).ToList())
-                is { KnowsAscent: true } fit)
+        if (FitAscent(runs.Select(run => (run.DistanceMeters!.Value / 1000, run.AscentMeters!.Value, run.Kilocalories!.Value / kilograms)).ToList())
+                is { } fit
+            && RunningLimits.IsPossibleEnergy(fit.PerKilometer, fit.PerMeter))
         {
             return new EnergyFit(
                 FitKind.Fitted, runs.Count, 1, fit.PerKilometer, fit.PerMeter, Math.Max(SmallestDeviation, fit.RelativeDeviation));
@@ -141,6 +146,7 @@ public sealed record Runner(
             .Select(run => (Run: run, Route: RaceRoute.FromTotals(run.DistanceMeters!.Value, run.AscentMeters!.Value)))
             .Where(run => run.Route is not null)
             .Select(run => run.Run.Kilocalories!.Value / kilograms / PublishedCost(run.Route!, run.Run.DurationSeconds))
+            .Where(RunningLimits.IsPossibleScale)
             .ToList();
         if (ratios.Count < FewestRuns)
         {
@@ -152,6 +158,10 @@ public sealed record Runner(
         return new EnergyFit(FitKind.Scaled, ratios.Count, scale, 0, 0, Math.Max(PublishedDeviation / 2, deviation));
     }
 
+    /// <returns>Null when the runs cannot tell what ascent costs.</returns>
+    private static Regression? FitAscent(IReadOnlyList<(double Kilometers, double Ascent, double Value)> runs)
+        => runs.Count >= FewestRunsForAscent && Regression.CanTellAscent(runs) && Regression.Fit(runs) is { KnowsAscent: true } fit ? fit : null;
+
     /// <returns>In kcal per kilogram, with resting energy for the whole time.</returns>
     internal static double PublishedCost(RaceRoute route, double seconds)
         => (route.GetPieces().Sum(piece => piece.Meters * piece.CostPerMeter) / RunningCost.JoulesPerKilocalorie)
@@ -159,26 +169,32 @@ public sealed record Runner(
 
     private static PaceFit? FitPace(List<WorkoutRecord> runs, double maleShare)
     {
-        if (runs.Count < FewestRuns)
-        {
-            return null;
-        }
-
         var points = runs.Select(run => (Kilometers: run.DistanceMeters!.Value / 1000, Ascent: run.AscentMeters!.Value, Seconds: (double)run.DurationSeconds)).ToList();
-        if (runs.Count >= FewestRunsForAscent && Regression.Fit(points) is { KnowsAscent: true } fit)
+        if (FitAscent(points) is { } fit && RunningLimits.IsPossiblePace(fit.PerKilometer, fit.PerMeter))
         {
             return Create(FitKind.Fitted, fit.PerKilometer, fit.PerMeter);
         }
 
         // Scarf 2007: a metre of ascent takes as long as 8 metres on the flat for men, and 10 for women.
         var metersPerMeter = 10 - (2 * maleShare);
-        var perKilometer = points.Sum(run => run.Seconds) / points.Sum(run => run.Kilometers + (run.Ascent * metersPerMeter / 1000));
+
+        // With a wrong ascent or distance, a run can be possible as it is, but not as the flat run it stands for.
+        points = points.Where(run => RunningLimits.IsPossiblePace(run.Seconds / Flat(run))).ToList();
+        if (points.Count < FewestRuns)
+        {
+            return null;
+        }
+
+        var perKilometer = points.Sum(run => run.Seconds) / points.Sum(Flat);
         return Create(FitKind.Scaled, perKilometer, perKilometer * metersPerMeter / 1000);
+
+        double Flat((double Kilometers, double Ascent, double Seconds) run) => run.Kilometers + (run.Ascent * metersPerMeter / 1000);
 
         PaceFit Create(FitKind kind, double secondsPerKilometer, double secondsPerMeter)
         {
-            var empty = new PaceFit(kind, runs.Count, secondsPerKilometer, secondsPerMeter, []);
-            return empty with { EquivalentRuns = points.Select(run => (empty.ToFlat(run.Kilometers, run.Ascent), run.Seconds)).ToList() };
+            var empty = new PaceFit(kind, points.Count, secondsPerKilometer, secondsPerMeter, []);
+            var flat = points.Select(run => (Kilometers: empty.ToFlat(run.Kilometers, run.Ascent), run.Seconds));
+            return empty with { EquivalentRuns = flat.Where(run => RunningLimits.IsPossiblePace(run.Seconds / run.Kilometers)).ToList() };
         }
     }
 
@@ -194,7 +210,7 @@ public sealed record Runner(
     /// rate and energy points at the oxygen the person could use at most.
     /// </summary>
     private static List<double> MeasureMaxOxygen(
-        IEnumerable<WorkoutRecord> runs, double kilograms, double? restingHeartRate, double maxHeartRate)
+        IEnumerable<WorkoutRecord> runs, double? restingHeartRate, double maxHeartRate, double kilograms)
     {
         if (restingHeartRate is not { } resting || resting >= maxHeartRate)
         {
@@ -202,7 +218,7 @@ public sealed record Runner(
         }
 
         var measured = new List<double>();
-        foreach (var run in runs.Where(run => run.Kilocalories > 0 && run.AverageHeartRate > 0))
+        foreach (var run in runs.Where(run => run.AverageHeartRate > 0))
         {
             var oxygen = run.Kilocalories!.Value / kilograms / (run.DurationSeconds / 60.0) / KilocaloriesPerLiter * 1000;
             var effort = ((100 * (run.AverageHeartRate!.Value - resting) / (maxHeartRate - resting)) - 1.5) / 103;
@@ -212,7 +228,7 @@ public sealed record Runner(
             }
         }
 
-        return measured;
+        return measured.Where(RunningLimits.IsPossibleMaxOxygen).ToList();
     }
 
     /// <summary>

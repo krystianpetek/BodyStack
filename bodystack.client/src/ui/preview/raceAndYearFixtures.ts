@@ -1,6 +1,7 @@
-import type { Estimate, Race, RacePlanView, Runner } from '../../api/races'
+import type { Estimate, PlannedRace, Race, RacePlanView, Runner } from '../../api/races'
 import type { YearDay, YearView } from '../../api/year'
 import { addDays } from '../shared/dates'
+import { updates } from './fixtures'
 
 /** Made-up data, like in `fixtures.ts`. */
 
@@ -29,6 +30,37 @@ export const races = {
     heights: null,
   },
 } satisfies Record<string, Race>
+
+export const plannedRaces: PlannedRace[] = [
+  {
+    id: 'moved',
+    name: 'Półmaraton górski',
+    date: '2027-01-30',
+    distanceMeters: 21_100,
+    targetSeconds: 9_900,
+    raceId: 'mountains',
+    suggestedRaceId: null,
+  },
+  {
+    id: 'maybe',
+    name: 'Bieg przełajowy',
+    date: '2026-12-24',
+    distanceMeters: 8_500,
+    targetSeconds: null,
+    raceId: null,
+    suggestedRaceId: 'without-file',
+  },
+  {
+    id: 'new',
+    name: 'Maraton wiosenny',
+    date: '2027-04-18',
+    distanceMeters: 42_195,
+    targetSeconds: 13_500,
+    raceId: null,
+    suggestedRaceId: null,
+  },
+  { id: 'bare', name: '', date: '2027-05-09', distanceMeters: null, targetSeconds: null, raceId: null, suggestedRaceId: null },
+]
 
 const fittedRunner: Runner = {
   kilograms: 74.2,
@@ -93,8 +125,10 @@ export const lasting = estimate({
 export function racePlan(changes: Partial<RacePlanView> = {}): RacePlanView {
   return {
     raceId: 'mountains',
+    updates: updates(),
     plan: { seconds: 10_500, carbohydrateDayBefore: 325, gels: 0, gelGrams: 25 },
     isSaved: false,
+    targetSeconds: null,
     limits: { minSeconds: 7_200, maxSeconds: 15_600, maxCarbohydrate: 750, maxGels: 13 },
     suggested: { fast: 10_080, likely: 10_366, slow: 10_640 },
     runner: fittedRunner,
@@ -112,7 +146,16 @@ export const racePlans = {
   }),
   short: racePlan({ raceId: 'without-file', estimate: { ...lasting, couldRunLowAt: 8.1, gelsAt: [4.3] } }),
   scaled: racePlan({
-    runner: { ...fittedRunner, energyFit: 'scaled', energyRuns: 6, kcalPerKilometer: null, kcalPer100MetersOfAscent: null },
+    runner: {
+      ...fittedRunner,
+      energyFit: 'scaled',
+      energyRuns: 6,
+      kcalPerKilometer: null,
+      kcalPer100MetersOfAscent: null,
+      paceFit: 'scaled',
+      paceRuns: 6,
+      secondsPer100MetersOfAscent: null,
+    },
   }),
   fewRuns: racePlan({ suggested: null, runner: publishedRunner }),
   tooFast: racePlan({ estimate: estimate({ intensity: 118 }) }),
@@ -152,6 +195,7 @@ function yearView(year: number | null, from: string, to: string, first: string, 
     from,
     to,
     days,
+    updates: updates(),
     summary: {
       complete: complete.length,
       deficit: complete.filter(day => day.balance! < 0).length,
@@ -160,6 +204,7 @@ function yearView(year: number | null, from: string, to: string, first: string, 
       gaps: days.filter(day => day.state === 'incomplete' && !day.pending).length,
       averageEaten: average('eaten'),
       averageBurned: average('burned'),
+      eatenFromIntervals: 0,
     },
   }
 }
@@ -174,6 +219,7 @@ export const years = {
     from: '2026-01-01',
     to: '2026-12-31',
     days: [],
-    summary: { complete: 0, deficit: 0, surplus: 0, longRuns: 0, gaps: 0, averageEaten: null, averageBurned: null },
+    updates: updates(),
+    summary: { complete: 0, deficit: 0, surplus: 0, longRuns: 0, gaps: 0, averageEaten: null, averageBurned: null, eatenFromIntervals: 0 },
   } satisfies YearView,
 }

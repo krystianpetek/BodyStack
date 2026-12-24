@@ -70,10 +70,12 @@ public sealed class IntervalsTests(ApiFixture fixture) : IDisposable
 
         _clock.SetTo("2036-06-20 12:50:00 +02:00");
         await client.Http.GetAsync(Weights);
+        await api.WaitForFetchesAsync();
         Assert.Single(Asked(api));
 
         _clock.SetTo("2036-06-20 13:01:00 +02:00");
         await Task.WhenAll(client.Http.GetAsync(Weights), client.Http.GetAsync(Watch), client.Http.GetAsync(Weights));
+        await api.WaitForFetchesAsync();
 
         // Two requests with one reason to ask are enough. Weights from before the window stay as they were.
         Assert.Equal((new DateOnly(2036, 5, 21), new DateOnly(2036, 6, 20)), Asked(api).Skip(1).Single());
@@ -90,6 +92,7 @@ public sealed class IntervalsTests(ApiFixture fixture) : IDisposable
 
         _clock.SetTo("2036-07-02 13:00:00 +02:00");
         await client.Http.GetAsync(Weights);
+        await api.WaitForFetchesAsync();
 
         Assert.Equal((new DateOnly(2036, 5, 21), new DateOnly(2036, 7, 2)), Asked(api).Last());
     }
@@ -106,7 +109,9 @@ public sealed class IntervalsTests(ApiFixture fixture) : IDisposable
 
         _clock.SetTo("2036-06-20 14:00:00 +02:00");
         Assert.Equal(["2036-06-01"], await DatesAsync(client));
+        await api.WaitForFetchesAsync();
         Assert.Equal(["2036-06-01"], await DatesAsync(client));
+        await api.WaitForFetchesAsync();
         Assert.Equal(1, api.FakeServices.UsedTokens.Count - askedBefore);
 
         var refresh = await client.SendAsync(HttpMethod.Post, "/api/connections/intervals/refresh");
@@ -127,7 +132,9 @@ public sealed class IntervalsTests(ApiFixture fixture) : IDisposable
 
         _clock.SetTo("2036-06-20 14:00:00 +02:00");
         await client.Http.GetAsync(Weights);
+        await api.WaitForFetchesAsync();
         await client.Http.GetAsync(Weights);
+        await api.WaitForFetchesAsync();
         var refresh = await client.SendAsync(HttpMethod.Post, "/api/connections/intervals/refresh");
 
         Assert.Equal(HttpStatusCode.TooManyRequests, refresh.StatusCode);
@@ -151,6 +158,7 @@ public sealed class IntervalsTests(ApiFixture fixture) : IDisposable
 
         _clock.SetTo("2036-06-20 14:00:00 +02:00");
         Assert.Equal(["2036-06-01"], await DatesAsync(client));
+        await api.WaitForFetchesAsync();
 
         Assert.Equal("expired", await StatusAsync(client));
         Assert.Equal(HttpStatusCode.Conflict, (await client.SendAsync(HttpMethod.Post, "/api/connections/intervals/refresh")).StatusCode);

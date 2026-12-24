@@ -68,7 +68,7 @@ public sealed class ConnectionTests(ApiFixture fixture)
         var client = await api.SignInConnectedAccountAsync();
         api.FakeServices.Reject($"{client.Name}|first");
 
-        var days = await Task.WhenAll(Enumerable.Range(10, 5).Select(day => client.GetJsonAsync($"/api/days/2025-05-{day}")));
+        var days = await Task.WhenAll(Enumerable.Range(10, 5).Select(day => client.GetUpToDateAsync($"/api/days/2025-05-{day}")));
 
         Assert.All(days, day => Assert.Equal(FakeServices.EnergyOf(client.Name), day.GetProperty("eaten").GetProperty("kcal").GetInt32()));
         Assert.Equal(1, api.FakeServices.Refreshes);
@@ -84,8 +84,10 @@ public sealed class ConnectionTests(ApiFixture fixture)
         _api.FakeServices.Reject($"{client.Name}|first");
         _api.FakeServices.Reject($"{client.Name}|refresh");
 
-        var day = await client.GetJsonAsync("/api/days/2025-05-12");
+        await client.GetUpToDateAsync("/api/days/2025-04-12");
+        var day = await client.GetUpToDateAsync("/api/days/2025-05-12");
 
+        Assert.Equal(["meals"], day.GetProperty("updates").GetProperty("expired").EnumerateArray().Select(x => x.GetString()));
         Assert.Equal(("expired", "connected"), await client.GetConnectionsAsync());
         Assert.Equal("complete", day.GetProperty("state").GetString()); // from the meals fetched earlier
         var recalculate = await client.SendAsync(HttpMethod.Post, "/api/months/2025-05/recalculate");
@@ -102,7 +104,7 @@ public sealed class ConnectionTests(ApiFixture fixture)
         var client = await _api.SignInConnectedAccountAsync();
         _api.FakeServices.Reject(client.Name);
 
-        var day = await client.GetJsonAsync("/api/days/2025-05-12");
+        var day = await client.GetUpToDateAsync("/api/days/2025-05-12");
 
         Assert.Equal(["watch"], day.GetProperty("missing").EnumerateArray().Select(x => x.GetString()));
         Assert.Equal(FakeServices.EnergyOf(client.Name), day.GetProperty("eaten").GetProperty("kcal").GetInt32());
@@ -129,7 +131,12 @@ public sealed class ConnectionTests(ApiFixture fixture)
         var client = await _api.SignInConnectedAccountAsync();
         _api.FakeServices.TakeDown(client.Name);
 
-        var response = await client.Http.GetAsync("/api/days/2025-05-12");
+        var day = (await client.GetUpToDateAsync("/api/days/2025-05-12")).GetRawText();
+        Assert.Contains("\"failed\":[\"meals\",\"watch\"]", day);
+        Assert.DoesNotContain("internal detail", day);
+
+        // A month without any watch data has nothing to show.
+        var response = await client.Http.GetAsync("/api/months/2025-05");
         var body = await response.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.BadGateway, response.StatusCode);
@@ -153,7 +160,7 @@ public sealed class ConnectionTests(ApiFixture fixture)
         {
             var again = client.ReconnectTo(secondRun);
             Assert.Equal(("connected", "connected"), await again.GetConnectionsAsync());
-            Assert.Equal("complete", (await again.GetJsonAsync("/api/days/2025-05-12")).GetProperty("state").GetString());
+            Assert.Equal("complete", (await again.GetUpToDateAsync("/api/days/2025-05-12")).GetProperty("state").GetString());
         }
 
         await using (var withoutKeys = NewApi(database, out var newKeys))

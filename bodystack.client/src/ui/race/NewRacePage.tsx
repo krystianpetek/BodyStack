@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import type { NewRace, Route } from '../../api/races'
+import type { NewRace, PlannedRace, Route } from '../../api/races'
 import { paths } from '../../app/paths'
 import { BusyButton } from '../shared/BusyButton'
 import { parseNumber } from '../shared/parseNumber'
@@ -12,6 +12,8 @@ import { RouteProfile } from './RaceChart'
 import type { Sending } from './RacePage'
 import styles from './RacePage.module.css'
 
+const maxNameLength = 80
+
 interface Props {
   adding: Sending
   onAdd: (race: NewRace) => void
@@ -19,12 +21,19 @@ interface Props {
   route: Route | null
   reading: Sending
   onRead: (file: File) => void
+  /** The race in intervals.icu to start from. */
+  planned?: PlannedRace
 }
 
-export function NewRacePage({ adding, onAdd, route, reading, onRead }: Props) {
+export function NewRacePage({ adding, onAdd, route, reading, onRead, planned }: Props) {
   const { t, format } = useTexts()
-  const [source, setSource] = useState<'file' | 'typed'>('file')
-  const [values, setValues] = useState({ name: '', date: '', distance: '', ascent: '' })
+  const [source, setSource] = useState<'file' | 'typed'>(planned?.distanceMeters ? 'typed' : 'file')
+  const [values, setValues] = useState({
+    name: planned?.name.slice(0, maxNameLength) ?? '',
+    date: planned?.date ?? '',
+    distance: planned?.distanceMeters ? format.number(planned.distanceMeters / 1000, 3) : '',
+    ascent: '',
+  })
   const [showsErrors, setShowsErrors] = useState(false)
 
   const kilometers = parseNumber(values.distance, 1, 200)
@@ -46,7 +55,7 @@ export function NewRacePage({ adding, onAdd, route, reading, onRead }: Props) {
       return
     }
 
-    const race = { name: values.name.trim(), date: values.date }
+    const race = { name: values.name.trim(), date: values.date, ...(planned ? { plannedId: planned.id } : {}) }
     if (source === 'file' && route) onAdd({ ...race, distanceMeters: route.distanceMeters, heights: route.heights })
     else if (kilometers !== null && ascent !== null) {
       onAdd({ ...race, distanceMeters: Math.round(kilometers * 1000), ascentMeters: ascent })
@@ -67,8 +76,9 @@ export function NewRacePage({ adding, onAdd, route, reading, onRead }: Props) {
       <div className={shared.pageHeading}>
         <h1>{t('race.form.title')}</h1>
       </div>
+      {planned ? <p className={styles.fromPlanned}>{t('race.planned.form')}</p> : null}
       <form className={styles.form} onSubmit={submit} noValidate>
-        <TextField {...field('name')} label={t('race.form.name')} maxLength={80} autoComplete="off" />
+        <TextField {...field('name')} label={t('race.form.name')} maxLength={maxNameLength} autoComplete="off" />
         <TextField {...field('date')} label={t('race.form.date')} type="date" />
 
         <div role="group" aria-label={t('race.form.route')} className={shared.switch}>
@@ -83,6 +93,7 @@ export function NewRacePage({ adding, onAdd, route, reading, onRead }: Props) {
         {source === 'file' ? (
           <>
             <TextField
+              key="file"
               name="file"
               label={t('race.form.file')}
               hint={t('race.form.fileHint')}

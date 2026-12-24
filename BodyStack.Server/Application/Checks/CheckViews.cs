@@ -1,3 +1,4 @@
+using BodyStack.Server.Application.Connections;
 using BodyStack.Server.Domain.Accounts;
 using BodyStack.Server.Domain.Checks;
 
@@ -21,7 +22,8 @@ public sealed record NightCheckView(
     double? Margin,
     NightCheckView.Hard? HardWorkout,
     IReadOnlyList<NightCheckView.Left> LeftOut,
-    IReadOnlyList<ComparedNight> Nights)
+    IReadOnlyList<ComparedNight> Nights,
+    UpdatesView Updates)
 {
     public sealed record Group(int Nights, double? Average);
 
@@ -29,7 +31,7 @@ public sealed record NightCheckView(
 
     public sealed record Left(LeftOutReason Reason, int Nights);
 
-    public static NightCheckView Create(NightCheck check) => new(
+    public static NightCheckView Create(NightCheck check, UpdatesView updates) => new(
         check.Question.Cause,
         check.Question.Effect,
         check.From,
@@ -43,7 +45,8 @@ public sealed record NightCheckView(
         Round(check.Comparison?.Margin),
         check.HardWorkout is { } hard ? new Hard(hard.Measure, Math.Round(hard.AtLeast, 1), hard.Workouts) : null,
         check.LeftOut.OrderBy(left => left.Key).Select(left => new Left(left.Key, left.Value)).ToList(),
-        check.Nights.Select(night => night with { Value = Math.Round(night.Value, 2) }).ToList());
+        check.Nights.Select(night => night with { Value = Math.Round(night.Value, 2) }).ToList(),
+        updates);
 
     private static Group GroupOf(NightCheck check, bool after)
     {
@@ -78,7 +81,8 @@ public sealed record WatchCheckView(
     double? TrendEnd,
     IReadOnlyList<WatchCheckView.Weight> Weights,
     IReadOnlyList<WatchCheckView.Point> Line,
-    WatchCheckView.WeightConnection Intervals)
+    WatchCheckView.WeightConnection Intervals,
+    UpdatesView Updates)
 {
     public sealed record Weight(DateOnly Date, double Kg);
 
@@ -87,7 +91,7 @@ public sealed record WatchCheckView(
 
     public sealed record WeightConnection(ConnectionStatus Status, DateTimeOffset? FetchedAt);
 
-    public static WatchCheckView Create(WatchCheck check, WeightConnection intervals) => new(
+    public static WatchCheckView Create(WatchCheck check, WeightConnection intervals, UpdatesView updates) => new(
         check.Weeks,
         WatchCheck.Periods,
         WatchCheck.ReliableWeeks,
@@ -107,7 +111,8 @@ public sealed record WatchCheckView(
         Round(check.TrendEnd, 3),
         check.Weights.Select(w => new Weight(w.Date, w.Kilograms)).ToList(),
         check.Line.Select(p => new Point(p.Date, Math.Round(p.ByWatch, 3), Round(p.ByCorrectedWatch, 3), p.IsKnown)).ToList(),
-        intervals);
+        intervals,
+        updates);
 
     private static double? Round(double? value, int decimals) => value is { } known ? Math.Round(known, decimals) : null;
 }

@@ -107,7 +107,7 @@ public sealed class BurnedCalculatorTests
     [Fact]
     public void A_sample_across_midnight_is_shared_between_both_days()
     {
-        ActivitySample[] samples = [new(At("2025-05-12 23:57"), 100, 0, null, null)];
+        ActivitySample[] samples = [new(At("2025-05-12 23:57"), 100, 0)];
         var nextDay = DayCalendar.RangeOf(new DateOnly(2025, 5, 13), Warsaw);
 
         Assert.Equal(30, BurnedCalculator.Calculate(Day, RestingPerDay, samples, [])!.DailyMovement);

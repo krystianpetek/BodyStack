@@ -48,7 +48,21 @@ public sealed class SleepRecord
         FallingAsleepSeconds = ToSeconds(sleep.FallingAsleep),
     };
 
+    public SleepSession ToSession() => new(StartedAt, TimeSpan.FromSeconds(DurationSeconds), IsNap)
+    {
+        AverageHrv = AverageHrv,
+        LowestHeartRate = LowestHeartRate,
+        AverageHeartRate = AverageHeartRate,
+        Deep = ToTime(DeepSeconds),
+        Light = ToTime(LightSeconds),
+        Rem = ToTime(RemSeconds),
+        Awake = ToTime(AwakeSeconds),
+        FallingAsleep = ToTime(FallingAsleepSeconds),
+    };
+
     private static int? ToSeconds(TimeSpan? time) => time is { } value ? (int)Math.Round(value.TotalSeconds) : null;
+
+    private static TimeSpan? ToTime(int? seconds) => seconds is { } value ? TimeSpan.FromSeconds(value) : null;
 }
 
 /// <summary>A workout as stored. Whatever the watch did not measure is null, never zero. Positions are never stored.</summary>
@@ -87,6 +101,15 @@ public sealed class WorkoutRecord
 
     /// <summary>In degrees Celsius.</summary>
     public double? AverageTemperature { get; init; }
+
+    public Workout ToWorkout() => new(
+        Id, Type, StartedAt, TimeSpan.FromSeconds(DurationSeconds), Kilocalories, DistanceMeters, AscentMeters, DescentMeters,
+        AverageHeartRate, MaxHeartRate, HeartRateZones: []) // zones are not stored, and nothing shows them
+    {
+        UtcOffset = LocalStart - StartedAt.UtcDateTime,
+        TrainingStressScore = TrainingStressScore,
+        AverageTemperature = AverageTemperature,
+    };
 
     /// <param name="timeZone">The account's own, used for the clock when Suunto did not say where the workout took place.</param>
     public static WorkoutRecord From(Guid accountId, DateOnly date, TimeZoneInfo timeZone, Workout workout)

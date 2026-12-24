@@ -332,6 +332,7 @@ public sealed class HistoryImportTests(ApiFixture fixture) : IDisposable
         {
             using var scope = api.Services.CreateScope();
             var account = await scope.ServiceProvider.GetRequiredService<AppDbContext>().Users.SingleAsync(a => a.Id == client.AccountId);
+            await scope.ServiceProvider.GetRequiredService<SuuntoWatch>().TryGetDataAsync(account, default);
             var history = scope.ServiceProvider.GetRequiredService<WatchHistory>();
             var (from, to) = (new DateOnly(2036, 1, 1), new DateOnly(2036, 12, 31));
             return (await history.GetSleepAsync(account, from, to, default), await history.GetWorkoutsAsync(account, from, to, default));

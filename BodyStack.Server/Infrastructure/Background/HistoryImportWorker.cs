@@ -21,6 +21,7 @@ namespace BodyStack.Server.Infrastructure.Background;
 public sealed class HistoryImportWorker(
     IServiceScopeFactory scopes,
     HistoryImportSignal signal,
+    BackgroundFetches fetches,
     IHubContext<MonthHub, IMonthClient> hub,
     IOptions<HistoryImportOptions> options,
     TimeProvider clock,
@@ -28,6 +29,9 @@ public sealed class HistoryImportWorker(
 {
     // Only for the time the server runs. After a restart each import gets all its attempts again.
     private readonly Dictionary<Guid, Failures> _failures = [];
+
+    /// <summary>How soon to look again whether a person still waits for a day.</summary>
+    private static readonly TimeSpan LookAgain = TimeSpan.FromMilliseconds(250);
 
     /// <param name="Count">In a row.</param>
     /// <param name="NotBefore">When the import is worth another try.</param>
@@ -59,13 +63,18 @@ public sealed class HistoryImportWorker(
         // An account that has just failed waits without keeping the others.
         var now = clock.GetUtcNow();
         var waiting = _failures.Where(failed => failed.Value.NotBefore > now).Select(failed => failed.Key).ToList();
+
+        // A day that somebody has opened goes first. Fetches have a time limit, so this ends.
+        var opened = fetches.GetAccountsFetching(DataSource.Meals);
         var import = await db.HistoryImports.AsNoTracking()
-            .Where(i => i.Status == HistoryImportStatus.Running && !waiting.Contains(i.AccountId))
+            .Where(i => i.Status == HistoryImportStatus.Running && !waiting.Contains(i.AccountId) && !opened.Contains(i.AccountId))
             .OrderBy(i => i.UpdatedAt)
             .FirstOrDefaultAsync(cancellationToken);
         if (import is null)
         {
-            var untilNext = waiting.Count == 0 ? Timeout.InfiniteTimeSpan : waiting.Min(id => _failures[id].NotBefore) - now;
+            var untilNext = opened.Count > 0 ? LookAgain
+                : waiting.Count == 0 ? Timeout.InfiniteTimeSpan
+                : waiting.Min(id => _failures[id].NotBefore) - now;
             await signal.WaitAsync(untilNext, cancellationToken);
             return;
         }
