@@ -12,7 +12,15 @@ The same day can be read as a sentence, in English or Polish:
 
 ![The same demo day written as a sentence, with the eaten, burned and slept amounts highlighted](docs/images/sentence.png)
 
-*Both pictures come from the demo.*
+A race plan shows how the carbohydrate store shrinks along the route, and where it runs low:
+
+![A demo race plan: the carbohydrate store with its likely range above the height profile of the route, running low about 16 km in](docs/images/race.png)
+
+A question about nights gets an answer in plain words, with every night behind it:
+
+![A demo answer: after days with a deficit over 500 kcal, HRV at night was 5.4 ms lower on average, with a dot for each night](docs/images/check.png)
+
+*All pictures come from the demo.*
 
 ## What it does
 
